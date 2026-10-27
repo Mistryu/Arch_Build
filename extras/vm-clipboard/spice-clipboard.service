@@ -1,0 +1,13 @@
+[Unit]
+Description=SPICE clipboard sharing (spice-vdagent + Wayland bridge)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStartPre=/bin/sh -c 'pgrep -u "$USER" -x spice-vdagent || spice-vdagent'
+ExecStart=%h/.local/bin/spice-clipboard-bridge
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

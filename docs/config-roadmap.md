@@ -20,7 +20,7 @@ Rules for every step
 ## 0. Before starting
 - Snapshot the VM: **base-installed**.
 - **Clipboard bridge** host ↔ VM (you want it in every build):
-  `/mnt/project-files/vm-clipboard/` recipe. Do this first, so you can paste
+  recipe in `extras/vm-clipboard/` (VM only). Do this first, so you can paste
   into the VM while working with the other agent.
 - Give the agent in the VM `Arch_Build/CLAUDE.md` (the rules) and this file.
 

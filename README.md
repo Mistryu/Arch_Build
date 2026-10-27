@@ -8,8 +8,13 @@ My own Arch Linux + Hyprland setup, built from a clean Arch install.
 Arch_Build/
 ├── install-base.sh           Stage 1: packages + basic system config
 ├── packages.txt              Every package of the build, by stage, one comment each
+├── CLAUDE.md                 Rules for AI agents working in this repo
+├── extras/vm-clipboard/      Host <-> VM clipboard bridge (VM testing only)
 └── docs/
-    └── component-options.md  Options for the parts not decided yet
+    ├── component-options.md  Options for the parts not decided yet
+    ├── config-roadmap.md     Order of the stage-2 configuration work
+    ├── apps-from-debian.md   Apps from my old system, for later stages
+    └── session-prompt.md     Kick-off prompt for an AI session on the machine
 ```
 
 Coming later: `install-config.sh` (stage 2: dotfiles for Hyprland, Waybar,

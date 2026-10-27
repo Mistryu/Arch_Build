@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Copies the Wayland clipboard into the Xwayland clipboard, where spice-vdagent
+# can see it and pass it to the host. Host -> guest already works without this.
+# The comparison stops a loop: Hyprland mirrors the X clipboard back to Wayland,
+# which would fire the watch again.
+exec wl-paste --type text --watch sh -c '
+  new=$(cat)
+  [ "$new" = "$(xclip -o -selection clipboard 2>/dev/null)" ] && exit 0
+  printf %s "$new" | xclip -selection clipboard
+'
