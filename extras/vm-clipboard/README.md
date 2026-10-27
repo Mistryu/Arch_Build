@@ -15,7 +15,7 @@ Each half compares the text with the other clipboard before copying, so nothing 
 
 It only works inside a **graphical session**. On the bare TTY console there's no clipboard at all, so SSH is still the copy/paste route until Hyprland is running.
 
-Status: guest → host tested and working; host → guest added 2026-10-27.
+Status: both directions tested and working on the VM (2026-10-27).
 
 ## Host side (virt-manager, once per VM)
 
