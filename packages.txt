@@ -1,0 +1,208 @@
+# =============================================================================
+#  packages.txt  -  every package of the build, in one list
+# =============================================================================
+#
+#  Read by install-base.sh now, and later by the update script and the
+#  "About this build" menu, so the system always follows this file.
+#
+#  Format
+#    - "@stage <name>" starts a stage. Each script installs only its stage:
+#        @stage base    -> install-base.sh (the small starting system)
+#        later stages   -> added below as the build grows (config, quickshell,
+#                          power, apps...). New packages ALWAYS go in here, in
+#                          the stage that installs them, with a one-line comment.
+#      So this file stays the full list of the build: one description per
+#      package, ready to turn into the manual / "About this build" menu.
+#    - One or more names per line. Everything after '#' is a comment.
+#    - Plain names come from the official Arch repos (core / extra).
+#    - "aur:<name>" comes from the AUR. These lines ARE the AUR allow-list:
+#      add one only after reading its PKGBUILD (security-plan.md, Tier 5).
+#    - "flatpak:<app-id>" comes from Flathub (only for apps not in the repos).
+#
+#  Tags in the comments
+#    (decided)  already chosen in my notes
+#    (for now)  chosen, but expected to be replaced later
+#    [CHOICE]   not decided yet: the name is the default I start with, the
+#               alternatives are in docs/component-options.md. To switch,
+#               replace the name on that line.
+#
+#  All names checked against archlinux.org on 2026-10-26. install-base.sh
+#  checks them again with `pacman -Si` before installing anything.
+# =============================================================================
+
+
+# #############################################################################
+@stage base             # installed by install-base.sh
+# #############################################################################
+
+# --- System basics -----------------------------------------------------------
+base-devel              # makepkg, gcc, make (needed for any later AUR build)
+rust                    # rustc + cargo: builds paru and other Rust AUR packages
+git
+man-db man-pages
+bash-completion
+less wget curl rsync jq
+unzip zip 7zip          # 7zip replaced the old p7zip package
+pacman-contrib          # checkupdates, paccache, pacdiff (update script needs them)
+reflector               # keeps an HTTPS-only, fast mirror list
+power-profiles-daemon   # Normal / Performance power profiles
+btop fastfetch
+smartmontools           # disk health: smartctl -a /dev/nvme0 (health menu idea)
+bind                    # dig, nslookup: DNS debugging
+traceroute whois        # network path / domain owner lookups
+lsof                    # which process holds a file or port
+usbutils                # lsusb
+
+
+# --- Graphics ----------------------------------------------------------------
+#  mesa = OpenGL for Intel and AMD. install-base.sh adds the Vulkan driver
+#  for the GPU it finds. NVIDIA is not handled automatically (warning only).
+mesa
+
+
+# --- Hyprland session --------------------------------------------------------
+hyprland
+uwsm                            # (decided) starts Hyprland as a systemd session
+xdg-desktop-portal-hyprland     # screen sharing, screenshots for apps
+xdg-desktop-portal-gtk          # file pickers
+hyprland-guiutils               # Hyprland's own dialogs (crash / update popups)
+hyprpolkitagent                 # (decided) password prompt when an app needs root
+hyprshutdown                    # closes apps gracefully before shutdown/reboot
+qt6-wayland                     # Qt6 apps run natively on Wayland
+                                # (qt5-wayland: add only if a Qt5 app shows up; it pulls ~110 MB of Qt5)
+xdg-utils                       # xdg-open
+xdg-terminal-exec               # "open the default terminal" for .desktop files
+xdg-user-dirs                   # ~/Documents, ~/Downloads, ...
+
+
+# --- Bar, panels, notifications ----------------------------------------------
+waybar                  # (decided) the bar, configured first
+quickshell              # (decided) 1-2 small panels next to Waybar
+qt6-svg                 # SVG icons in Quickshell
+swaync                  # (for now) notifications + centre with DND; may move to Quickshell
+libnotify               # notify-send, used by my scripts
+
+
+# --- Launcher, lock, idle, wallpaper, colours ---------------------------------
+rofi                    # (decided) launcher + script menus + clipboard picker (image previews)
+                        # alternative: hyprlauncher (Hypr ecosystem, still 0.1.x)
+hyprlock                # (decided) lock screen
+hypridle                # (decided) idle: dim, lock, screen off
+hyprpaper               # (decided) static wallpaper
+hyprsunset              # (decided) night light
+hyprpicker              # colour picker
+matugen                 # (decided) colour presets: matugen color hex ...
+
+
+# --- Terminal and editor -----------------------------------------------------
+kitty                   # (decided)
+neovim                  # (decided) the editor; LazyVim + its tools: @stage lazyvim
+
+
+# --- Fonts and look ----------------------------------------------------------
+ttf-jetbrains-mono-nerd # terminal / editor / bar font (one Nerd Font only)
+ttf-nerd-fonts-symbols  # extra icons for Waybar modules
+noto-fonts noto-fonts-emoji noto-fonts-cjk   # UI text, emoji, CJK (no boxes)
+nwg-look                # GTK theme / icons / cursor GUI
+qt6ct                   # Qt theme settings
+gnome-themes-extra      # dark Adwaita for GTK3 apps
+
+
+# --- Audio (PipeWire) --------------------------------------------------------
+pipewire wireplumber
+pipewire-pulse pipewire-alsa pipewire-jack   # PulseAudio, ALSA, JACK apps
+pavucontrol             # [CHOICE] mixer: per-app volume, >100%, mic
+playerctl               # media keys (earbuds) for any player
+
+
+# --- Network, Bluetooth ------------------------------------------------------
+#  (for now) the common GUI tools, until my own Quickshell panels replace
+#  them. Both show a tray icon, so Waybar needs its `tray` module.
+networkmanager          # the network backend (nmcli, nmtui come with it)
+network-manager-applet  # (for now) nm-applet: Wi-Fi tray icon + menu
+nm-connection-editor    # full settings: 802.1X, certificates, VPN
+bluez bluez-utils       # Bluetooth stack + bluetoothctl
+blueman                 # (for now) Bluetooth manager + tray icon
+
+
+# --- Clipboard, screenshots --------------------------------------------------
+wl-clipboard            # wl-copy / wl-paste
+cliphist                # (decided) clipboard history, picked with rofi
+grim slurp              # screenshot + region select
+satty                   # [CHOICE] screenshot editor: arrows, text, blur, crop
+
+
+# --- Files, disks, monitors, devices -----------------------------------------
+dolphin                 # (decided) file manager; alternative: nautilus (+ gvfs gvfs-mtp)
+kio-extras              # Dolphin: phones (MTP), network shares, thumbnails
+ffmpegthumbs            # Dolphin: video thumbnails
+kdegraphics-thumbnailers # Dolphin: PDF thumbnails
+breeze                  # Qt style so Dolphin looks right outside Plasma (set in qt6ct)
+udisks2                 # mount USB drives without root
+nwg-displays            # [CHOICE] monitor layout GUI (2 monitors / projector)
+ddcutil                 # brightness of external monitors (DDC/CI)
+bolt                    # authorise Thunderbolt docks (security + docks)
+brightnessctl           # laptop screen brightness
+
+
+# --- Secrets -----------------------------------------------------------------
+gnome-keyring libsecret # password store for Brave, git, Wi-Fi (set a password!)
+seahorse                # GUI to set the keyring password
+
+
+# --- Login screen ------------------------------------------------------------
+sddm                    # (decided) login screen; pretty theme in a later stage
+
+
+# --- AUR (allow-list) --------------------------------------------------------
+#  Only packages listed here come from the AUR. Each one was reviewed
+#  (PKGBUILD read) before it was added; paru shows the PKGBUILD / diff
+#  again before every build and update. See security-plan.md, Tier 5.
+aur:paru                # AUR helper (by an Arch developer; source tarball, sha256-pinned)
+aur:brave-bin           # (decided) Brave: maintained by Brave Software, repacks
+                        # their official GitHub release (sha256-pinned). Brave
+                        # recommends it over the Flatpak (sandbox not vetted).
+
+
+# #############################################################################
+#  Later stages: filled in as each part of the build is added.
+#  Not installed by install-base.sh.
+# #############################################################################
+
+
+# #############################################################################
+@stage config           # installed by install-config.sh (stage 2)
+# #############################################################################
+#  See docs/config-roadmap.md for the order of the config work.
+wev                     # shows key names / codes, for writing keybindings
+
+
+# #############################################################################
+@stage lazyvim          # installed with the LazyVim config (stage 2)
+# #############################################################################
+#  What LazyVim's "Requirements" page asks for. Neovim itself is in base.
+ripgrep                 # fast text search: live grep (<leader>/)
+fd                      # fast file finder: find files (<leader><space>)
+fzf                     # fuzzy picker used by fzf-lua
+lazygit                 # git UI inside LazyVim (<leader>gg)
+tree-sitter-cli         # compiles treesitter parsers (syntax highlighting)
+nodejs npm              # Mason installs some language servers with npm
+python                  # some Mason tools are Python programs
+
+
+# #############################################################################
+@stage shell            # installed with my bash config (stage 2)
+# #############################################################################
+#  Modern replacements for basic commands. The bash config aliases them in
+#  (ls -> eza, cat -> bat, cd -> zoxide). Aliases only apply in my
+#  interactive shell, so scripts keep using the real ls / cat / cd.
+eza                     # ls with colours, icons, git status, tree view
+bat                     # cat with syntax highlighting and line numbers
+zoxide                  # cd that remembers folders: `cd proj` jumps there
+
+
+# #############################################################################
+@stage apps             # desktop apps, installed in a later stage
+# #############################################################################
+flatpak                 # Flathub, for apps not in the repos (Discord, Spotify...)
+                        # moved out of base 2026-10-27: unused there, ~100 MB of deps

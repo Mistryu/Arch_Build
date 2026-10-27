@@ -1,0 +1,60 @@
+# Arch_Build
+
+My own Arch Linux + Hyprland setup, built from a clean Arch install.
+
+## Layout
+
+```
+Arch_Build/
+├── install-base.sh           Stage 1: packages + basic system config
+├── packages.txt              Every package of the build, by stage, one comment each
+└── docs/
+    └── component-options.md  Options for the parts not decided yet
+```
+
+Coming later: `install-config.sh` (stage 2: dotfiles for Hyprland, Waybar,
+kitty, LazyVim...) and an `update` script.
+
+## Usage
+
+After a fresh Arch install (with a normal user in the `wheel` group and
+working internet):
+
+```bash
+git clone <this repo> ~/Arch_Build
+cd ~/Arch_Build
+./install-base.sh --dry-run   # see exactly what would change
+./install-base.sh             # do it
+sudo reboot
+```
+
+The script is safe to re-run: it skips anything already done. Each run is
+logged to `~/.local/state/arch-build/`.
+
+## packages.txt
+
+One list for the whole build, split into stages (`@stage base`,
+later `@stage config`, `@stage quickshell`...). Each script installs only
+its own stage, but every package of the build is in this file with a
+one-line description, so it doubles as the manual of what is installed and why.
+
+## Rules this build follows
+
+- **Security first.** No SSH server, no autologin, no services that aren't
+  used. Hardening (firewall and the rest) is applied by a separate, private
+  security stage right after `install-base.sh`.
+- **Package sources:** official repos → Flatpak → AUR last (reviewed, allow-listed).
+- **One owner per job:** one bar, one notification daemon, one launcher...
+- **Two stages:** stage 1 only installs and does system-level basics;
+  everything in `~/.config` belongs to stage 2.
+
+## What stage 1 configures
+
+| What | How |
+|---|---|
+| Services | NetworkManager, Bluetooth, power-profiles-daemon, timesyncd, weekly TRIM, package cache cleanup |
+| Mirrors | reflector: HTTPS only, Poland + Germany, refreshed weekly |
+| Login | SDDM (theme later), session "Hyprland (uwsm-managed)" |
+| GPU | Vulkan driver for Intel / AMD (NVIDIA: warning only) |
+| AUR | paru (AUR helper, built after you read its PKGBUILD), then Brave (`brave-bin`) |
+| Folders | `~/Documents`, `~/Downloads`, ... (xdg-user-dirs) |

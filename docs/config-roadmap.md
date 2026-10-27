@@ -1,0 +1,127 @@
+# Config roadmap (stage 2: `install-config.sh`)
+
+Stage 2 is about configuration and looks. Work through the steps **in
+order**: each one builds on the one before. After each step: test it in the
+VM, take a snapshot, commit.
+
+Rules for every step
+- Every config file lives in `Arch_Build/config/...` and is **symlinked** into
+  `~/.config` by `install-config.sh`. Never edit only in `~/.config`, or
+  the change is lost on the next machine.
+- Hyprland 0.55 config is **Lua**. Split by topic and load with `require`,
+  like Omarchy 4.
+- New package needed? Add it to `packages.txt` in the right `@stage`, with a
+  one-line comment.
+- Services start through systemd user units (uwsm), not `exec-once` lists,
+  wherever a unit exists.
+
+---
+
+## 0. Before starting
+- Snapshot the VM: **base-installed**.
+- **Clipboard bridge** host ↔ VM (you want it in every build):
+  `/mnt/project-files/vm-clipboard/` recipe. Do this first, so you can paste
+  into the VM while working with the other agent.
+- Give the agent in the VM `Arch_Build/CLAUDE.md` (the rules) and this file.
+
+## 1. Skeleton + `install-config.sh`
+Create the layout before any real config, so every later step lands in the repo:
+
+```
+Arch_Build/config/
+├── hypr/
+│   ├── hyprland.lua     loads the files below, in this order
+│   ├── env.lua          environment variables (hl.env)
+│   ├── monitors.lua
+│   ├── input.lua
+│   ├── looknfeel.lua
+│   ├── bindings.lua
+│   ├── autostart.lua
+│   └── local.lua        per-machine overrides, NOT in git (pcall(require))
+├── waybar/  rofi/  swaync/  hypr(lock|idle|paper).conf  ...
+```
+
+`install-config.sh` (design from build-checklist.md 0b): symlinks per entry,
+backup of anything it replaces (`~/.local/state/arch-build/backups/<time>/`),
+`--dry-run`, `restore <time>`, `uninstall`, a log. Compare with GNU Stow
+before writing it; Stow may be enough.
+
+## 2. Monitors (resolution first)
+- Catch-all rule: any monitor gets its preferred mode, auto position
+  (`hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })`).
+- The VM's 1920x1080 goes in `local.lua`, not `monitors.lua`: it's a VM fact,
+  real hardware uses `preferred`.
+- Projector / second monitor / nwg-displays come later (step 12).
+
+## 3. Input
+Keyboard layout(s) and switching, repeat rate, touchpad (natural scroll,
+tap to click), mouse sensitivity. Find key names with `wev` (add to packages).
+
+## 4. Keybindings: Omarchy's set
+- Source: Omarchy 4 `default/hypr/bindings/` (`tiling.lua`,
+  `applications.lua`, `utilities.lua`) on GitHub (basecamp/omarchy).
+  Copy the **keys**, not the `omarchy-*` scripts.
+- Map the apps: terminal → kitty, launcher → `rofi -show drun`, files →
+  dolphin, browser → brave, activity → `kitty -e btop`.
+- Native ones work right away: focus/move, workspaces, floating (T), split
+  toggle (J), groups (G), scratchpad (S / Alt+S), resize (- / =).
+- Need small scripts: scrolling-layout toggle (L), pop window (O). Put them in
+  one `toggle` script with subcommands (your "few scripts" rule).
+- Every bind gets a description (for the later SUPER+K cheat sheet).
+- Bind launches through `uwsm app -- <app>`.
+
+## 5. Session services and autostart
+Check what stage 1 enabled: `systemctl --user status hyprpolkitagent swaync`.
+Add: clipboard history watcher (`wl-paste --watch cliphist store`, text and
+images), `hyprpaper`, `hypridle`, `waybar`: as systemd user units where the
+package ships one, otherwise in `autostart.lua`.
+
+## 6. Look and feel
+From your notes: no gaps, 1px border, rounding 10, purple-leaning, no bottom
+bar/dock, scratchpad slides in from the top, blur/shadow decided by taste.
+
+## 7. Waybar (your first big item)
+Top, thin (~26 px like Omarchy), opaque, plain icons. Left: launcher button +
+all workspaces. Centre: clock (calendar popup) + weather. Right: tray
+(nm-applet, blueman), audio, mic, Bluetooth, network, battery/power.
+Module clicks open pavucontrol, nm-connection-editor, blueman. Hide toggle
+key. Make sure fullscreen covers it.
+
+## 8. The everyday tools
+One at a time, each with its keybind:
+1. **Notifications**: swaync style, DND toggle + Waybar indicator, test with `notify-send`.
+2. **Rofi**: theme, app launcher, power menu (lock / logout / reboot / shutdown via hyprshutdown).
+3. **Clipboard**: rofi picker over cliphist, with image previews.
+4. **Screenshots**: region / window / screen → `~/Pictures/Screenshots` + clipboard, annotate with satty.
+5. **Lock and idle**: hyprlock look; hypridle dim → lock ≤ 5 min → screen off (dpms), lock on suspend / lid.
+6. **Wallpaper**: hyprpaper + a small wallpaper script.
+7. **Night light**: hyprsunset toggle.
+8. **Media / volume / brightness keys**: wpctl, playerctl, brightnessctl.
+
+## 9. Theming pipeline
+matugen presets (wallpaper + fixed colour), templates for Hyprland borders,
+Waybar, rofi, swaync, hyprlock, GTK (nwg-look, gnome-themes-extra), Qt
+(qt6ct + Breeze + a KDE colour scheme for Dolphin). **Kitty colours stay fixed.**
+Icons: Breeze (already installed with Dolphin). Cursor: breeze cursors / hyprcursor.
+
+## 10. Apps and defaults
+`xdg-mime` defaults (Brave for links and PDFs until a viewer is chosen,
+Dolphin for folders, Neovim for text). Dolphin: Shift+F4 → kitty, own
+service menus (compress / extract with 7z, open in Neovim).
+
+## 11. Shell and editor stages
+`@stage shell`: own bash config (loader + numbered files), aliases ls→eza,
+cat→bat, cd→zoxide, fzf keys. `@stage lazyvim`: LazyVim starter. Kitty config
+from its own repo.
+
+## 12. Later
+Monitor hotplug + projector menu, Quickshell panels (network, Bluetooth,
+audio, health menu), SUPER+K cheat sheet, Normal/Performance mode, SDDM
+theme, update script.
+
+---
+
+### Packages still to add for stage 2
+Only one so far: `wev` (find key names). Everything else above uses what
+stage 1 installed. More come with step 11 (`@stage shell`, `@stage lazyvim`)
+and step 12.
