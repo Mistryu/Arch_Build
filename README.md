@@ -9,6 +9,10 @@ Arch_Build/
 ├── install-base.sh           Stage 1: packages + basic system config
 ├── packages.txt              Every package of the build, by stage, one comment each
 ├── CLAUDE.md                 Rules for AI agents working in this repo
+├── .gitignore                Per-machine files that are never committed
+├── config/                   Stage 2 config, symlinked into ~/.config
+│   └── hypr/                 Hyprland (Lua): hyprland.lua loads one file per topic;
+│                             local.lua = per-machine overrides, not in git
 ├── extras/vm-clipboard/      Host <-> VM clipboard bridge (VM testing only)
 └── docs/
     ├── component-options.md  Options for the parts not decided yet

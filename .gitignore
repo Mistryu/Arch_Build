@@ -1,0 +1,2 @@
+# Per-machine Hyprland overrides: each machine writes its own, never committed.
+config/hypr/local.lua
