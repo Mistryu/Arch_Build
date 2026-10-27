@@ -14,6 +14,7 @@ Arch_Build/
 │   └── hypr/                 Hyprland (Lua): hyprland.lua loads one file per topic;
 │                             local.lua = per-machine overrides, not in git
 ├── extras/vm-clipboard/      Host <-> VM clipboard bridge (VM testing only)
+├── extras/vm-cursor/         Fix for a second (X) cursor in the VM (VM testing only)
 └── docs/
     ├── component-options.md  Options for the parts not decided yet
     ├── config-roadmap.md     Order of the stage-2 configuration work
