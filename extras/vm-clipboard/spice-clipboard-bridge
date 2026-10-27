@@ -1,10 +1,32 @@
 #!/usr/bin/env bash
-# Copies the Wayland clipboard into the Xwayland clipboard, where spice-vdagent
-# can see it and pass it to the host. Host -> guest already works without this.
-# The comparison stops a loop: Hyprland mirrors the X clipboard back to Wayland,
-# which would fire the watch again.
-exec wl-paste --type text --watch sh -c '
+# VM clipboard bridge (VM testing only), both directions.
+# spice-vdagent only talks to the X (Xwayland) clipboard; this script keeps
+# the X and Wayland clipboards in sync. Each half compares before copying,
+# so a copy made by one half doesn't bounce back from the other.
+
+# Wayland -> X (VM -> host): copy each new Wayland clipboard entry into the
+# X clipboard, where spice-vdagent sees it and sends it to the host.
+wl-paste --type text --watch sh -c '
   new=$(cat)
   [ "$new" = "$(xclip -o -selection clipboard 2>/dev/null)" ] && exit 0
   printf %s "$new" | xclip -selection clipboard
-'
+' &
+
+# X -> Wayland (host -> VM): spice-vdagent writes the host's text into the X
+# clipboard, but Hyprland only adopts the X clipboard while an X window has
+# focus, and spice-vdagent has none. There is no change event to wait for,
+# so check once a second.
+(
+  last=""
+  while sleep 1; do
+    x=$(xclip -o -selection clipboard 2>/dev/null) || continue
+    [ "$x" = "$last" ] && continue                        # nothing new on the X side
+    last=$x
+    [ "$x" = "$(wl-paste -n 2>/dev/null)" ] && continue   # already in Wayland
+    printf %s "$x" | wl-copy
+  done
+) &
+
+# If either half dies, exit so systemd restarts the whole bridge.
+wait -n
+exit 1

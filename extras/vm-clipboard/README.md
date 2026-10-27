@@ -4,55 +4,34 @@
 
 `spice-vdagent` (already installed on the VM) syncs the clipboard with the host, but it only understands **X11**. Under Hyprland it talks to Xwayland:
 
-- **Host → guest** usually works by itself, because Hyprland mirrors the X clipboard into Wayland.
-- **Guest → host** doesn't. A copy in a Wayland app (kitty, Firefox, Nautilus) never reaches the X clipboard, so spice-vdagent never sees it.
+- **Guest → host:** a copy in a Wayland app (kitty, Brave, Dolphin) never reaches the X clipboard, so spice-vdagent never sees it.
+- **Host → guest:** spice-vdagent writes the host's text into the X clipboard, but Hyprland only adopts the X clipboard while an X *window* has focus. spice-vdagent has no window, so Wayland apps never see it (tested 2026-10-27: `xclip` showed the text, `wl-paste` said "Nothing is copied").
 
-The fix is a small bridge: `wl-paste --watch` copies each new Wayland clipboard entry into X with `xclip`. That's the same idea as [wayland-spice-clipboard-fix](https://github.com/chrisbelson/wayland-spice-clipboard-fix), reduced to a few lines with loop protection.
+The fix is a small bridge script with two halves:
+- `wl-paste --watch` copies each new Wayland clipboard entry into X with `xclip` (same idea as [wayland-spice-clipboard-fix](https://github.com/chrisbelson/wayland-spice-clipboard-fix)).
+- A loop checks the X clipboard once a second and copies new text into Wayland with `wl-copy`. (There is no "X clipboard changed" event to wait for without an extra AUR tool.)
+
+Each half compares the text with the other clipboard before copying, so nothing bounces back and forth. Text only; images are not bridged.
 
 It only works inside a **graphical session**. On the bare TTY console there's no clipboard at all, so SSH is still the copy/paste route until Hyprland is running.
 
-Status: written from how the pieces work and **not yet tested on the VM**.
+Status: guest → host tested and working; host → guest added 2026-10-27.
 
 ## Host side (virt-manager, once per VM)
 
 - Display must be **Spice** (not VNC).
 - Under VM details there must be a **Channel (spice)** device with target name `com.redhat.spice.0`. virt-manager normally adds it. If it's missing, use **Add Hardware → Channel → com.redhat.spice.0**.
 
-## Guest side: one paste over SSH
+## Guest side: install from the repo
 
 Works with any compositor started through **uwsm** (ML4W and Omarchy both use it), because the service hooks into `graphical-session.target`. The files don't belong to any dotfiles preset, so presets won't overwrite them.
 
 ```bash
 sudo pacman -S --needed spice-vdagent wl-clipboard xclip
-mkdir -p ~/.local/bin ~/.config/systemd/user
-
-cat > ~/.local/bin/spice-clipboard-bridge <<'EOF'
-#!/usr/bin/env bash
-# Copies the Wayland clipboard into the Xwayland clipboard, where spice-vdagent
-# can see it and pass it to the host. The comparison stops a feedback loop.
-exec wl-paste --type text --watch sh -c '
-  new=$(cat)
-  [ "$new" = "$(xclip -o -selection clipboard 2>/dev/null)" ] && exit 0
-  printf %s "$new" | xclip -selection clipboard
-'
-EOF
-chmod +x ~/.local/bin/spice-clipboard-bridge
-
-cat > ~/.config/systemd/user/spice-clipboard.service <<'EOF'
-[Unit]
-Description=SPICE clipboard sharing (spice-vdagent + Wayland bridge)
-PartOf=graphical-session.target
-After=graphical-session.target
-
-[Service]
-ExecStartPre=/bin/sh -c 'pgrep -u "$USER" -x spice-vdagent || spice-vdagent'
-ExecStart=%h/.local/bin/spice-clipboard-bridge
-Restart=on-failure
-RestartSec=2
-
-[Install]
-WantedBy=graphical-session.target
-EOF
+# from the repo folder extras/vm-clipboard/
+install -Dm755 spice-clipboard-bridge ~/.local/bin/spice-clipboard-bridge
+install -Dm644 spice-clipboard.service ~/.config/systemd/user/spice-clipboard.service
+systemctl --user daemon-reload
 systemctl --user enable spice-clipboard.service
 ```
 
@@ -75,6 +54,12 @@ It should be `active (listening)`. The `spice-vdagentd.service` itself showing `
    echo $DISPLAY
    ```
    `DISPLAY` should be `:0` or `:1`.
+
+After changing the script, copy it again and restart the bridge:
+```bash
+install -Dm755 spice-clipboard-bridge ~/.local/bin/spice-clipboard-bridge
+systemctl --user restart spice-clipboard
+```
 
 ## Reuse in every build
 
