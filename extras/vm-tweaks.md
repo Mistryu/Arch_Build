@@ -11,8 +11,7 @@ When moving to the real machine: skip everything on this page, and start
 | Tweak | What it fixes | Where it lives on the VM | Repo folder |
 |---|---|---|---|
 | Clipboard bridge | Copy/paste between host and VM, both directions | `~/.local/bin/spice-clipboard-bridge`, `~/.config/systemd/user/spice-clipboard.service` (+ packages `spice-vdagent`, `xclip`) | [`vm-clipboard/`](vm-clipboard/) |
-| Legacy DRM interface (`AQ_NO_ATOMIC=1`) | Second (X) cursor left over by SDDM | `~/.config/uwsm/env-hyprland` (commented out in the repo copy) | [`vm-cursor/`](vm-cursor/) |
-| CPU cursor buffer (`cursor.use_cpu_buffer = 1`) | Upside-down cursor caused by the line above | `config/hypr/local.lua` (not in git) | [`vm-cursor/`](vm-cursor/) |
+| Second (X) cursor: **no fix, live with it** (decided 2026-10-31) | Host viewer shows an X next to Hyprland's arrow; ignore the X | nothing applied; fixes A and B tried, both off | [`vm-cursor/`](vm-cursor/) |
 | Screen size 1920x1080 | The virtual screen prefers 1280x800 | `config/hypr/local.lua` (not in git) | – |
 
 ## Side effects to know
