@@ -15,6 +15,12 @@ When moving to the real machine: skip everything on this page, and start
 | CPU cursor buffer (`cursor.use_cpu_buffer = 1`) | Upside-down cursor caused by the line above | `config/hypr/local.lua` (not in git) | [`vm-cursor/`](vm-cursor/) |
 | Screen size 1920x1080 | The virtual screen prefers 1280x800 | `config/hypr/local.lua` (not in git) | – |
 
+## Side effects to know
+
+- Clipboard bridge: text copied on the host arrives in the VM as plain
+  data, so a password copied on the host *is* stored in the VM's clipboard
+  history (cliphist). The "sensitive" mark only exists inside one machine.
+
 ## Rules for adding a tweak
 
 - It goes on this page, with what it fixes and where it lives.

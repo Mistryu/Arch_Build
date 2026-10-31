@@ -6,9 +6,9 @@
 #  Run as your normal user, after install-base.sh, inside or outside Hyprland:
 #
 #      ./install-config.sh --dry-run        # print every change, change nothing
-#      ./install-config.sh                  # install packages + create links
-#      ./install-config.sh uninstall        # remove the links (backups stay)
-#      ./install-config.sh restore <time>   # remove the links, put that backup back
+#      ./install-config.sh                  # packages + links + user services
+#      ./install-config.sh uninstall        # remove the links, disable the services (backups stay)
+#      ./install-config.sh restore <time>   # undo that run: links, services, backups back
 #
 #  How it works
 #    Config lives in this repo under config/. Each entry of LINKS below makes
@@ -16,7 +16,9 @@
 #    ~/.config edits the repo file and `git diff` shows the change.
 #    Anything already at a target is MOVED (never deleted) to
 #      ~/.local/state/arch-build/backups/<time>/<same path under ~>
-#    and listed in that folder's "manifest", which restore and uninstall read.
+#    and listed in that folder's "manifest", which restore reads.
+#    Each entry of USER_UNITS is a systemd user unit the packages ship; it is
+#    enabled (starts with every graphical session) and started now.
 #
 #  Safe to re-run: links that are already right are skipped.
 #  A log of each run is written to ~/.local/state/arch-build/.
@@ -36,6 +38,19 @@ PKG_FILE="$SCRIPT_DIR/packages.txt"
 LINKS=(
     # folder: only config; local.lua (per machine) is in .gitignore
     "config/hypr|$HOME/.config/hypr"
+    # folder: only its config file; the history lives in ~/.cache/cliphist
+    "config/cliphist|$HOME/.config/cliphist"
+    # folder: only drop-in files that change the packaged cliphist.service
+    # (~/.config/systemd/user itself also holds systemd's own enable links)
+    "config/systemd/user/cliphist.service.d|$HOME/.config/systemd/user/cliphist.service.d"
+)
+
+# =============================================================================
+#  User services: systemd user units shipped by the packages, started with
+#  the graphical session (uwsm). Each module adds its line here.
+# =============================================================================
+USER_UNITS=(
+    cliphist.service      # clipboard history (module 5); settings: config/cliphist/config
 )
 
 STATE_DIR="$HOME/.local/state/arch-build"
@@ -94,6 +109,11 @@ links_to() { [[ -L "$1" && "$(readlink "$1")" == "$2" ]]; }
 #  uninstall: remove the links that point into this repo
 # =============================================================================
 if [[ $COMMAND == uninstall ]]; then
+    step "Disabling the user services"
+    for unit in "${USER_UNITS[@]}"; do
+        systemctl --user disable --now "$unit" 2>/dev/null || true
+        ok "disabled $unit"
+    done
     step "Removing the config links"
     for entry in "${LINKS[@]}"; do
         src="$SCRIPT_DIR/${entry%%|*}" dest="${entry#*|}"
@@ -120,7 +140,14 @@ if [[ $COMMAND == restore ]]; then
         die "Usage: $0 restore <time>"
     fi
     step "Restoring backup $RESTORE_STAMP"
-    #  manifest lines: "link <target> <source>" and "backup <target> <saved copy>"
+    #  manifest lines: "link <target> <source>", "backup <target> <saved copy>",
+    #  "unit <name>" (enabled by that run)
+    while read -r kind dest other; do
+        if [[ $kind == unit ]]; then
+            systemctl --user disable --now "$dest" 2>/dev/null || true
+            ok "disabled $dest"
+        fi
+    done < "$MANIFEST"
     while read -r kind dest other; do
         if [[ $kind == link ]] && links_to "$dest" "$other"; then
             rm "$dest"
@@ -142,7 +169,7 @@ fi
 # =============================================================================
 #  1. Packages of "@stage config"
 # =============================================================================
-step "1/2  Packages"
+step "1/3  Packages"
 $DRY_RUN && warn "DRY RUN: nothing will be changed"
 info "Log: $LOG_FILE"
 
@@ -164,7 +191,6 @@ fi
 # =============================================================================
 #  2. Links
 # =============================================================================
-step "2/2  Linking config into ~/.config"
 BACKUP_DIR="$BACKUP_ROOT/$STAMP"
 MANIFEST="$BACKUP_DIR/manifest"
 
@@ -174,6 +200,8 @@ record() {
     mkdir -p "$BACKUP_DIR"
     echo "$*" >> "$MANIFEST"
 }
+
+step "2/3  Linking config into ~/.config"
 
 for entry in "${LINKS[@]}"; do
     src="$SCRIPT_DIR/${entry%%|*}" dest="${entry#*|}"
@@ -199,6 +227,34 @@ for entry in "${LINKS[@]}"; do
     record link "$dest" "$src"
     ok "$dest -> $src"
 done
+
+
+# =============================================================================
+#  3. User services
+# =============================================================================
+step "3/3  User services"
+#  Started now only inside a graphical session: these units need it.
+in_session=false
+systemctl --user is-active --quiet graphical-session.target && in_session=true
+
+#  Re-read unit files, so new or changed drop-ins (linked above) take effect.
+run systemctl --user daemon-reload
+
+for unit in "${USER_UNITS[@]}"; do
+    systemctl --user cat "$unit" >/dev/null 2>&1 || die "No such user unit: $unit (package missing?)"
+    if systemctl --user is-enabled --quiet "$unit" 2>/dev/null; then
+        ok "$unit already enabled"
+    else
+        run systemctl --user enable "$unit"
+        record unit "$unit"
+        ok "$unit enabled"
+    fi
+    if $in_session && ! systemctl --user is-active --quiet "$unit"; then
+        run systemctl --user start "$unit"
+        ok "$unit started"
+    fi
+done
+$in_session || info "Not in a graphical session: services start at the next login."
 
 
 # =============================================================================

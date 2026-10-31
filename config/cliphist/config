@@ -1,0 +1,12 @@
+# cliphist settings (module 5, 2026-10-31). One "key value" per line.
+# Docs: https://github.com/sentriz/cliphist#configuration
+#
+# Passwords: wl-paste (2.2+) marks secrets that password managers copy as
+# CLIPBOARD_STATE=sensitive; cliphist (0.7) never stores those (tested
+# 2026-10-31 with `wl-copy --sensitive`). cliphist would also delete the last
+# entry on CLIPBOARD_STATE=clear, but under Hyprland `wl-copy --clear` never
+# delivered that state (tested), so don't count on it. Unmarked copies of a
+# password stay until 15 newer entries push them out.
+
+# Keep only the last 15 entries (default 750).
+max-items 15
