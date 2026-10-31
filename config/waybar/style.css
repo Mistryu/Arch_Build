@@ -1,0 +1,43 @@
+/* Waybar look: BASIC ON PURPOSE (module 7, 2026-10-31). Readable, plain,
+   dark. The real colours come with the global theme (matugen, module 9).
+   GTK CSS; saved changes apply at once (reload_style_on_change). */
+
+* {
+    font-family: "JetBrainsMono Nerd Font";
+    font-size: 13px;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar {
+    background: #1e1e2e;
+    color: #cdd6f4;
+}
+
+/* Every module: same small side padding. */
+.modules-left > widget > *,
+.modules-center > widget > *,
+.modules-right > widget > * {
+    padding: 0 8px;
+}
+
+#workspaces button {
+    padding: 0 6px;
+    color: #6c7086;
+    background: transparent;
+}
+#workspaces button.active { color: #cba6f7; }  /* purple: active workspace */
+#workspaces button.empty  { color: #45475a; }
+
+#custom-launcher           { color: #cba6f7; font-size: 15px; }
+#idle_inhibitor.activated,
+#custom-notifications.dnd-notification,
+#custom-notifications.dnd-none,
+#privacy                   { color: #f9e2af; }  /* yellow: "something is on" */
+#wireplumber.muted,
+#battery.warning           { color: #fab387; }
+#battery.critical          { color: #f38ba8; }
+
+tooltip { background: #1e1e2e; border: 1px solid #45475a; }
+tooltip label { font-size: 15px; }   /* bigger calendar and weather details */

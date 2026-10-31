@@ -139,6 +139,8 @@ bind("SUPER + ESCAPE", "Exit Hyprland", hl.dsp.exec_cmd(
 -- Rarely used: only two layouts, so one key cycles through them.
 bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 
+bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
+
 bind("SUPER + PRINT", "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
 
 
@@ -165,7 +167,6 @@ bind("XF86AudioPrev",        "Previous track",  hl.dsp.exec_cmd("playerctl previ
 -- ---------------------------------------------------------------------------
 --  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
 --  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
---  Module 7:          SUPER+SHIFT+SPACE hide the bar
 --  Module 8:          SUPER+comma notifications, SUPER+CTRL+V clipboard history,
 --                     PRINT screenshots, SUPER+CTRL+L lock, SUPER+ESCAPE power menu,
 --                     media/volume/brightness keys (8.8)

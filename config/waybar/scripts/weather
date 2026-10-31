@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Weather for Waybar (module custom/weather), from wttr.in.
+# Bar text: icon + temperature. Tooltip: now, then today, tomorrow and the
+# day after in 3-hour steps (wttr.in's JSON forecast, ?format=j1). Same idea
+# as the popular AUR tool wttrbar, with curl + jq only.
+# Prints one JSON line: {"text": "...", "tooltip": "..."}.
+#
+# Location: first line of ~/.config/waybar/weather-location (a city, e.g.
+# "Warsaw"). That file is in .gitignore: the repo is public. Without it,
+# wttr.in guesses the location from your IP address.
+
+loc=""
+[[ -r "$HOME/.config/waybar/weather-location" ]] && loc=$(head -n1 "$HOME/.config/waybar/weather-location")
+loc=${loc// /+}   # spaces -> "+" for the URL
+
+get() { curl -sf --max-time 10 "https://wttr.in/${loc}?format=$1"; }
+
+unavailable() { jq -cn '{text: "", tooltip: "Weather unavailable"}'; exit 0; }
+text=$(get '%c%t') || unavailable
+data=$(get 'j1')   || unavailable
+
+tooltip=$(jq -r '
+    def pad(n): tostring | (" " * (n - length)) + .;
+    def hour: (tonumber / 100 | floor | tostring) as $h | (if ($h | length) < 2 then "0" + $h else $h end) + ":00";
+    .current_condition[0] as $c
+    | "\(.nearest_area[0].areaName[0].value): \($c.weatherDesc[0].value | rtrimstr(" "))",
+      "\($c.temp_C)°C, feels like \($c.FeelsLikeC)°C",
+      "Wind \($c.windspeedKmph) km/h, humidity \($c.humidity)%",
+      (.weather | to_entries[] |
+        "",
+        "\(["Today", "Tomorrow", "Day after"][.key]) (\(.value.date))   \(.value.mintempC)° … \(.value.maxtempC)°",
+        (.value.hourly[] |
+          "  \(.time | hour)  \(.tempC | pad(3))°  rain \(.chanceofrain | pad(3))%  \(.weatherDesc[0].value | rtrimstr(" "))"))
+' <<<"$data") || unavailable
+
+jq -cn --arg t "$(tr -s ' ' <<<"$text")" --arg tt "$tooltip" '{text: $t, tooltip: $tt}'

@@ -43,6 +43,8 @@ LINKS=(
     # folder: only drop-in files that change the packaged cliphist.service
     # (~/.config/systemd/user itself also holds systemd's own enable links)
     "config/systemd/user/cliphist.service.d|$HOME/.config/systemd/user/cliphist.service.d"
+    # folder: only config + its scripts; weather-location is in .gitignore
+    "config/waybar|$HOME/.config/waybar"
 )
 
 # =============================================================================
@@ -51,6 +53,7 @@ LINKS=(
 # =============================================================================
 USER_UNITS=(
     cliphist.service      # clipboard history (module 5); settings: config/cliphist/config
+    waybar.service        # the bar (module 7); config: config/waybar/
 )
 
 STATE_DIR="$HOME/.local/state/arch-build"

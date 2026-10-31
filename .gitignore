@@ -1,2 +1,5 @@
 # Per-machine Hyprland overrides: each machine writes its own, never committed.
 config/hypr/local.lua
+
+# Weather city for Waybar (personal: the repo is public).
+config/waybar/weather-location

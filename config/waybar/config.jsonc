@@ -1,0 +1,183 @@
+// Waybar config (module 7, 2026-10-31). Function first; the look is in
+// style.css and gets themed later. Docs: `man waybar` and `man waybar-<module>`
+// (e.g. `man waybar-clock`). Reload after changes: systemctl --user reload waybar
+// Apps opened from the bar start through uwsm, like the keybindings.
+{
+  "layer": "top",            // fullscreen windows cover it
+  "position": "top",
+  "height": 26,
+  "spacing": 0,
+  "reload_style_on_change": true,
+
+  "modules-left":   ["custom/launcher", "hyprland/workspaces"],
+  "modules-center": ["clock", "custom/weather", "custom/notifications", "idle_inhibitor", "privacy"],
+  "modules-right":  ["group/tray-drawer", "hyprland/language", "wireplumber", "wireplumber#mic",
+                     "bluetooth", "network", "cpu", "memory", "power-profiles-daemon", "battery"],
+
+  // --- Left ------------------------------------------------------------------
+  "custom/launcher": {
+    "format": "\uf303",                                   // Arch logo (Nerd Font)
+    "tooltip-format": "Apps (SUPER+SPACE)",
+    "on-click": "uwsm app -- rofi -show drun"
+  },
+
+  "hyprland/workspaces": {
+    "on-click": "activate",
+    "format": "{name}",
+    // 1-5 always shown; others appear while they have windows.
+    "persistent-workspaces": { "*": 5 }
+  },
+
+  // --- Centre ----------------------------------------------------------------
+  "clock": {
+    "format": "{:%A %H:%M}",
+    "format-alt": "{:%d %B, week %V %Y}",
+    "format-alt-click": "click-right",                     // right click: time <-> date
+    "tooltip-format": "<tt>{calendar}</tt>",               // hover: month calendar
+    "calendar": {
+      "mode": "month",
+      "weeks-pos": "left",
+      "on-scroll": 1,                                      // scroll over it: other months
+      "format": {
+        "today":    "<span color='#cba6f7'><b><u>{}</u></b></span>",
+        "weeks":    "<span color='#6c7086'>W{}</span>",
+        "weekdays": "<span color='#f9e2af'>{}</span>"
+      }
+    }
+  },
+
+  // wttr.in, every 30 minutes; city in ~/.config/waybar/weather-location.
+  "custom/weather": {
+    "exec": "~/.config/waybar/scripts/weather",
+    "return-type": "json",
+    "interval": 1800,
+    "escape": true                                         // treat its text as plain text
+  },
+
+  // swaync: bell with unread count; left click = notification centre,
+  // right click = do not disturb on/off.
+  "custom/notifications": {
+    "exec": "swaync-client -swb",                          // -s subscribe, -w waybar JSON
+    "return-type": "json",
+    "format": "{icon}",
+    "format-icons": {
+      "notification": "󰂚", "none": "󰂜",
+      "dnd-notification": "󰂛", "dnd-none": "󰂛",
+      "inhibited-notification": "󰂚", "inhibited-none": "󰂜",
+      "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛"
+    },
+    "tooltip": true,
+    "on-click": "swaync-client -t -sw",
+    "on-click-right": "swaync-client -d -sw",
+    "escape": true
+  },
+
+  // Stay awake: while on, the screen doesn't dim/lock (hypridle, module 8).
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": { "activated": "󰅶", "deactivated": "󰾪" },
+    "tooltip-format-activated": "Stay awake: ON",
+    "tooltip-format-deactivated": "Stay awake: off"
+  },
+
+  // Only visible while the mic is recording or the screen is shared.
+  "privacy": {
+    "icon-size": 14,
+    "modules": [
+      { "type": "screenshare",  "tooltip": true },
+      { "type": "audio-in",     "tooltip": true }
+    ]
+  },
+
+  // --- Right -----------------------------------------------------------------
+  // Tray icons (nm-applet, blueman, ...) hidden in a drawer: hover the arrow.
+  "group/tray-drawer": {
+    "orientation": "inherit",
+    "drawer": { "transition-duration": 300, "children-class": "tray-item" },
+    "modules": ["custom/tray-arrow", "tray"]
+  },
+  "custom/tray-arrow": { "format": "\uf053", "tooltip": false },   // arrow (Nerd Font)
+  "tray": { "icon-size": 14, "spacing": 10 },
+
+  "hyprland/language": {
+    "format-en": "US",
+    "format-pl": "PL",
+    "on-click": "hyprctl switchxkblayout all next"
+  },
+
+  // Speaker. Scroll = volume, right click = mute.
+  "wireplumber": {
+    "format": "{icon}",
+    "format-muted": "󰝟",
+    "format-icons": ["󰕿", "󰖀", "󰕾"],
+    "tooltip-format": "{node_name}: {volume}%",
+    "scroll-step": 5,
+    "on-click": "uwsm app -- pavucontrol --tab=3",         // Output devices
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+
+  // Microphone. Same idea, for the default input.
+  "wireplumber#mic": {
+    "node-type": "Audio/Source",
+    "format": "󰍬",
+    "format-muted": "󰍭",
+    "tooltip-format": "{node_name}: {volume}%",
+    "scroll-step": 5,
+    "on-click": "uwsm app -- pavucontrol --tab=4",         // Input devices
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
+  },
+
+  "bluetooth": {
+    "format": "󰂯",
+    "format-off": "󰂲",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱",
+    "format-no-controller": "",                            // hidden without Bluetooth (VM)
+    "tooltip-format": "Bluetooth: {status}",
+    "tooltip-format-connected": "Connected: {device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}",
+    "on-click": "uwsm app -- blueman-manager"
+  },
+
+  "network": {
+    "format-wifi": "{icon}",
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "format-ethernet": "󰀂",
+    "format-disconnected": "󰤮",
+    "tooltip-format-wifi": "{essid} ({signalStrength}%, {frequency} GHz)\n{ipaddr}",
+    "tooltip-format-ethernet": "{ifname}: {ipaddr}",
+    "tooltip-format-disconnected": "Disconnected",
+    "interval": 5,
+    "on-click": "uwsm app -- nm-connection-editor"
+  },
+
+  // CPU and RAM in %. Click: btop for details (an own panel later).
+  "cpu": {
+    "format": "\uf4bc {usage}%",                          // CPU chip (Nerd Font)
+    "interval": 5,
+    "on-click": "uwsm app -- kitty -e btop"
+  },
+  "memory": {
+    "format": "\uefc5 {percentage}%",                          // RAM stick (Nerd Font fa-memory)
+    "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB",
+    "interval": 5,
+    "on-click": "uwsm app -- kitty -e btop"
+  },
+
+  // Normal / Performance (power-profiles-daemon). Click cycles the profile.
+  "power-profiles-daemon": {
+    "format": "{icon}",
+    "tooltip-format": "Power profile: {profile}",
+    "format-icons": { "performance": "󰓅", "balanced": "󰾅", "power-saver": "󰾆", "default": "󰾅" }
+  },
+
+  // Hidden on machines without a battery.
+  "battery": {
+    "format": "{icon} {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰂂", "󰁹"],
+    "states": { "warning": 20, "critical": 10 },
+    "tooltip-format": "{timeTo}",
+    "interval": 10
+  }
+}
