@@ -7,14 +7,17 @@ My own Arch Linux + Hyprland setup, built from a clean Arch install.
 ```
 Arch_Build/
 ├── install-base.sh           Stage 1: packages + basic system config
+├── install-config.sh         Stage 2: config packages + links config/ into ~/.config
 ├── packages.txt              Every package of the build, by stage, one comment each
 ├── CLAUDE.md                 Rules for AI agents working in this repo
 ├── .gitignore                Per-machine files that are never committed
 ├── config/                   Stage 2 config, symlinked into ~/.config
 │   └── hypr/                 Hyprland (Lua): hyprland.lua loads one file per topic;
 │                             local.lua = per-machine overrides, not in git
-├── extras/vm-clipboard/      Host <-> VM clipboard bridge (VM testing only)
-├── extras/vm-cursor/         Fix for a second (X) cursor in the VM (VM testing only)
+├── extras/                   VM-only tweaks, applied by hand (never on real hardware)
+│   ├── vm-tweaks.md          List of every VM tweak and where it lives
+│   ├── vm-clipboard/         Host <-> VM clipboard bridge
+│   └── vm-cursor/            Fix for a second (X) cursor in the VM
 └── docs/
     ├── component-options.md  Options for the parts not decided yet
     ├── config-roadmap.md     Order of the stage-2 configuration work
@@ -22,8 +25,8 @@ Arch_Build/
     └── session-prompt.md     Kick-off prompt for an AI session on the machine
 ```
 
-Coming later: `install-config.sh` (stage 2: dotfiles for Hyprland, Waybar,
-kitty, LazyVim...) and an `update` script.
+Coming later: an `update` script. `install-config.sh` grows with each
+module of `docs/config-roadmap.md` (Waybar, kitty, LazyVim...).
 
 ## Usage
 

@@ -1,3 +1,8 @@
-# VM test (2026-10-27): legacy DRM interface, so Hyprland can use the
-# virtio cursor plane and replace the stale X cursor left by SDDM.
-export AQ_NO_ATOMIC=1
+# ~/.config/uwsm/env-hyprland  -  VM ONLY (virt-manager + virtio GPU)
+#
+# Off by default. Uncomment ONLY inside a VM that shows a second (X) cursor.
+# Never on real hardware: it makes Hyprland use the old (legacy) DRM
+# interface instead of atomic modesetting, which real GPUs don't need and
+# which can cost features there. See README.md in this folder.
+#
+# export AQ_NO_ATOMIC=1

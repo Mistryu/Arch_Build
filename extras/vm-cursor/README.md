@@ -1,6 +1,6 @@
 # One cursor in a Hyprland VM (virt-manager + virtio GPU + SDDM)
 
-VM testing only. Real hardware keeps Hyprland's defaults.
+**VM only.** Never apply this on real hardware: `AQ_NO_ATOMIC=1` switches Hyprland to the old (legacy) DRM interface, which real GPUs don't need and which can cost features there. That's why the line in [`env-hyprland`](env-hyprland) is commented out, and nothing in `install-config.sh` installs it. Listed in [`../vm-tweaks.md`](../vm-tweaks.md).
 
 ## The problem
 
@@ -28,6 +28,7 @@ Install on a new VM:
 ```bash
 # from the repo folder extras/vm-cursor/
 install -Dm644 env-hyprland ~/.config/uwsm/env-hyprland
+# then uncomment the export line in ~/.config/uwsm/env-hyprland
 # and add to config/hypr/local.lua:
 #   hl.config({ cursor = { use_cpu_buffer = 1 } })
 ```
