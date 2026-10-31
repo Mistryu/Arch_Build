@@ -21,6 +21,7 @@ Arch_Build/
 └── docs/
     ├── component-options.md  Options for the parts not decided yet
     ├── config-roadmap.md     Order of the stage-2 configuration work
+    ├── update-notes.md       Young (pre-1.0) parts of the build and how to update them
     ├── apps-from-debian.md   Apps from my old system, for later stages
     └── session-prompt.md     Kick-off prompt for an AI session on the machine
 ```

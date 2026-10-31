@@ -21,6 +21,9 @@
     "on-click": "uwsm app -- rofi -show drun"
   },
 
+  // Clicking/scrolling the numbers needs Waybar >= 0.16: 0.15 sends the old
+  // `dispatch workspace N`, which Hyprland's Lua config rejects. Fixed upstream
+  // (PR #5013, merged 2026-05-04), not released yet. Use SUPER+1..0 until then.
   "hyprland/workspaces": {
     "on-click": "activate",
     "format": "{name}",

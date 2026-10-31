@@ -114,10 +114,15 @@ service menus (compress / extract with 7z, open in Neovim).
 cat→bat, cd→zoxide, fzf keys. `@stage lazyvim`: LazyVim starter. Kitty config
 from its own repo.
 
+## Waiting on upstream
+- **Waybar workspace clicks** (module 7): need Waybar ≥ 0.16 (Lua IPC fix,
+  PR #5013). After each Waybar update: `waybar --version`, then click a
+  workspace number. Nothing to change in the config when it works.
+
 ## 12. Later
 Monitor hotplug + projector menu, Quickshell panels (network, Bluetooth,
 audio, health menu), SUPER+K cheat sheet, Normal/Performance mode, SDDM
-theme, update script.
+theme, update script (its rules: `docs/update-notes.md`).
 
 ---
 
