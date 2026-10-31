@@ -1,68 +1,178 @@
--- bindings.lua: keybindings (hl.bind). Every bind gets a description.
+-- bindings.lua: keybindings (hl.bind). Every bind gets a description
+-- (shown by `hyprctl binds`, later by the SUPER+K cheat sheet).
+-- Wiki: https://wiki.hypr.land/Configuring/Basics/Binds/
+-- Module 4, round 1 (2026-10-31): Omarchy 4's basic keys, native Hyprland
+-- only (no scripts). Source: basecamp/omarchy, default/hypr/bindings/*.lua.
 --
--- Status: Hyprland's auto-generated default, copied unchanged on 2026-10-27
--- (only split by topic). Not reviewed yet: module 4 replaces it with my own
--- choices, so `git diff` will show default -> mine.
+-- KEY LAYERS (the rule that keeps system and app keys from clashing)
+--   System: SUPER + ...  and hardware keys (volume, brightness, Print).
+--           Only Hyprland binds these; apps never see SUPER.
+--   Apps:   CTRL / CTRL+SHIFT / ALT + ...  Hyprland never binds these, so
+--           e.g. CTRL+SHIFT+T can mean "new tab" in every app.
+--   Editor: LazyVim keeps its defaults.
+--   Exception (decided 2026-10-31): ALT+TAB (window cycling habit).
+--
+-- Number keys are bound by key position (code:10 = "1" ... code:19 = "0",
+-- code:20 = "-", code:21 = "=") so they work on both us and pl layouts.
 
--- Programs used by the binds below.
--- NOTE: hyprlauncher is not installed (we chose rofi): SUPER+R does nothing until module 4.
-local terminal    = "kitty"
-local fileManager = "dolphin"
-local menu        = "hyprlauncher"
-
-local mainMod = "SUPER" -- Sets "Windows" key as main modifier
-
--- Example binds, see https://wiki.hypr.land/Configuring/Basics/Binds/ for more
-hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
-local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
--- closeWindowBind:set_enabled(false)
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
-hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
-
--- Keyboard layout (module 3): Omarchy 4's keys. "all" = every keyboard.
-hl.bind(mainMod .. " + I",         hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), { description = "Next keyboard layout" })
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all prev"), { description = "Previous keyboard layout" })
-
--- Move focus with mainMod + arrow keys
-hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
-
--- Switch workspaces with mainMod + [0-9]
--- Move active window to a workspace with mainMod + SHIFT + [0-9]
-for i = 1, 10 do
-    local key = i % 10 -- 10 maps to key 0
-    hl.bind(mainMod .. " + " .. key,             hl.dsp.focus({ workspace = i}))
-    hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i }))
+-- Every app is started through uwsm, so it runs in its own systemd unit.
+local function app(cmd)
+    return hl.dsp.exec_cmd("uwsm app -- " .. cmd)
 end
 
--- Example special workspace (scratchpad)
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+local function bind(keys, description, action, flags)
+    flags = flags or {}
+    flags.description = description
+    hl.bind(keys, action, flags)
+end
 
--- Scroll through existing workspaces with mainMod + scroll
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
--- Move/resize windows with mainMod + LMB/RMB and dragging
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+-- ---------------------------------------------------------------------------
+--  Apps
+-- ---------------------------------------------------------------------------
+bind("SUPER + RETURN",         "Terminal",                app("kitty"))
+bind("SUPER + SPACE",          "App launcher",            app("rofi -show drun"))
+bind("SUPER + SHIFT + B",      "Browser",                 app("brave"))
+bind("SUPER + SHIFT + RETURN", "Browser",                 app("brave"))
+bind("SUPER + SHIFT + ALT + B","Browser (private window)",app("brave --incognito"))
+bind("SUPER + SHIFT + F",      "File manager",            app("dolphin"))
+bind("SUPER + SHIFT + N",      "Editor (Neovim)",         app("kitty -e nvim"))
+-- Rarely used.
+bind("SUPER + SHIFT + T",      "Activity monitor (btop)", app("kitty -e btop"))
 
--- Laptop multimedia keys for volume and LCD brightness
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true })
-hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true })
 
--- Requires playerctl
-hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+-- ---------------------------------------------------------------------------
+--  Windows
+-- ---------------------------------------------------------------------------
+bind("SUPER + W", "Close window", hl.dsp.window.close())
+
+bind("SUPER + T",       "Toggle floating / tiled",            hl.dsp.window.float({ action = "toggle" }))
+bind("SUPER + F",       "Fullscreen",                         hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+bind("SUPER + ALT + F", "Maximize (fill the screen, bar stays)", hl.dsp.window.fullscreen({ mode = "maximized" }))
+bind("SUPER + J",       "Toggle split direction",             hl.dsp.layout("togglesplit"))
+bind("SUPER + P",       "Pseudo-tile (keep window's own size)", hl.dsp.window.pseudo())
+
+bind("SUPER + LEFT",  "Focus left",  hl.dsp.focus({ direction = "l" }))
+bind("SUPER + RIGHT", "Focus right", hl.dsp.focus({ direction = "r" }))
+bind("SUPER + UP",    "Focus up",    hl.dsp.focus({ direction = "u" }))
+bind("SUPER + DOWN",  "Focus down",  hl.dsp.focus({ direction = "d" }))
+
+bind("SUPER + SHIFT + LEFT",  "Swap window left",  hl.dsp.window.swap({ direction = "l" }))
+bind("SUPER + SHIFT + RIGHT", "Swap window right", hl.dsp.window.swap({ direction = "r" }))
+bind("SUPER + SHIFT + UP",    "Swap window up",    hl.dsp.window.swap({ direction = "u" }))
+bind("SUPER + SHIFT + DOWN",  "Swap window down",  hl.dsp.window.swap({ direction = "d" }))
+
+-- ALT+TAB: focus the next window and raise it (useful for floating windows).
+bind("ALT + TAB",         "Next window",     hl.dsp.window.cycle_next())
+bind("ALT + TAB",         "Raise window",    hl.dsp.window.bring_to_top())
+bind("ALT + SHIFT + TAB", "Previous window", hl.dsp.window.cycle_next({ next = false }))
+bind("ALT + SHIFT + TAB", "Raise window",    hl.dsp.window.bring_to_top())
+
+-- Resize: "-" / "=" change width; +SHIFT height; +ALT small steps; +CTRL big steps.
+local resize_steps = { { "", 100, "" }, { "ALT + ", 25, " a little" }, { "CTRL + ", 300, " a lot" } }
+for _, s in ipairs(resize_steps) do
+    local mod, px, how = s[1], s[2], s[3]
+    bind("SUPER + " .. mod .. "code:20",         "Narrower" .. how, hl.dsp.window.resize({ x = -px, y = 0, relative = true }))
+    bind("SUPER + " .. mod .. "code:21",         "Wider" .. how,    hl.dsp.window.resize({ x = px,  y = 0, relative = true }))
+    bind("SUPER + SHIFT + " .. mod .. "code:20", "Shorter" .. how,  hl.dsp.window.resize({ x = 0, y = -px, relative = true }))
+    bind("SUPER + SHIFT + " .. mod .. "code:21", "Taller" .. how,   hl.dsp.window.resize({ x = 0, y = px,  relative = true }))
+end
+
+-- Mouse: hold SUPER and drag with the left button to move a window,
+-- with the right button to resize it.
+bind("SUPER + mouse:272", "Move window (drag)",   hl.dsp.window.drag(),   { mouse = true })
+bind("SUPER + mouse:273", "Resize window (drag)", hl.dsp.window.resize(), { mouse = true })
+
+
+-- ---------------------------------------------------------------------------
+--  Workspaces
+-- ---------------------------------------------------------------------------
+for i = 1, 10 do
+    local key = "code:" .. (i + 9)
+    bind("SUPER + " .. key,               "Go to workspace " .. i,               hl.dsp.focus({ workspace = i }))
+    bind("SUPER + SHIFT + " .. key,       "Move window to workspace " .. i,      hl.dsp.window.move({ workspace = i }))
+    bind("SUPER + SHIFT + ALT + " .. key, "Send window to workspace " .. i .. " (stay here)",
+         hl.dsp.window.move({ workspace = i, follow = false }))
+end
+
+bind("SUPER + TAB",          "Next workspace",           hl.dsp.focus({ workspace = "m+1" }))
+bind("SUPER + SHIFT + TAB",  "Previous workspace",       hl.dsp.focus({ workspace = "m-1" }))
+bind("SUPER + CTRL + TAB",   "Back to last workspace",   hl.dsp.focus({ workspace = "previous_per_monitor" }))
+bind("SUPER + mouse_down",   "Next workspace",           hl.dsp.focus({ workspace = "m+1" }))
+bind("SUPER + mouse_up",     "Previous workspace",       hl.dsp.focus({ workspace = "m-1" }))
+
+-- Scratchpad: a hidden workspace that slides over the current one.
+bind("SUPER + S",       "Toggle scratchpad",          hl.dsp.workspace.toggle_special("scratchpad"))
+bind("SUPER + ALT + S", "Send window to scratchpad",  hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+
+
+-- ---------------------------------------------------------------------------
+--  Groups (several windows stacked in one tile, with tabs)
+-- ---------------------------------------------------------------------------
+bind("SUPER + G",       "Toggle group",              hl.dsp.group.toggle())
+bind("SUPER + ALT + G", "Take window out of group",  hl.dsp.window.move({ out_of_group = true }))
+
+bind("SUPER + ALT + LEFT",  "Move window into group left",  hl.dsp.window.move({ into_group = "l" }))
+bind("SUPER + ALT + RIGHT", "Move window into group right", hl.dsp.window.move({ into_group = "r" }))
+bind("SUPER + ALT + UP",    "Move window into group above", hl.dsp.window.move({ into_group = "u" }))
+bind("SUPER + ALT + DOWN",  "Move window into group below", hl.dsp.window.move({ into_group = "d" }))
+
+bind("SUPER + ALT + TAB",         "Next window in group",     hl.dsp.group.next())
+bind("SUPER + ALT + SHIFT + TAB", "Previous window in group", hl.dsp.group.prev())
+bind("SUPER + CTRL + LEFT",       "Previous window in group", hl.dsp.group.prev())
+bind("SUPER + CTRL + RIGHT",      "Next window in group",     hl.dsp.group.next())
+bind("SUPER + ALT + mouse_down",  "Next window in group",     hl.dsp.group.next())
+bind("SUPER + ALT + mouse_up",    "Previous window in group", hl.dsp.group.prev())
+for i = 1, 5 do
+    bind("SUPER + ALT + code:" .. (i + 9), "Group window " .. i, hl.dsp.group.active({ index = i }))
+end
+
+
+-- ---------------------------------------------------------------------------
+--  System
+-- ---------------------------------------------------------------------------
+-- For now: leave Hyprland (hyprshutdown closes apps gracefully first).
+-- Becomes the power menu (lock / logout / reboot / shutdown) in module 8.
+bind("SUPER + ESCAPE", "Exit Hyprland", hl.dsp.exec_cmd(
+    "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
+
+-- Rarely used: only two layouts, so one key cycles through them.
+bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
+
+bind("SUPER + PRINT", "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
+
+
+-- ---------------------------------------------------------------------------
+--  Hardware keys
+-- ---------------------------------------------------------------------------
+-- TODO (module 8.8): Hyprland's default commands, kept as they are. Review
+-- once the audio/brightness setup and the real laptop's keys are known.
+-- locked = also works on the lock screen; repeating = repeats while held.
+bind("XF86AudioRaiseVolume", "Volume up",       hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+bind("XF86AudioLowerVolume", "Volume down",     hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
+bind("XF86AudioMute",        "Mute",            hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
+bind("XF86AudioMicMute",     "Mute microphone", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true })
+bind("XF86MonBrightnessUp",  "Brightness up",   hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true })
+bind("XF86MonBrightnessDown","Brightness down", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true })
+bind("XF86AudioNext",        "Next track",      hl.dsp.exec_cmd("playerctl next"),                                 { locked = true })
+bind("XF86AudioPause",       "Play / pause",    hl.dsp.exec_cmd("playerctl play-pause"),                           { locked = true })
+bind("XF86AudioPlay",        "Play / pause",    hl.dsp.exec_cmd("playerctl play-pause"),                           { locked = true })
+bind("XF86AudioPrev",        "Previous track",  hl.dsp.exec_cmd("playerctl previous"),                             { locked = true })
+
+
+-- ---------------------------------------------------------------------------
+--  Later (not bound yet)
+-- ---------------------------------------------------------------------------
+--  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
+--  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
+--  Module 7:          SUPER+SHIFT+SPACE hide the bar
+--  Module 8:          SUPER+comma notifications, SUPER+CTRL+V clipboard history,
+--                     PRINT screenshots, SUPER+CTRL+L lock, SUPER+ESCAPE power menu,
+--                     media/volume/brightness keys (8.8)
+--  Module 12:         monitor keys (SUPER-based, test with a real monitor),
+--                     SUPER+K cheat sheet
+--  Much later:        vim-style SUPER+H/J/K/L next to the arrows (moves SUPER+J
+--                     split; Omarchy's K/L keys are not bound here yet),
+--                     a spare laptop key (e.g. Copilot) for SUPER+ALT combos
+--  Idea, probably not: universal clipboard (SUPER+C/V/X/A sending the right
+--                     copy/paste keys per app, like Omarchy)

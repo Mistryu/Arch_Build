@@ -6,7 +6,7 @@ hl.config({
     input = {
         -- Two layouts: US first (keybindings are matched against the FIRST
         -- layout, so SUPER + letter binds work in both), Polish second.
-        -- Switch: SUPER+I / SUPER+SHIFT+I (bindings.lua). Not the XKB option
+        -- Switch: SUPER+I (bindings.lua). Not the XKB option
         -- grp:alts_toggle (Left+Right Alt, Omarchy's old way): it turns
         -- Right Alt into a plain Alt, so AltGr letters (ą ę ł ...) break.
         kb_layout  = "us,pl",
