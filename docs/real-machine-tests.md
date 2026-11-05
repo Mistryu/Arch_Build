@@ -1,0 +1,69 @@
+# Tests for the real machine
+
+Things the VM can't test (no battery, touchpad, Bluetooth, real GPU, lid,
+monitors) or that need a final check on hardware. Tick them off on the
+laptop; anything that fails becomes a fix in its module.
+
+## Before anything else
+
+- [ ] `config/hypr/local.lua` empty or absent: none of `extras/vm-tweaks.md`
+      applied. One cursor, no second "X".
+- [ ] `hyprctl configerrors` empty; `systemctl --user --failed` empty.
+
+## Lock and idle (modules/lock), security-relevant
+
+- [ ] SUPER+CTRL+L locks; wrong password turns the field red; right one
+      unlocks. Clicking "US" on the lock screen switches to PL.
+- [ ] Power menu → Sleep, wake up: comes back **locked**.
+- [ ] **Lid close** → locks and sleeps; opening it: locked.
+- [ ] Idle 5 min → locks; input within 10 s unlocks without password (grace);
+      after 10 s the password is needed.
+- [ ] 2.5 min idle dims the screen and turns off the keyboard backlight;
+      input restores both. 5.5 min: screen off. 30 min: sleeps.
+- [ ] Waybar "stay awake" on → none of the above happens.
+- [ ] **Crash test:** lock, Ctrl+Alt+F3, log in, `pkill -9 hyprlock`, back to
+      Hyprland: the "lockscreen app died" screen, **never the desktop**.
+      Recover: `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'`.
+- [ ] **Decide: power button.** logind's default is shut down
+      (`HandlePowerKey=poweroff`). Sleep instead? (System setting in
+      `/etc/systemd/logind.conf.d/`, would go into `install-base.sh`.)
+
+## Input (config/hypr/input.lua)
+
+- [ ] Touchpad: tap to click (1/2/3 fingers = left/right/middle), natural
+      scroll off, disabled briefly while typing (and never stuck off).
+- [ ] 3-finger horizontal swipe switches workspace.
+- [ ] Mouse: flat acceleration feels right.
+- [ ] Spare key (e.g. Copilot) usable for SUPER+ALT combos? (idea from
+      module 4)
+
+## Hardware keys (module 8.8, still to do)
+
+- [ ] Volume up/down/mute, mic mute, brightness up/down, play/pause/next/prev.
+
+## Waybar (config/waybar)
+
+- [ ] Battery: % and icon, charging icon, warning colour at 20 %, critical at 10 %.
+- [ ] Bluetooth icon (on/off/connected); click opens blueman.
+- [ ] Wi-Fi icon and tooltip; tray drawer shows nm-applet and blueman.
+- [ ] Power profile cycles (Normal / Performance / Power saver).
+- [ ] Mic icon goes yellow (privacy module) during a call or recording.
+- [ ] Fullscreen (SUPER+F) covers the bar.
+
+## Notifications (modules/notifications)
+
+- [ ] In fullscreen (video, game): no popups; they appear in the centre.
+
+## Clipboard (modules/clipboard)
+
+- [ ] With the chosen **password manager**: copy a password, then
+      `cliphist list`. It must **not** be there (marked "sensitive").
+
+## Screenshots (modules/screenshot)
+
+- [ ] PRINT crop, CTRL+PRINT window on the laptop's scale (HiDPI) and with
+      an external monitor.
+
+## Monitors (module 12)
+
+- [ ] External monitor / projector via HDMI and Thunderbolt dock.

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# screenshot: copy screenshots to the clipboard; annotate/save with satty.
+# Part of the "screenshot" module (see README.md next to this file).
+#
+#   screenshot region   freeze the screen, crop in satty (adjustable)  (PRINT)
+#   screenshot screen   whole focused monitor -> clipboard            (SHIFT+PRINT)
+#   screenshot window   click a window -> clipboard                   (CTRL+PRINT)
+#
+# Nothing is saved by default. The last shot is kept in RAM only
+# ($XDG_RUNTIME_DIR, gone at logout) so the notification's "Edit" button can
+# open it in satty. Saving: Ctrl+S in satty -> ~/Pictures/Screenshots/.
+set -euo pipefail
+
+tmp="$XDG_RUNTIME_DIR/screenshot"
+mkdir -p -m 700 "$tmp"
+last="$tmp/last.png"
+mkdir -p "$(xdg-user-dir PICTURES)/Screenshots"   # satty saves here
+
+# Print the window to capture ("x,y WxH"). slurp -r only accepts the boxes we
+# give it: the windows on the visible workspaces. Esc cancels (non-zero exit).
+pick_window() {
+    local visible
+    visible=$(hyprctl -j monitors | jq -c '[.[].activeWorkspace.id]')
+    hyprctl -j clients | jq -r --argjson ws "$visible" '
+        .[] | select(.mapped and (.hidden | not) and (.workspace.id as $id | $ws | index($id)))
+            | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' \
+        | slurp -r
+}
+
+# Copy the shot, then show a notification with an "Edit" button. The waiting
+# part runs in the background, so the key press returns at once.
+copy_and_notify() {
+    wl-copy --type image/png < "$last"
+    (
+        action=$(notify-send -a Screenshot -i "$last" -A edit=Edit \
+            "Screenshot copied" "Paste with Ctrl+V. Edit: annotate or save.") || true
+        [[ $action == edit ]] && satty --filename "$last"
+    ) >/dev/null 2>&1 &
+}
+
+monitor=$(hyprctl -j monitors | jq -r '.[] | select(.focused) | .name')
+
+case "${1:-}" in
+    region)
+        # Freeze the focused monitor, then crop in satty: drag a frame, move it
+        # or pull its handles, Enter = copy, Ctrl+S = save, Esc = cancel.
+        grim -o "$monitor" "$last"
+        satty --filename "$last" --fullscreen --initial-tool crop ;;
+    screen)
+        grim -o "$monitor" "$last"
+        copy_and_notify ;;
+    window)
+        area=$(pick_window) || exit 0
+        grim -g "$area" "$last"
+        copy_and_notify ;;
+    *)
+        echo "Usage: $(basename "$0") region|screen|window" >&2; exit 1 ;;
+esac

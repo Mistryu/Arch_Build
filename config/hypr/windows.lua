@@ -52,7 +52,7 @@ hl.window_rule({
 
 
 -- ---------------------------------------------------------------------------
---  Notifications under fullscreen (module 8.1, 2026-11-05)
+--  Notifications under fullscreen (part of modules/notifications)
 -- ---------------------------------------------------------------------------
 -- Hyprland shows a "top" layer surface that appears WHILE a window is
 -- fullscreen above that window, so swaync's layer setting alone can't keep

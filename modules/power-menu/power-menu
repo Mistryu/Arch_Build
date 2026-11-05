@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# power-menu: lock / sleep / log out / reboot / shut down (rofi).
+# Part of the "power-menu" module (see README.md). Key: SUPER+ESCAPE.
+set -euo pipefail
+
+# A rofi list: entries on stdin, the chosen line on stdout.
+# $1 = prompt, $2 = number of lines (the window fits the list).
+# -i: case-insensitive search, -no-custom: only entries from the list.
+pick() { rofi -dmenu -i -no-custom -p "$1" -l "$2"; }
+
+# "No" comes first, so pressing Enter by mistake does nothing.
+confirm() { [[ "$(printf 'No\nYes\n' | pick "$1?" 2)" == "Yes" ]]; }
+
+power() {
+    # Icons: Nerd Font codepoints (lock, sleep, logout, restart, power).
+    local choice
+    choice=$(printf '%s\n' \
+        $'\U000F033E  Lock' \
+        $'\U000F04B2  Sleep' \
+        $'\U000F0343  Log out' \
+        $'\U000F0709  Reboot' \
+        $'\U000F0425  Shut down' | pick "Power" 5) || exit 0   # Esc = cancel
+
+    # hyprshutdown closes all apps gracefully, then ends Hyprland;
+    # -p runs a command after that.
+    # Lock and Sleep need no confirmation: nothing is lost. Sleep locks first
+    # (hypridle's before_sleep_cmd), so it never wakes up unlocked.
+    case "$choice" in
+        *"Lock")      loginctl lock-session ;;
+        *"Sleep")     systemctl suspend ;;
+        *"Log out")   confirm "Log out"   && hyprshutdown -t "Logging out..." ;;
+        *"Reboot")    confirm "Reboot"    && hyprshutdown -t "Restarting..." -p "systemctl reboot" ;;
+        *"Shut down") confirm "Shut down" && hyprshutdown -p "systemctl poweroff" ;;
+    esac
+}
+
+power

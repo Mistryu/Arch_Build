@@ -38,19 +38,33 @@ PKG_FILE="$SCRIPT_DIR/packages.txt"
 LINKS=(
     # folder: only config; local.lua (per machine) is in .gitignore
     "config/hypr|$HOME/.config/hypr"
-    # folder: only its config file; the history lives in ~/.cache/cliphist
-    "config/cliphist|$HOME/.config/cliphist"
-    # folder: only drop-in files that change the packaged cliphist.service
-    # (~/.config/systemd/user itself also holds systemd's own enable links)
-    "config/systemd/user/cliphist.service.d|$HOME/.config/systemd/user/cliphist.service.d"
-    # folder: only config + its scripts; weather-location is in .gitignore
+    # folder: only config
     "config/waybar|$HOME/.config/waybar"
-    # folder: only config (notification history lives in memory)
-    "config/swaync|$HOME/.config/swaync"
     # folder: only config.rasi (rofi keeps its history in ~/.cache)
     "config/rofi|$HOME/.config/rofi"
-    # file: ~/.local/bin also holds other programs
-    "bin/main-menu-script|$HOME/.local/bin/main-menu-script"
+
+    # --- Modules (modules/<name>/: everything for one feature in one folder).
+    # Scripts are FILE links: ~/.local/bin also holds other programs.
+    # Drop-ins are folder links: ~/.config/systemd/user also holds systemd's
+    # own enable links.
+    # clipboard: cliphist config (history itself in ~/.cache), wipe-at-login
+    # drop-in, the picker
+    "modules/clipboard/cliphist|$HOME/.config/cliphist"
+    "modules/clipboard/cliphist.service.d|$HOME/.config/systemd/user/cliphist.service.d"
+    "modules/clipboard/clipboard-menu|$HOME/.local/bin/clipboard-menu"
+    # notifications: swaync config (history lives in memory)
+    "modules/notifications/swaync|$HOME/.config/swaync"
+    # power-menu: the script
+    "modules/power-menu/power-menu|$HOME/.local/bin/power-menu"
+    # weather: the script (Waybar runs it); location file in the folder
+    "modules/weather/weather|$HOME/.local/bin/weather"
+    "modules/weather|$HOME/.config/weather"
+    # screenshot: the script (file link) and satty's config (folder link)
+    "modules/screenshot/screenshot|$HOME/.local/bin/screenshot"
+    "modules/screenshot/satty|$HOME/.config/satty"
+    # lock: configs (folder) and the hypridle drop-in (start with -c)
+    "modules/lock|$HOME/.config/lock"
+    "modules/lock/hypridle.service.d|$HOME/.config/systemd/user/hypridle.service.d"
 )
 
 # =============================================================================
@@ -58,8 +72,9 @@ LINKS=(
 #  the graphical session (uwsm). Each module adds its line here.
 # =============================================================================
 USER_UNITS=(
-    cliphist.service      # clipboard history (module 5); settings: config/cliphist/config
+    cliphist.service      # clipboard history (modules/clipboard)
     waybar.service        # the bar (module 7); config: config/waybar/
+    hypridle.service      # idle: dim, lock, screen off, sleep (modules/lock)
 )
 
 STATE_DIR="$HOME/.local/state/arch-build"

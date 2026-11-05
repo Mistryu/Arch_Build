@@ -1,0 +1,60 @@
+# Module: lock
+
+Lock screen (hyprlock) and idle handling (hypridle). Security-relevant.
+
+## Files
+
+| File | Linked to | What |
+|---|---|---|
+| this folder | `~/.config/lock` (folder link) | configs read from there |
+| `hyprlock.conf` | (via the folder) | the lock screen |
+| `hypridle.conf` | (via the folder) | idle timeline, lock before sleep |
+| `hypridle.service.d/` | `~/.config/systemd/user/hypridle.service.d` | drop-in: start hypridle with `-c ~/.config/lock/hypridle.conf` |
+
+`hypridle.service` is enabled by `install-config.sh` (`USER_UNITS`).
+Packages: `hyprlock`, `hypridle`, `brightnessctl` (`@stage base`).
+
+## Timeline (idle = no keyboard / mouse input)
+
+| After | Step |
+|---|---|
+| 2.5 min | Dim screen, keyboard backlight off (laptop) |
+| 5 min | **Lock**, with a **10 s grace period** (input in the first 10 s unlocks without password) |
+| 5.5 min | Screen off |
+| 30 min | **Sleep** (suspend to RAM; never shut down) |
+
+Waybar's "stay awake" button pauses all of it.
+
+**Locks without grace:** SUPER+CTRL+L, power menu → Lock, closing the lid,
+power menu → Suspend: they all run `loginctl lock-session` → hypridle's
+`lock_cmd`. hypridle also locks **before every suspend** (`before_sleep_cmd`),
+so the machine never wakes up unlocked.
+
+## Security decisions
+
+- **Background is a wallpaper, not a desktop screenshot**: a blurred
+  screenshot still hints at what's open. Placeholder:
+  `/usr/share/hypr/wall0.png` (Hyprland's own) until the theme module.
+- **Grace only on the idle lock.** A manual lock means "I'm leaving now".
+- **`misc:allow_session_lock_restore` stays `false`** (Hyprland's default).
+  While locked, Hyprland refuses any second lock client. With `true`, after a
+  hyprlock crash any program running as you could connect as a "new lock
+  screen" and unlock without a password.
+
+## If hyprlock crashes
+
+The session **stays locked**: Hyprland shows its "lockscreen app died" screen.
+To get back in (the password is still needed, on the console):
+
+1. Ctrl+Alt+F3, log in.
+2. `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'`
+   (if that doesn't help: `killall -9 hyprlock`, then run it again)
+3. Ctrl+D to log out of the console, Ctrl+Alt+F1 or F2 back to Hyprland.
+
+## Check / debug
+
+```bash
+systemctl --user status hypridle       # running, with -c ~/.config/lock/...
+loginctl lock-session                  # lock now
+journalctl --user -u hypridle -b
+```

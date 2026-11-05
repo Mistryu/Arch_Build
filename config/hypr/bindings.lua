@@ -131,26 +131,35 @@ end
 -- ---------------------------------------------------------------------------
 --  System
 -- ---------------------------------------------------------------------------
--- Power menu: log out / reboot / shut down, each asks "Yes / No" first.
--- Lock and suspend join in module 8.5. Full path: ~/.local/bin is not in
+-- Power menu (modules/power-menu): lock, sleep, log out, reboot, shut down;
+-- the last three ask "No / Yes" first. Full path: ~/.local/bin is not in
 -- Hyprland's PATH.
-bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/main-menu-script power"))
+bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/power-menu"))
 
 -- Rarely used: only two layouts, so one key cycles through them.
+-- Lock now (modules/lock): goes through hypridle's lock_cmd, no grace period.
+bind("SUPER + CTRL + L", "Lock screen", hl.dsp.exec_cmd("loginctl lock-session"))
+
 bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 
--- Clipboard history (cliphist + rofi, module 8.3). Enter copies the entry
+-- Clipboard history (modules/clipboard). Enter copies the entry
 -- back; then paste with Ctrl+V (Ctrl+Shift+V in kitty).
-bind("SUPER + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("$HOME/.local/bin/main-menu-script clipboard"))
+bind("SUPER + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("$HOME/.local/bin/clipboard-menu"))
 
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
--- Notifications (swaync, module 8.1). xkb names the key "comma".
+-- Notifications (modules/notifications). xkb names the key "comma".
 bind("SUPER + comma",              "Dismiss newest notification",            hl.dsp.exec_cmd("swaync-client --close-latest -sw"))
 bind("SUPER + SHIFT + comma",      "Dismiss all notifications",              hl.dsp.exec_cmd("swaync-client --close-all -sw"))
 bind("SUPER + ALT + comma",        "Run newest notification's main action",  hl.dsp.exec_cmd("swaync-client --action 0 -sw"))
 bind("SUPER + CTRL + comma",       "Notification centre (history)",          hl.dsp.exec_cmd("swaync-client --toggle-panel -sw"))
 bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.dsp.exec_cmd("swaync-client --toggle-dnd -sw"))
+
+-- Screenshots (modules/screenshot): copied to the clipboard, not saved;
+-- save from satty with Ctrl+S.
+bind("PRINT",         "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
+bind("SHIFT + PRINT", "Screenshot: whole screen (copy)",             hl.dsp.exec_cmd("$HOME/.local/bin/screenshot screen"))
+bind("CTRL + PRINT",  "Screenshot: click a window (copy)",           hl.dsp.exec_cmd("$HOME/.local/bin/screenshot window"))
 
 bind("SUPER + PRINT", "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
 
@@ -178,8 +187,7 @@ bind("XF86AudioPrev",        "Previous track",  hl.dsp.exec_cmd("playerctl previ
 -- ---------------------------------------------------------------------------
 --  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
 --  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
---  Module 8:          PRINT screenshots, SUPER+CTRL+L lock,
---                     media/volume/brightness keys (8.8)
+--  Module 8:          media/volume/brightness keys (8.8)
 --  Module 12:         monitor keys (SUPER-based, test with a real monitor),
 --                     SUPER+K cheat sheet
 --  Much later:        vim-style SUPER+H/J/K/L next to the arrows (moves SUPER+J

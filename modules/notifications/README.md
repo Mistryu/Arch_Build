@@ -1,6 +1,14 @@
-# swaync (notifications)
+# Module: notifications (swaync)
 
-Module 8.1, 2026-11-05. `config.json` is the package default
+| File | Linked to | What |
+|---|---|---|
+| `swaync/config.json` | `~/.config/swaync/` (folder link) | settings |
+
+The fullscreen hook lives in `config/hypr/windows.lua`, the keys in
+`config/hypr/bindings.lua`. Package: `swaync` (`@stage base`, its systemd
+unit enabled by `install-base.sh`).
+
+`swaync/config.json` is the package default
 (`/etc/xdg/swaync/config.json`) with the changes below. swaync's JSON allows
 **no comments**, so the notes live here. All options:
 `/etc/xdg/swaync/configSchema.json`. Apply changes: `swaync-client -R`.

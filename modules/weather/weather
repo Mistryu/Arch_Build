@@ -5,12 +5,14 @@
 # as the popular AUR tool wttrbar, with curl + jq only.
 # Prints one JSON line: {"text": "...", "tooltip": "..."}.
 #
-# Location: first line of ~/.config/waybar/weather-location (a city, e.g.
-# "Warsaw"). That file is in .gitignore: the repo is public. Without it,
-# wttr.in guesses the location from your IP address.
+# Part of the "weather" module (see README.md); used by Waybar.
+#
+# Location: first line of ~/.config/weather/location (a city, e.g. "Warsaw").
+# That file is in .gitignore: the repo is public. Without it, wttr.in guesses
+# the location from your IP address.
 
 loc=""
-[[ -r "$HOME/.config/waybar/weather-location" ]] && loc=$(head -n1 "$HOME/.config/waybar/weather-location")
+[[ -r "$HOME/.config/weather/location" ]] && loc=$(head -n1 "$HOME/.config/weather/location")
 loc=${loc// /+}   # spaces -> "+" for the URL
 
 get() { curl -sf --max-time 10 "https://wttr.in/${loc}?format=$1"; }

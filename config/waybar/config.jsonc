@@ -49,9 +49,9 @@
     }
   },
 
-  // wttr.in, every 30 minutes; city in ~/.config/waybar/weather-location.
+  // wttr.in, every 30 minutes (modules/weather); city in ~/.config/weather/location.
   "custom/weather": {
-    "exec": "~/.config/waybar/scripts/weather",
+    "exec": "~/.local/bin/weather",
     "return-type": "json",
     "interval": 1800,
     "escape": true                                         // treat its text as plain text

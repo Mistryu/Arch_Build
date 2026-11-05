@@ -1,43 +1,16 @@
 #!/usr/bin/env bash
-# main-menu-script: my rofi menus, one subcommand each (module 8.2).
+# clipboard-menu: clipboard history picker (rofi + cliphist).
+# Part of the "clipboard" module (see README.md). Key: SUPER+CTRL+V.
 #
-#   main-menu-script power      log out / reboot / shut down   (SUPER+ESCAPE)
-#   main-menu-script clipboard  clipboard history (cliphist)    (SUPER+CTRL+V)
-#
-# Later: lock + suspend in "power" (8.5).
-# Linked to ~/.local/bin by install-config.sh.
+#   clipboard-menu         open the picker
+#   clipboard-menu rows    internal: called by rofi (script mode)
 set -euo pipefail
-
-# A rofi list: entries on stdin, the chosen line on stdout.
-# $1 = prompt, $2 = number of lines (the window fits the list).
-# -i: case-insensitive search, -no-custom: only entries from the list.
-pick() { rofi -dmenu -i -no-custom -p "$1" -l "$2"; }
-
-# "No" comes first, so pressing Enter by mistake does nothing.
-confirm() { [[ "$(printf 'No\nYes\n' | pick "$1?" 2)" == "Yes" ]]; }
-
-power() {
-    # Icons: Nerd Font codepoints (logout, restart, power).
-    local choice
-    choice=$(printf '%s\n' \
-        $'\U000F0343  Log out' \
-        $'\U000F0709  Reboot' \
-        $'\U000F0425  Shut down' | pick "Power" 3) || exit 0   # Esc = cancel
-
-    # hyprshutdown closes all apps gracefully, then ends Hyprland;
-    # -p runs a command after that.
-    case "$choice" in
-        *"Log out")   confirm "Log out"   && hyprshutdown -t "Logging out..." ;;
-        *"Reboot")    confirm "Reboot"    && hyprshutdown -t "Restarting..." -p "systemctl reboot" ;;
-        *"Shut down") confirm "Shut down" && hyprshutdown -p "systemctl poweroff" ;;
-    esac
-}
 
 # --- Clipboard ---------------------------------------------------------------
 # Uses rofi's script mode: rofi stays open and calls this script again after
 # each action, so deleting an entry just refreshes the list in place.
 clipboard() {
-    rofi -show clipboard -modes "clipboard:$0 clipboard-rows" -show-icons \
+    rofi -show clipboard -modes "clipboard:$0 rows" -show-icons \
         -kb-remove-char-forward 'Control+d' -kb-delete-entry 'Delete' -kb-custom-1 'Alt+Delete' \
         -theme-str 'window { location: southeast; anchor: southeast; width: 480px;
                              x-offset: -12px; y-offset: -12px; }
@@ -89,8 +62,7 @@ clipboard_rows() {
 }
 
 case "${1:-}" in
-    power)     power ;;
-    clipboard) clipboard ;;
-    clipboard-rows) clipboard_rows ;;   # internal: called by rofi
-    *)         echo "Usage: $(basename "$0") power|clipboard" >&2; exit 1 ;;
+    "")   clipboard ;;
+    rows) clipboard_rows ;;
+    *)    echo "Usage: $(basename "$0") [rows]" >&2; exit 1 ;;
 esac

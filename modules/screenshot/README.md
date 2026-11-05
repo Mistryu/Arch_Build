@@ -1,0 +1,55 @@
+# Module: screenshot
+
+Screenshots to the clipboard, with optional annotating and saving in satty.
+Self-contained: everything it needs is in this folder.
+
+## Files
+
+| File | Linked to | What |
+|---|---|---|
+| `screenshot` | `~/.local/bin/screenshot` | The script (subcommands below) |
+| `satty/config.toml` | `~/.config/satty/config.toml` (folder link) | satty settings |
+
+Links are made by `install-config.sh`; keys are in `config/hypr/bindings.lua`.
+
+## Packages
+
+`grim` (takes the shot), `slurp` (pick an area), `satty` (annotate),
+`wl-clipboard` (copy), `libnotify` (notification), `jq`; all in
+`packages.txt` (`@stage base`).
+
+## Keys and flow
+
+| Keys | Command | What happens |
+|---|---|---|
+| PRINT | `screenshot region` | The screen freezes and opens in satty with the **crop** tool: drag a frame, then **move it or pull its handles** (like KDE Spectacle). Enter = copy, Ctrl+S = save, Esc = cancel. |
+| SHIFT+PRINT | `screenshot screen` | The whole focused monitor. Copied; notification with **Edit**. |
+| CTRL+PRINT | `screenshot window` | Click a window. Copied; notification with **Edit**. |
+
+**Nothing is saved by default.** The last shot is kept at
+`$XDG_RUNTIME_DIR/screenshot/last.png` (RAM, only readable by you, gone at
+logout) so **Edit** can open it.
+
+Why satty for areas: slurp (the usual area picker) ends the moment you release
+the mouse; satty's crop frame stays adjustable.
+
+**In satty:** draw (arrow tool first, crop tool for PRINT; toolbar for line, rectangle, text,
+numbered marker, highlighter, brush, blur, crop), then
+
+- **Enter**: copy to the clipboard and close
+- **Ctrl+S**: save to `~/Pictures/Screenshots/YYYY-MM-DD_HH-MM-SS.png` and close
+- **Esc**: close without anything
+
+Copied screenshots also land in the clipboard history (SUPER+CTRL+V).
+
+## Check / debug
+
+```bash
+screenshot region            # run by hand to see errors
+journalctl --user -b | grep -i -E 'satty|slurp|grim'
+```
+
+## Decided against (for now)
+
+- Saving every screenshot: rarely needed; Ctrl+S in satty when wanted.
+- Screen recording: may join later as `screenshot record`.

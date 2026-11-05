@@ -1,0 +1,18 @@
+# satty (screenshot editor) settings. Part of the "screenshot" module.
+# All options: /usr/share/doc/satty/README.md. Only what differs from the
+# defaults (or matters for this module) is set here.
+[general]
+# Ctrl+S saves here (date and time as the name). The folder is created by
+# the screenshot script.
+output-filename = "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png"
+# Copy with the normal Wayland clipboard tool (lands in cliphist too).
+copy-command = "wl-copy"
+# Enter = copy to clipboard and close; Esc = close without anything.
+actions-on-enter = ["save-to-clipboard"]
+actions-on-escape = ["exit"]
+# Close satty right after copying or saving.
+early-exit = ["copy", "save"]
+# Start with the arrow tool (the most used one for pointing at things).
+initial-tool = "arrow"
+# Ask Hyprland to float the satty window instead of tiling it.
+floating-hack = true

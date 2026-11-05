@@ -11,9 +11,19 @@ Arch_Build/
 ├── packages.txt              Every package of the build, by stage, one comment each
 ├── CLAUDE.md                 Rules for AI agents working in this repo
 ├── .gitignore                Per-machine files that are never committed
-├── config/                   Stage 2 config, symlinked into ~/.config
-│   └── hypr/                 Hyprland (Lua): hyprland.lua loads one file per topic;
-│                             local.lua = per-machine overrides, not in git
+├── config/                   App settings, symlinked into ~/.config
+│   ├── hypr/                 Hyprland (Lua): hyprland.lua loads one file per topic;
+│   │                         all keybindings live here (bindings.lua);
+│   │                         local.lua = per-machine overrides, not in git
+│   ├── waybar/               The bar
+│   └── rofi/                 Launcher settings
+├── modules/                  One folder per feature: its scripts, configs, README
+│   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
+│   ├── lock/                 Lock screen (hyprlock) + idle (hypridle)
+│   ├── notifications/        swaync settings
+│   ├── power-menu/           Lock / sleep / log out / reboot / shut down
+│   ├── screenshot/           PRINT keys, satty
+│   └── weather/              Weather for Waybar
 ├── extras/                   VM-only tweaks, applied by hand (never on real hardware)
 │   ├── vm-tweaks.md          List of every VM tweak and where it lives
 │   ├── vm-clipboard/         Host <-> VM clipboard bridge
@@ -22,6 +32,7 @@ Arch_Build/
     ├── component-options.md  Options for the parts not decided yet
     ├── config-roadmap.md     Order of the stage-2 configuration work
     ├── update-notes.md       Young (pre-1.0) parts of the build and how to update them
+    ├── real-machine-tests.md Checks to do on the laptop (things a VM can't test)
     ├── apps-from-debian.md   Apps from my old system, for later stages
     └── session-prompt.md     Kick-off prompt for an AI session on the machine
 ```
