@@ -49,3 +49,24 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
+
+
+-- ---------------------------------------------------------------------------
+--  Notifications under fullscreen (module 8.1, 2026-11-05)
+-- ---------------------------------------------------------------------------
+-- Hyprland shows a "top" layer surface that appears WHILE a window is
+-- fullscreen above that window, so swaync's layer setting alone can't keep
+-- new popups hidden. Instead: while the focused window is fullscreen, add a
+-- swaync inhibitor named "fullscreen" (popups skip the screen and go straight
+-- to the notification centre, like DND); remove it otherwise.
+-- Checked on every fullscreen change and every focus change (also covers
+-- switching workspaces). Runs as an external command: never blocks Hyprland.
+local fullscreen_notifications = [[
+    if hyprctl -j activewindow | jq -e '.fullscreen > 0' >/dev/null 2>&1; then
+        swaync-client -sw --inhibitor-add fullscreen >/dev/null
+    else
+        swaync-client -sw --inhibitor-remove fullscreen >/dev/null
+    fi
+]]
+hl.on("window.fullscreen", function() hl.exec_cmd(fullscreen_notifications) end)
+hl.on("window.active",     function() hl.exec_cmd(fullscreen_notifications) end)

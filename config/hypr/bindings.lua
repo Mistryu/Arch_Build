@@ -131,15 +131,22 @@ end
 -- ---------------------------------------------------------------------------
 --  System
 -- ---------------------------------------------------------------------------
--- For now: leave Hyprland (hyprshutdown closes apps gracefully first).
--- Becomes the power menu (lock / logout / reboot / shutdown) in module 8.
-bind("SUPER + ESCAPE", "Exit Hyprland", hl.dsp.exec_cmd(
-    "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
+-- Power menu: log out / reboot / shut down, each asks "Yes / No" first.
+-- Lock and suspend join in module 8.5. Full path: ~/.local/bin is not in
+-- Hyprland's PATH.
+bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/main-menu-script power"))
 
 -- Rarely used: only two layouts, so one key cycles through them.
 bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
+
+-- Notifications (swaync, module 8.1). xkb names the key "comma".
+bind("SUPER + comma",              "Dismiss newest notification",            hl.dsp.exec_cmd("swaync-client --close-latest -sw"))
+bind("SUPER + SHIFT + comma",      "Dismiss all notifications",              hl.dsp.exec_cmd("swaync-client --close-all -sw"))
+bind("SUPER + ALT + comma",        "Run newest notification's main action",  hl.dsp.exec_cmd("swaync-client --action 0 -sw"))
+bind("SUPER + CTRL + comma",       "Notification centre (history)",          hl.dsp.exec_cmd("swaync-client --toggle-panel -sw"))
+bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.dsp.exec_cmd("swaync-client --toggle-dnd -sw"))
 
 bind("SUPER + PRINT", "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
 
@@ -167,8 +174,8 @@ bind("XF86AudioPrev",        "Previous track",  hl.dsp.exec_cmd("playerctl previ
 -- ---------------------------------------------------------------------------
 --  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
 --  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
---  Module 8:          SUPER+comma notifications, SUPER+CTRL+V clipboard history,
---                     PRINT screenshots, SUPER+CTRL+L lock, SUPER+ESCAPE power menu,
+--  Module 8:          SUPER+CTRL+V clipboard history,
+--                     PRINT screenshots, SUPER+CTRL+L lock,
 --                     media/volume/brightness keys (8.8)
 --  Module 12:         monitor keys (SUPER-based, test with a real monitor),
 --                     SUPER+K cheat sheet

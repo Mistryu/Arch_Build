@@ -45,6 +45,12 @@ LINKS=(
     "config/systemd/user/cliphist.service.d|$HOME/.config/systemd/user/cliphist.service.d"
     # folder: only config + its scripts; weather-location is in .gitignore
     "config/waybar|$HOME/.config/waybar"
+    # folder: only config (notification history lives in memory)
+    "config/swaync|$HOME/.config/swaync"
+    # folder: only config.rasi (rofi keeps its history in ~/.cache)
+    "config/rofi|$HOME/.config/rofi"
+    # file: ~/.local/bin also holds other programs
+    "bin/main-menu-script|$HOME/.local/bin/main-menu-script"
 )
 
 # =============================================================================
