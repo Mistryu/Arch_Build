@@ -1,0 +1,14 @@
+/* rofi config (module 8.2, 2026-11-05). Docs: `man rofi`, `man rofi-theme`.
+   Look: built-in "purple" theme for now; replaced by the global theme later. */
+configuration {
+    modes:               "drun,run";      /* apps (.desktop files), any command */
+    show-icons:          true;
+    terminal:            "kitty";         /* for apps marked Terminal=true */
+    /* Start everything through uwsm, so each app gets its own systemd unit
+       (same as the keybindings). */
+    run-command:         "uwsm app -- {cmd}";
+    drun-display-format: "{name}";
+    font:                "JetBrainsMono Nerd Font 12";
+}
+
+@theme "purple"
