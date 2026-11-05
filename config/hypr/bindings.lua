@@ -139,6 +139,10 @@ bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/main-menu
 -- Rarely used: only two layouts, so one key cycles through them.
 bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 
+-- Clipboard history (cliphist + rofi, module 8.3). Enter copies the entry
+-- back; then paste with Ctrl+V (Ctrl+Shift+V in kitty).
+bind("SUPER + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("$HOME/.local/bin/main-menu-script clipboard"))
+
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
 -- Notifications (swaync, module 8.1). xkb names the key "comma".
@@ -174,8 +178,7 @@ bind("XF86AudioPrev",        "Previous track",  hl.dsp.exec_cmd("playerctl previ
 -- ---------------------------------------------------------------------------
 --  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
 --  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
---  Module 8:          SUPER+CTRL+V clipboard history,
---                     PRINT screenshots, SUPER+CTRL+L lock,
+--  Module 8:          PRINT screenshots, SUPER+CTRL+L lock,
 --                     media/volume/brightness keys (8.8)
 --  Module 12:         monitor keys (SUPER-based, test with a real monitor),
 --                     SUPER+K cheat sheet

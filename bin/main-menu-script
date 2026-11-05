@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # main-menu-script: my rofi menus, one subcommand each (module 8.2).
 #
-#   main-menu-script power    log out / reboot / shut down   (SUPER+ESCAPE)
+#   main-menu-script power      log out / reboot / shut down   (SUPER+ESCAPE)
+#   main-menu-script clipboard  clipboard history (cliphist)    (SUPER+CTRL+V)
 #
-# Later: clipboard (8.3), lock + suspend in "power" (8.5).
+# Later: lock + suspend in "power" (8.5).
 # Linked to ~/.local/bin by install-config.sh.
 set -euo pipefail
 
@@ -32,7 +33,64 @@ power() {
     esac
 }
 
+# --- Clipboard ---------------------------------------------------------------
+# Uses rofi's script mode: rofi stays open and calls this script again after
+# each action, so deleting an entry just refreshes the list in place.
+clipboard() {
+    rofi -show clipboard -modes "clipboard:$0 clipboard-rows" -show-icons \
+        -kb-remove-char-forward 'Control+d' -kb-delete-entry 'Delete' -kb-custom-1 'Alt+Delete' \
+        -theme-str 'window { location: southeast; anchor: southeast; width: 480px;
+                             x-offset: -12px; y-offset: -12px; }
+                    listview { lines: 8; }
+                    element-icon { size: 1.8em; }'
+}
+
+# Called by rofi (script mode). ROFI_RETV: 0 = first call, 1 = entry chosen,
+# 3 = Delete pressed, 10 = Alt+Delete. ROFI_INFO = the entry's cliphist id
+# (or "clear-yes"/"clear-no" in the confirm list).
+clipboard_rows() {
+    # Image previews: decoded into a RAM-only folder (gone at logout), only
+    # readable by me.
+    local thumbs="$XDG_RUNTIME_DIR/cliphist-thumbs"
+    mkdir -p -m 700 "$thumbs"
+
+    case "${ROFI_RETV:-0}" in
+        1)  case "${ROFI_INFO:-}" in
+                clear-yes) cliphist wipe; rm -f "$thumbs"/*; exit 0 ;;   # no output = rofi closes
+                clear-no)  ;;                                            # back to the list
+                *)  # Copy it back, then paste with Ctrl+V (Ctrl+Shift+V in kitty).
+                    cliphist decode "$ROFI_INFO" | wl-copy >/dev/null 2>&1; exit 0 ;;
+            esac ;;
+        3)  printf '%s\t\n' "$ROFI_INFO" | cliphist delete
+            rm -f "$thumbs/$ROFI_INFO".* ;;
+        10) printf '\0prompt\x1fClear clipboard history?\n'
+            printf '\0message\x1f \n'
+            printf 'No\0info\x1fclear-no\n'          # "No" first: Enter by mistake does nothing
+            printf 'Yes\0info\x1fclear-yes\n'
+            exit 0 ;;
+    esac
+
+    printf '\0prompt\x1fClipboard\n'
+    printf '\0message\x1fEnter: copy   Del: delete   Alt+Del: clear all\n'
+    printf '\0no-custom\x1ftrue\n\0use-hot-keys\x1ftrue\n\0keep-selection\x1ftrue\n'
+
+    # cliphist list prints "<id><TAB><preview>". Images look like
+    # "[[ binary data 85 KiB png 1920x1080 ]]": decode them once and show the
+    # file as the entry's icon.
+    cliphist list | while IFS=$'\t' read -r id preview; do
+        local extra="info\x1f$id"
+        if [[ $preview =~ ^\[\[\ binary\ data.*\ (png|jpeg|jpg|webp|bmp|gif)\  ]]; then
+            local img="$thumbs/$id.${BASH_REMATCH[1]}"
+            [[ -s $img ]] || cliphist decode "$id" > "$img"
+            extra+="\x1ficon\x1f$img"
+        fi
+        printf '%s\0'"$extra"'\n' "$preview"
+    done
+}
+
 case "${1:-}" in
-    power) power ;;
-    *)     echo "Usage: $(basename "$0") power" >&2; exit 1 ;;
+    power)     power ;;
+    clipboard) clipboard ;;
+    clipboard-rows) clipboard_rows ;;   # internal: called by rofi
+    *)         echo "Usage: $(basename "$0") power|clipboard" >&2; exit 1 ;;
 esac
