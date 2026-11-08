@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# night-light: switch the night light (hyprsunset) and report it to Waybar.
+# Part of the "night-light" module (see README.md).
+#
+#   night-light toggle      on <-> off now (SUPER+CTRL+ALT+N, Waybar click)
+#   night-light status      one JSON line for Waybar (sun / moon icon)
+#   night-light mark on|off internal: called by the hyprsunset profiles
+#
+# hyprsunset can't report whether it's on (after "identity" it still reports
+# the old temperature), so the state lives in a small file in RAM.
+set -euo pipefail
+
+# Keep these three in sync with hyprsunset.conf.
+warm=4500                                     # evening temperature
+on_at=2000                                    # evening profile, HHMM
+off_at=700                                    # day profile, HHMM
+
+state="$XDG_RUNTIME_DIR/night-light"          # "on" or "off"
+signal=9                                      # Waybar's custom/night-light
+
+# The state file, or (before the first switch or toggle after login: hyprsunset
+# doesn't run on-switch at start) what the schedule says for now.
+current() {
+    if [[ -r $state ]]; then cat "$state"; return; fi
+    local now=$((10#$(date +%H%M)))
+    if (( now >= on_at || now < off_at )); then echo on; else echo off; fi
+}
+
+# Remember the state and tell Waybar to refresh its icon.
+mark() {
+    echo "$1" > "$state"
+    pkill -RTMIN+"$signal" waybar 2>/dev/null || true
+}
+
+case "${1:-}" in
+    toggle)
+        if [[ $(current) == on ]]; then
+            hyprctl hyprsunset identity >/dev/null && mark off
+        else
+            hyprctl hyprsunset temperature "$warm" >/dev/null && mark on
+        fi ;;
+    status)
+        if [[ $(current) == on ]]; then
+            printf '{"text": "%s", "class": "on", "tooltip": "Night light: ON (%s K)"}\n' $'\U000F0594' "$warm"
+        else
+            printf '{"text": "%s", "class": "off", "tooltip": "Night light: off"}\n' $'\U000F0599'
+        fi ;;
+    mark)
+        mark "${2:?on|off}" ;;
+    *)
+        echo "Usage: $(basename "$0") toggle|status" >&2; exit 1 ;;
+esac

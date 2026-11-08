@@ -104,6 +104,9 @@ hl.animation({ leaf = "zoomFactor",    enabled = true,  speed = 7,    bezier = "
 hl.config({
     dwindle = {
         preserve_split = true, -- You probably want this
+        -- Where a new window goes when it splits the focused one:
+        -- 0 = follows the mouse (default), 1 = left/top, 2 = right/bottom.
+        force_split    = 2,
     },
 })
 

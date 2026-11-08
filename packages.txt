@@ -176,6 +176,13 @@ aur:brave-bin           # (decided) Brave: maintained by Brave Software, repacks
 #  See docs/config-roadmap.md for the order of the config work.
 wev                     # shows key names / codes, for writing keybindings
 libvips                 # vipsthumbnail: wallpaper picker thumbnails (modules/wallpaper)
+libpulse                # pactl: list / switch audio outputs (modules/media-keys)
+mpv                     # default video / audio player (modules/default-apps)
+vlc vlc-plugins-all     # second player for unusual files ("Open with"); all codecs
+okular                  # default PDF viewer: fill forms, notes, signatures (modules/default-apps)
+gwenview                # default image viewer: view, crop, rotate, EXIF (modules/default-apps)
+ark                     # KDE's archive tool: Dolphin's Compress / Extract right-click entries
+dolphin-plugins         # KDE's extra Dolphin entries (git status, mount ISO, ...)
 
 
 # #############################################################################

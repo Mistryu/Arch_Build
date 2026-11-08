@@ -10,7 +10,8 @@
   "reload_style_on_change": true,
 
   "modules-left":   ["custom/launcher", "hyprland/workspaces"],
-  "modules-center": ["clock", "custom/weather", "custom/notifications", "idle_inhibitor", "privacy"],
+  "modules-center": ["clock", "custom/weather", "custom/notifications", "idle_inhibitor",
+                     "custom/night-light", "privacy"],
   "modules-right":  ["group/tray-drawer", "hyprland/language", "wireplumber", "wireplumber#mic",
                      "bluetooth", "network", "cpu", "memory", "power-profiles-daemon", "battery"],
 
@@ -81,6 +82,17 @@
     "format-icons": { "activated": "󰅶", "deactivated": "󰾪" },
     "tooltip-format-activated": "Stay awake: ON",
     "tooltip-format-deactivated": "Stay awake: off"
+  },
+
+  // Night light (modules/night-light): sun = off, moon = on; click toggles.
+  // The script refreshes it with signal 9 (RTMIN+9); the interval catches the
+  // scheduled switches too.
+  "custom/night-light": {
+    "exec": "~/.local/bin/night-light status",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 9,
+    "on-click": "~/.local/bin/night-light toggle"
   },
 
   // Only visible while the mic is recording or the screen is shared.

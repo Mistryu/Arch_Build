@@ -16,6 +16,11 @@ When moving to the real machine: skip everything on this page, and start
 
 ## Side effects to know
 
+- Night light (modules/night-light) has **no visible effect** in the VM: the
+  virtual GPU has no colour-matrix (CTM) support (Hyprland log: `failed to
+  commit ctm: no ctm prop support`). The schedule, toggle and Waybar icon
+  still work; check the colour on real hardware.
+
 - Clipboard bridge: text copied on the host arrives in the VM as plain
   data, so a password copied on the host *is* stored in the VM's clipboard
   history (cliphist). The "sensitive" mark only exists inside one machine.

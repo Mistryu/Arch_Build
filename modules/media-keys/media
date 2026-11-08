@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# media: volume, microphone, audio output, screen and keyboard brightness,
+# with a small on-screen popup (OSD). Part of the "media-keys" module
+# (see README.md). Called by the laptop's special keys (Fn + F-keys).
+#
+#   media volume up|down [step]      default step 5 (%), max 150 %
+#   media mute                       speaker mute on/off
+#   media mic-mute                   microphone mute on/off
+#   media output-next                switch to the next audio output
+#   media brightness up|down|max|min [step]   default step 5 (%)
+#   media kbd up|down|cycle          keyboard backlight (laptop)
+#
+# The OSD is a swaync notification with a progress bar that replaces itself
+# while a key is held. Like all notifications it is hidden in fullscreen and
+# with do-not-disturb on.
+set -euo pipefail
+
+sink=@DEFAULT_AUDIO_SINK@
+source=@DEFAULT_AUDIO_SOURCE@
+
+# Popup: $1 = id (same id replaces the previous popup), $2 = icon,
+# $3 = text, $4 = value 0-100+ (optional: no bar without it).
+osd() {
+    local hints=(-h "string:x-canonical-private-synchronous:$1")
+    [[ -n ${4:-} ]] && hints+=(-h "int:value:$4")
+    notify-send -a OSD -u low -t 1500 -i "$2" "${hints[@]}" "$3"
+}
+
+# Sets vol (e.g. 45) and muted (0/1) from "Volume: 0.45 [MUTED]".
+# Not called in $( ): it sets variables for the caller.
+read_volume() {
+    local out; out=$(wpctl get-volume "$1")
+    vol=$(awk '{ printf "%d", $2 * 100 + 0.5 }' <<<"$out")
+    muted=0; [[ $out == *MUTED* ]] && muted=1
+    return 0
+}
+
+show_volume() {
+    read_volume "$sink"
+    if (( muted )); then osd volume audio-volume-muted "Volume: muted" "$vol"
+    else osd volume audio-volume-high "Volume $vol %" "$vol"; fi
+}
+
+case "${1:-} ${2:-}" in
+    "volume up")    wpctl set-volume -l 1.5 "$sink" "${3:-5}%+"; show_volume ;;
+    "volume down")  wpctl set-volume "$sink" "${3:-5}%-"; show_volume ;;
+    "mute "*)       wpctl set-mute "$sink" toggle; show_volume ;;
+    "mic-mute "*)
+        wpctl set-mute "$source" toggle
+        read_volume "$source"
+        if (( muted )); then osd mic microphone-sensitivity-muted "Microphone muted"
+        else osd mic microphone-sensitivity-high "Microphone on"; fi ;;
+    "output-next "*)
+        # All outputs (sinks), the current one, then the one after it.
+        mapfile -t sinks < <(pactl list short sinks | cut -f2)
+        current=$(pactl get-default-sink)
+        next=${sinks[0]}
+        for i in "${!sinks[@]}"; do
+            [[ ${sinks[$i]} == "$current" ]] && next=${sinks[$(( (i + 1) % ${#sinks[@]} ))]}
+        done
+        pactl set-default-sink "$next"
+        name=$(pactl list sinks | awk -v n="$next" '$1 == "Name:" { hit = ($2 == n) } hit && $1 == "Description:" { $1 = ""; print substr($0, 2); exit }')
+        osd output audio-card "Output: ${name:-$next}" ;;
+    "brightness up")    brightnessctl -e4 -n2 set "${3:-5}%+" >/dev/null ;;&
+    "brightness down")  brightnessctl -e4 -n2 set "${3:-5}%-" >/dev/null ;;&
+    "brightness max")   brightnessctl set 100% >/dev/null ;;&
+    "brightness min")   brightnessctl set 1% >/dev/null ;;&
+    "brightness "*)
+        b=$(brightnessctl -m | cut -d, -f4 | tr -d %)
+        osd brightness display-brightness "Brightness $b %" "$b" ;;
+    "kbd up")    brightnessctl -d '*::kbd_backlight' set 1+ >/dev/null ;;
+    "kbd down")  brightnessctl -d '*::kbd_backlight' set 1- >/dev/null ;;
+    "kbd cycle")
+        # Step up; after the brightest step, back to off.
+        dev='*::kbd_backlight'
+        if (( $(brightnessctl -d "$dev" get) >= $(brightnessctl -d "$dev" max) )); then
+            brightnessctl -d "$dev" set 0 >/dev/null
+        else
+            brightnessctl -d "$dev" set 1+ >/dev/null
+        fi ;;
+    *)
+        sed -n '2,/^set -euo/p' "$0" | sed '$d' >&2; exit 1 ;;
+esac

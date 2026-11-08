@@ -19,7 +19,10 @@ Arch_Build/
 │   └── rofi/                 Launcher settings
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
+│   ├── default-apps/         Which app opens which file type; terminal for terminal apps
 │   ├── lock/                 Lock screen (hyprlock) + idle (hypridle)
+│   ├── media-keys/           Volume, brightness, media keys + on-screen popup
+│   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down
 │   ├── screenshot/           PRINT keys, satty
@@ -34,6 +37,7 @@ Arch_Build/
     ├── config-roadmap.md     Order of the stage-2 configuration work
     ├── update-notes.md       Young (pre-1.0) parts of the build and how to update them
     ├── real-machine-tests.md Checks to do on the laptop (things a VM can't test)
+    ├── settings-menu.md      Settings collected for a future settings menu
     ├── apps-from-debian.md   Apps from my old system, for later stages
     └── session-prompt.md     Kick-off prompt for an AI session on the machine
 ```

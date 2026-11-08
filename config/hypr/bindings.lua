@@ -146,6 +146,9 @@ bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayo
 -- back; then paste with Ctrl+V (Ctrl+Shift+V in kitty).
 bind("SUPER + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("$HOME/.local/bin/clipboard-menu"))
 
+-- Night light on / off (modules/night-light); lasts until the next scheduled switch.
+bind("SUPER + CTRL + ALT + N", "Night light on / off", hl.dsp.exec_cmd("$HOME/.local/bin/night-light toggle"))
+
 -- Wallpaper picker (modules/wallpaper).
 bind("SUPER + CTRL + SPACE", "Wallpaper picker", hl.dsp.exec_cmd("$HOME/.local/bin/wallpaper"))
 
@@ -170,19 +173,30 @@ bind("SUPER + PRINT", "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkil
 -- ---------------------------------------------------------------------------
 --  Hardware keys
 -- ---------------------------------------------------------------------------
--- TODO (module 8.8): Hyprland's default commands, kept as they are. Review
--- once the audio/brightness setup and the real laptop's keys are known.
+-- The laptop's special keys (Fn + F-keys), handled by modules/media-keys.
 -- locked = also works on the lock screen; repeating = repeats while held.
-bind("XF86AudioRaiseVolume", "Volume up",       hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-bind("XF86AudioLowerVolume", "Volume down",     hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
-bind("XF86AudioMute",        "Mute",            hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
-bind("XF86AudioMicMute",     "Mute microphone", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true })
-bind("XF86MonBrightnessUp",  "Brightness up",   hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true })
-bind("XF86MonBrightnessDown","Brightness down", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true })
-bind("XF86AudioNext",        "Next track",      hl.dsp.exec_cmd("playerctl next"),                                 { locked = true })
-bind("XF86AudioPause",       "Play / pause",    hl.dsp.exec_cmd("playerctl play-pause"),                           { locked = true })
-bind("XF86AudioPlay",        "Play / pause",    hl.dsp.exec_cmd("playerctl play-pause"),                           { locked = true })
-bind("XF86AudioPrev",        "Previous track",  hl.dsp.exec_cmd("playerctl previous"),                             { locked = true })
+local media = "$HOME/.local/bin/media "
+local held  = { locked = true, repeating = true }
+local once  = { locked = true }
+bind("XF86AudioRaiseVolume",         "Volume up",             hl.dsp.exec_cmd(media .. "volume up"),       held)
+bind("XF86AudioLowerVolume",         "Volume down",           hl.dsp.exec_cmd(media .. "volume down"),     held)
+bind("XF86AudioMute",                "Mute",                  hl.dsp.exec_cmd(media .. "mute"),            once)
+bind("SHIFT + XF86AudioMute",        "Next audio output",     hl.dsp.exec_cmd(media .. "output-next"),     once)
+bind("XF86AudioMicMute",             "Mute microphone",       hl.dsp.exec_cmd(media .. "mic-mute"),        once)
+bind("XF86MonBrightnessUp",          "Brightness up",         hl.dsp.exec_cmd(media .. "brightness up"),   held)
+bind("XF86MonBrightnessDown",        "Brightness down",       hl.dsp.exec_cmd(media .. "brightness down"), held)
+bind("ALT + XF86MonBrightnessUp",    "Brightness up 1 %",     hl.dsp.exec_cmd(media .. "brightness up 1"), held)
+bind("ALT + XF86MonBrightnessDown",  "Brightness down 1 %",   hl.dsp.exec_cmd(media .. "brightness down 1"), held)
+bind("SHIFT + XF86MonBrightnessUp",  "Brightness maximum",    hl.dsp.exec_cmd(media .. "brightness max"),  once)
+bind("SHIFT + XF86MonBrightnessDown","Brightness minimum",    hl.dsp.exec_cmd(media .. "brightness min"),  once)
+bind("XF86KbdBrightnessUp",          "Keyboard light up",     hl.dsp.exec_cmd(media .. "kbd up"),          held)
+bind("XF86KbdBrightnessDown",        "Keyboard light down",   hl.dsp.exec_cmd(media .. "kbd down"),        held)
+bind("XF86KbdLightOnOff",            "Keyboard light cycle",  hl.dsp.exec_cmd(media .. "kbd cycle"),       once)
+bind("XF86AudioPlay",                "Play / pause",          hl.dsp.exec_cmd("playerctl play-pause"),     once)
+bind("XF86AudioPause",               "Play / pause",          hl.dsp.exec_cmd("playerctl play-pause"),     once)
+bind("XF86AudioNext",                "Next track",            hl.dsp.exec_cmd("playerctl next"),           once)
+bind("ALT + XF86AudioPlay",          "Next track",            hl.dsp.exec_cmd("playerctl next"),           once)
+bind("XF86AudioPrev",                "Previous track",        hl.dsp.exec_cmd("playerctl previous"),       once)
 
 
 -- ---------------------------------------------------------------------------
@@ -190,7 +204,6 @@ bind("XF86AudioPrev",        "Previous track",  hl.dsp.exec_cmd("playerctl previ
 -- ---------------------------------------------------------------------------
 --  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
 --  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
---  Module 8:          media/volume/brightness keys (8.8)
 --  Module 12:         monitor keys (SUPER-based, test with a real monitor),
 --                     SUPER+K cheat sheet
 --  Much later:        vim-style SUPER+H/J/K/L next to the arrows (moves SUPER+J

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# setup: apply defaults.list (which app opens which file type).
+# Part of the "default-apps" module (see README.md). Run by install-config.sh;
+# safe to run again any time. Writes ~/.config/mimeapps.list via xdg-mime.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+
+changed=0
+while read -r mime app; do
+    [[ -z $mime || $mime == \#* ]] && continue
+    if [[ $(xdg-mime query default "$mime") != "$app" ]]; then
+        xdg-mime default "$app" "$mime"
+        echo "  $mime -> $app"
+        changed=$((changed + 1))
+    fi
+done < defaults.list
+echo "default apps: $changed changed"

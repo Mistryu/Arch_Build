@@ -37,9 +37,12 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] Spare key (e.g. Copilot) usable for SUPER+ALT combos? (idea from
       module 4)
 
-## Hardware keys (module 8.8, still to do)
+## Hardware keys (modules/media-keys)
 
-- [ ] Volume up/down/mute, mic mute, brightness up/down, play/pause/next/prev.
+- [ ] Fn + volume up/down (popup with bar, up to 150 %), mute, mic mute, SHIFT+mute switches output (with headphones / HDMI).
+- [ ] Fn + brightness up/down (popup), ALT 1 %, SHIFT max / min.
+- [ ] Keyboard backlight keys, if the laptop has them.
+- [ ] Play/pause, next, previous with a player open; earbud buttons.
 
 ## Waybar (config/waybar)
 
@@ -49,6 +52,11 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] Power profile cycles (Normal / Performance / Power saver).
 - [ ] Mic icon goes yellow (privacy module) during a call or recording.
 - [ ] Fullscreen (SUPER+F) covers the bar.
+
+## Night light (modules/night-light)
+
+- [ ] The screen actually turns warmer (SUPER+CTRL+ALT+N); at 20:00 it
+      switches on by itself, at 07:00 off.
 
 ## Notifications (modules/notifications)
 

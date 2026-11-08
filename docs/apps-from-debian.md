@@ -11,15 +11,15 @@ checked on archlinux.org.
 `smartmontools`, `bind` (dig), `traceroute`, `whois`, `lsof`, `usbutils`.
 
 Left out on purpose: `amd-ucode` (the new machine may be Intel; decide
-microcode then) and `ark` (compress/extract via own Dolphin service menus
-first; see build-checklist.md).
+microcode then). `ark` was added later (2026-11-08, `@stage config`) for
+KDE's default Compress / Extract entries in Dolphin.
 
 ## Later stages (candidates, decide per stage)
 
 **Desktop apps**
-- `okular` (PDF, already on the checklist), `gwenview` (images), `kcalc`
+- ~~`okular`~~, ~~`gwenview`~~ (done: modules/default-apps), `kcalc`
 - `krita` (painting), `xournalpp` (handwritten notes/PDF annotation), `pdfarranger`
-- `vlc` (vs mpv, checklist 7), `libreoffice-fresh` (check)
+- ~~`vlc`~~ (done: mpv default, vlc second), `libreoffice-fresh` (check)
 - `baobab` (disk usage), `gnome-disk-utility` (check)
 - `spectacle` (KDE screenshots, alternative to satty) (check)
 - `timeshift` (snapshot decision still open)

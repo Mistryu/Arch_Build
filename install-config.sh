@@ -63,12 +63,28 @@ LINKS=(
     "modules/wallpaper|$HOME/.config/wallpaper"
     "modules/wallpaper/hyprpaper.service.d|$HOME/.config/systemd/user/hyprpaper.service.d"
     "modules/wallpaper/wallpaper|$HOME/.local/bin/wallpaper"
+    # night-light: the script (its config is reached through config/hypr/,
+    # see modules/night-light/README.md)
+    "modules/night-light/night-light|$HOME/.local/bin/night-light"
+    # media-keys: the script behind the laptop's special keys
+    "modules/media-keys/media|$HOME/.local/bin/media"
     # screenshot: the script (file link) and satty's config (folder link)
     "modules/screenshot/screenshot|$HOME/.local/bin/screenshot"
     "modules/screenshot/satty|$HOME/.config/satty"
     # lock: configs (folder) and the hypridle drop-in (start with -c)
     "modules/lock|$HOME/.config/lock"
     "modules/lock/hypridle.service.d|$HOME/.config/systemd/user/hypridle.service.d"
+    # default-apps: which terminal runs terminal apps (xdg-terminal-exec)
+    "modules/default-apps/xdg-terminals.list|$HOME/.config/xdg-terminals.list"
+)
+
+# =============================================================================
+#  Module setup scripts: run after linking, for settings that can't be a link
+#  (e.g. default apps, written into ~/.config/mimeapps.list by xdg-mime).
+#  Each must be safe to run again. Skipped in --dry-run (it only lists them).
+# =============================================================================
+MODULE_SETUP=(
+    modules/default-apps/setup      # which app opens which file type
 )
 
 # =============================================================================
@@ -80,6 +96,7 @@ USER_UNITS=(
     waybar.service        # the bar (module 7); config: config/waybar/
     hypridle.service      # idle: dim, lock, screen off, sleep (modules/lock)
     hyprpaper.service     # desktop wallpaper (modules/wallpaper)
+    hyprsunset.service    # night light schedule (modules/night-light)
 )
 
 STATE_DIR="$HOME/.local/state/arch-build"
@@ -198,7 +215,7 @@ fi
 # =============================================================================
 #  1. Packages of "@stage config"
 # =============================================================================
-step "1/3  Packages"
+step "1/4  Packages"
 $DRY_RUN && warn "DRY RUN: nothing will be changed"
 info "Log: $LOG_FILE"
 
@@ -209,7 +226,11 @@ done
 #  pacman -T prints the ones that are not installed (sudo only if needed).
 mapfile -t MISSING < <(pacman -T "${PACKAGES[@]}" || true)
 if (( ${#MISSING[@]} > 0 )); then
-    run sudo pacman -S --needed --noconfirm "${MISSING[@]}"
+    #  -Syu, not -S: refresh the package lists and upgrade the system in the
+    #  same step. A plain -S against old lists fails with 404s (mirrors only
+    #  keep current versions), and -Sy without -u is a partial upgrade, which
+    #  Arch doesn't support. No --noconfirm: you see the upgrade before it runs.
+    run sudo pacman -Syu --needed "${MISSING[@]}"
     run sudo pacman -D --asexplicit "${MISSING[@]}" >/dev/null
     if $DRY_RUN; then ok "would install: ${MISSING[*]}"; else ok "installed: ${MISSING[*]}"; fi
 else
@@ -230,7 +251,7 @@ record() {
     echo "$*" >> "$MANIFEST"
 }
 
-step "2/3  Linking config into ~/.config"
+step "2/4  Linking config into ~/.config"
 
 for entry in "${LINKS[@]}"; do
     src="$SCRIPT_DIR/${entry%%|*}" dest="${entry#*|}"
@@ -261,7 +282,7 @@ done
 # =============================================================================
 #  3. User services
 # =============================================================================
-step "3/3  User services"
+step "3/4  User services"
 #  Started now only inside a graphical session: these units need it.
 in_session=false
 systemctl --user is-active --quiet graphical-session.target && in_session=true
@@ -284,6 +305,21 @@ for unit in "${USER_UNITS[@]}"; do
     fi
 done
 $in_session || info "Not in a graphical session: services start at the next login."
+
+
+# =============================================================================
+#  4. Module setup scripts
+# =============================================================================
+step "4/4  Module setup"
+for script in "${MODULE_SETUP[@]}"; do
+    [[ -x "$SCRIPT_DIR/$script" ]] || die "Not executable: $script"
+    if $DRY_RUN; then
+        printf '   [dry-run] would run %s\n' "$script"
+    else
+        info "$script"
+        "$SCRIPT_DIR/$script"
+    fi
+done
 
 
 # =============================================================================

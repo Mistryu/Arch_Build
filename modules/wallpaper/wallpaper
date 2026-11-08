@@ -20,9 +20,12 @@ set_wallpaper() {
     file=$(realpath "$1")
     [[ -f $file ]] || { echo "No such file: $1" >&2; exit 1; }
     ln -sfn "$file" "$state/current"
-    # Live switch; empty monitor = all monitors. Fails quietly if hyprpaper
-    # isn't running: the link is still set for its next start.
-    hyprctl hyprpaper wallpaper ",$file,cover" >/dev/null 2>&1 || true
+    # Live switch; empty monitor = all monitors. If hyprpaper isn't running,
+    # say so: the choice is still saved for its next start.
+    if ! hyprctl hyprpaper wallpaper ",$file,cover" >/dev/null 2>&1; then
+        notify-send -u normal "Wallpaper saved, not shown" \
+            "hyprpaper isn't running. Check: systemctl --user status hyprpaper"
+    fi
 }
 
 picker() {

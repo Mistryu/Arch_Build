@@ -34,7 +34,8 @@ window#waybar {
 #idle_inhibitor.activated,
 #custom-notifications.dnd-notification,
 #custom-notifications.dnd-none,
-#privacy                   { color: #f9e2af; }  /* yellow: "something is on" */
+#privacy,
+#custom-night-light.on     { color: #f9e2af; }  /* yellow: "something is on" */
 #wireplumber.muted,
 #battery.warning           { color: #fab387; }
 #battery.critical          { color: #f38ba8; }
