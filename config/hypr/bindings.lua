@@ -146,6 +146,9 @@ bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayo
 -- back; then paste with Ctrl+V (Ctrl+Shift+V in kitty).
 bind("SUPER + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("$HOME/.local/bin/clipboard-menu"))
 
+-- Wallpaper picker (modules/wallpaper).
+bind("SUPER + CTRL + SPACE", "Wallpaper picker", hl.dsp.exec_cmd("$HOME/.local/bin/wallpaper"))
+
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
 -- Notifications (modules/notifications). xkb names the key "comma".

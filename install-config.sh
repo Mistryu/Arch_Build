@@ -59,6 +59,10 @@ LINKS=(
     # weather: the script (Waybar runs it); location file in the folder
     "modules/weather/weather|$HOME/.local/bin/weather"
     "modules/weather|$HOME/.config/weather"
+    # wallpaper: hyprpaper config (folder), its drop-in (start with -c), the script
+    "modules/wallpaper|$HOME/.config/wallpaper"
+    "modules/wallpaper/hyprpaper.service.d|$HOME/.config/systemd/user/hyprpaper.service.d"
+    "modules/wallpaper/wallpaper|$HOME/.local/bin/wallpaper"
     # screenshot: the script (file link) and satty's config (folder link)
     "modules/screenshot/screenshot|$HOME/.local/bin/screenshot"
     "modules/screenshot/satty|$HOME/.config/satty"
@@ -75,6 +79,7 @@ USER_UNITS=(
     cliphist.service      # clipboard history (modules/clipboard)
     waybar.service        # the bar (module 7); config: config/waybar/
     hypridle.service      # idle: dim, lock, screen off, sleep (modules/lock)
+    hyprpaper.service     # desktop wallpaper (modules/wallpaper)
 )
 
 STATE_DIR="$HOME/.local/state/arch-build"

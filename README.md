@@ -23,6 +23,7 @@ Arch_Build/
 │   ├── notifications/        swaync settings
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down
 │   ├── screenshot/           PRINT keys, satty
+│   ├── wallpaper/            Desktop wallpaper (hyprpaper) + picker
 │   └── weather/              Weather for Waybar
 ├── extras/                   VM-only tweaks, applied by hand (never on real hardware)
 │   ├── vm-tweaks.md          List of every VM tweak and where it lives

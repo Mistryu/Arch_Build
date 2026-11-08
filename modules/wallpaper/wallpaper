@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# wallpaper: pick and set the desktop wallpaper (hyprpaper).
+# Part of the "wallpaper" module (see README.md). Key: SUPER+CTRL+SPACE.
+#
+#   wallpaper              open the picker (rofi, thumbnails)
+#   wallpaper set <file>   set this image now and remember it
+#   wallpaper rows         internal: called by rofi (script mode)
+#
+# Wallpapers: ~/Pictures/Wallpapers (not in the repo). The current one is a
+# link at ~/.local/state/wallpaper/current, read by hyprpaper at start.
+set -euo pipefail
+
+dir="$(xdg-user-dir PICTURES)/Wallpapers"
+state="$HOME/.local/state/wallpaper"
+thumbs="$HOME/.cache/wallpaper-thumbs"   # small previews, made once per image
+mkdir -p "$state" "$thumbs"
+
+set_wallpaper() {
+    local file
+    file=$(realpath "$1")
+    [[ -f $file ]] || { echo "No such file: $1" >&2; exit 1; }
+    ln -sfn "$file" "$state/current"
+    # Live switch; empty monitor = all monitors. Fails quietly if hyprpaper
+    # isn't running: the link is still set for its next start.
+    hyprctl hyprpaper wallpaper ",$file,cover" >/dev/null 2>&1 || true
+}
+
+picker() {
+    rofi -show wallpaper -modes "wallpaper:$0 rows" -show-icons \
+        -theme-str 'window { location: southeast; anchor: southeast; width: 480px;
+                             x-offset: -12px; y-offset: -12px; }
+                    listview { lines: 6; }
+                    element-icon { size: 4em; }'
+}
+
+# rofi script mode: ROFI_RETV 0 = list, 1 = chosen; ROFI_INFO = image path.
+rows() {
+    if [[ ${ROFI_RETV:-0} == 1 ]]; then
+        set_wallpaper "$ROFI_INFO"
+        exit 0                                 # no output = rofi closes
+    fi
+    printf '\0prompt\x1fWallpaper\n\0no-custom\x1ftrue\n'
+    local img name thumb
+    while IFS= read -r -d '' img; do
+        name=$(basename "$img")
+        thumb="$thumbs/$(sha1sum <<<"$img" | cut -c1-16).png"
+        [[ -s $thumb ]] || vipsthumbnail "$img" --size 256x -o "$thumb" 2>/dev/null || thumb=""
+        printf '%s\0info\x1f%s\x1ficon\x1f%s\n' "${name%.*}" "$img" "$thumb"
+    done < <(find -L "$dir" -maxdepth 1 -type f \
+                \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
+                -print0 | sort -z)
+}
+
+case "${1:-}" in
+    "")   picker ;;
+    set)  set_wallpaper "${2:?usage: wallpaper set <file>}" ;;
+    rows) rows ;;
+    *)    echo "Usage: $(basename "$0") [set <file>]" >&2; exit 1 ;;
+esac
