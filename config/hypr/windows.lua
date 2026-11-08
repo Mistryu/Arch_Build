@@ -52,6 +52,21 @@ hl.window_rule({
 
 
 -- ---------------------------------------------------------------------------
+--  Dialogs that open tiled but should be small, floating, centred
+-- ---------------------------------------------------------------------------
+-- Most dialogs float by themselves (fixed size or a parent window). These
+-- don't, so they took half the screen. Exact titles: an archive's own window
+-- is "<file name> — Ark" and stays tiled. Add more here when one turns up.
+hl.window_rule({
+    name  = "float-ark-extract",            -- Dolphin: right-click > Extract > Extract to...
+    match = { class = "^org\\.kde\\.ark$", title = "^Extract — Ark$" },
+
+    float  = true,
+    center = true,
+    size   = "monitor_w*0.45 monitor_h*0.6",
+})
+
+-- ---------------------------------------------------------------------------
 --  Notifications under fullscreen (part of modules/notifications)
 -- ---------------------------------------------------------------------------
 -- Hyprland shows a "top" layer surface that appears WHILE a window is

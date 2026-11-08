@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # setup: apply defaults.list (which app opens which file type).
 # Part of the "default-apps" module (see README.md). Run by install-config.sh;
-# safe to run again any time. Writes ~/.config/mimeapps.list via xdg-mime.
+# safe to run again any time. Writes ~/.config/mimeapps.list via xdg-mime,
+# and the terminal KDE apps use into ~/.config/kdeglobals.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -14,4 +15,18 @@ while read -r mime app; do
         changed=$((changed + 1))
     fi
 done < defaults.list
+
+# KDE apps (Dolphin, Ark, ...) don't read xdg-terminals.list: they start
+# "Terminal=true" apps (Neovim, btop) and Dolphin's Shift+F4 with the
+# terminal named in ~/.config/kdeglobals (default: konsole, not installed).
+# kdeglobals is also written by KDE apps (colours, fonts), so set only these keys.
+for kv in TerminalApplication=kitty TerminalService=kitty.desktop; do
+    key=${kv%%=*} val=${kv#*=}
+    if [[ $(kreadconfig6 --file kdeglobals --group General --key "$key") != "$val" ]]; then
+        kwriteconfig6 --file kdeglobals --group General --key "$key" "$val"
+        echo "  kdeglobals $key -> $val"
+        changed=$((changed + 1))
+    fi
+done
+
 echo "default apps: $changed changed"
