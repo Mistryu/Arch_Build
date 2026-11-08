@@ -27,7 +27,7 @@ installer) to put it back.
 | Archives (zip, tar, 7z, rar, ...) | Ark |
 | Video, audio | mpv; VLC is installed as the second choice ("Open with") for unusual files |
 
-Packages: `libreoffice-fresh`, `okular`, `gwenview`, `mpv`, `vlc` + `vlc-plugins-all` (all codecs) (`@stage config`).
+Packages: `libreoffice-fresh` + `hunspell-en_us`, `hunspell-en_gb`, `hunspell-pl`, `hunspell-de` (spell check), `okular`, `gwenview`, `mpv`, `vlc` + `vlc-plugins-all` (all codecs) (`@stage config`).
 
 ## Dolphin's right-click entries
 

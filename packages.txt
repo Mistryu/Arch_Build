@@ -180,6 +180,8 @@ libpulse                # pactl: list / switch audio outputs (modules/media-keys
 mpv                     # default video / audio player (modules/default-apps)
 vlc vlc-plugins-all     # second player for unusual files ("Open with"); all codecs
 libreoffice-fresh       # office suite: docx / xlsx / pptx and ODF (modules/default-apps)
+hunspell-en_us hunspell-en_gb  # spell check dictionaries (LibreOffice, Qt/KDE apps): English US + UK
+hunspell-pl hunspell-de  # spell check dictionaries: Polish, German
 okular                  # default PDF viewer: fill forms, notes, signatures (modules/default-apps)
 gwenview                # default image viewer: view, crop, rotate, EXIF (modules/default-apps)
 ark                     # KDE's archive tool: Dolphin's Compress / Extract right-click entries
