@@ -110,9 +110,11 @@ Dolphin for folders, Neovim for text). Dolphin: Shift+F4 → kitty, own
 service menus (compress / extract with 7z, open in Neovim).
 
 ## 11. Shell and editor stages
-`@stage shell`: own bash config (loader + numbered files), aliases ls→eza,
-cat→bat, cd→zoxide, fzf keys. `@stage lazyvim`: LazyVim starter. Kitty config
-from its own repo.
+`@stage shell` → `modules/shell/` (decided 2026-11-08): **zsh** (not bash)
+with zsh-autosuggestions + zsh-syntax-highlighting from the repos, starship,
+eza (ls aliases), bat (cat alias), zoxide (replaces cd), fzf keys, tealdeer,
+plocate, git-delta, github-cli, yazi. Own aliases / functions later.
+`@stage lazyvim`: LazyVim starter. Kitty config from its own repo.
 
 ## Waiting on upstream
 - **Waybar workspace clicks** (module 7): need Waybar ≥ 0.16 (Lua IPC fix,
@@ -121,7 +123,7 @@ from its own repo.
 
 ## 12. Later
 Monitor hotplug + projector menu, Quickshell panels (network, Bluetooth,
-audio, health menu), SUPER+K cheat sheet, Normal/Performance mode, SDDM
+audio, health menu), SUPER+K cheat sheet (from `docs/shortcuts.md`), Normal/Performance mode, SDDM
 theme, update script (its rules: `docs/update-notes.md`).
 
 ---

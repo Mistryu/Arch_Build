@@ -186,6 +186,7 @@ okular                  # default PDF viewer: fill forms, notes, signatures (mod
 gwenview                # default image viewer: view, crop, rotate, EXIF (modules/default-apps)
 ark                     # KDE's archive tool: Dolphin's Compress / Extract right-click entries
 dolphin-plugins         # KDE's extra Dolphin entries (git status, mount ISO, ...)
+baobab                  # Disk Usage Analyzer: what fills the disk, as a ring chart (chosen over filelight)
 
 
 # #############################################################################
@@ -202,14 +203,23 @@ python                  # some Mason tools are Python programs
 
 
 # #############################################################################
-@stage shell            # installed with my bash config (stage 2)
+@stage shell            # installed with my zsh config (modules/shell)
 # #############################################################################
-#  Modern replacements for basic commands. The bash config aliases them in
-#  (ls -> eza, cat -> bat, cd -> zoxide). Aliases only apply in my
-#  interactive shell, so scripts keep using the real ls / cat / cd.
+#  zsh + the tools it sets up. Aliases (ls -> eza, cat -> bat, cd -> zoxide)
+#  only apply in my interactive shell, so scripts keep the real commands.
+#  fd and fzf are used here too; they're listed under @stage lazyvim.
+zsh                     # (decided 2026-11-08) my shell; bash stays installed for scripts
+zsh-autosuggestions     # grey suggestion from history while typing
+zsh-syntax-highlighting # colours the command line while typing (red = unknown command)
+starship                # prompt: folder, git branch / status, failed exit codes
 eza                     # ls with colours, icons, git status, tree view
-bat                     # cat with syntax highlighting and line numbers
-zoxide                  # cd that remembers folders: `cd proj` jumps there
+bat                     # cat with syntax highlighting (cat alias); fzf previews
+zoxide                  # cd that remembers: `cd proj` jumps to a folder you've been in
+tealdeer                # `tldr tar`: short examples instead of the man page
+plocate                 # `locate name`: find any file instantly (daily index timer)
+git-delta               # readable git diffs (git's pager, ~/.config/git/config)
+github-cli              # `gh`: GitHub from the terminal
+yazi                    # file manager in the terminal, with previews (`y`)
 
 
 # #############################################################################

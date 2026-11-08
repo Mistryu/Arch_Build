@@ -1,0 +1,20 @@
+# yazi keys: only ADDED on top of yazi's defaults (prepend_keymap), so
+# yazi updates keep working. Part of modules/shell (see README.md).
+#
+# Goal: one set of keys to learn. These four make yazi match LazyVim's file
+# explorer (Space e); everything else already matches (j k gg G, l / Enter,
+# a, r, d, y / p, q). Decided 2026-11-08. Full list: docs/shortcuts.md.
+
+[mgr]
+prepend_keymap = [
+	# LazyVim: H. yazi's default H ("back in history") is dropped; "." still works.
+	{ on = "H",           run = "hidden toggle",        desc = "Show / hide hidden files (as in LazyVim)" },
+	# LazyVim: Tab. Space still selects too.
+	{ on = "<Tab>",       run = [ "toggle", "arrow 1" ], desc = "Select file and move down (as in LazyVim)" },
+	# yazi's Tab ("spot": file details) moves to i.
+	{ on = "i",           run = "spot",                 desc = "File details (spot)" },
+	# LazyVim: ?. yazi's ? ("previous match") is also on N.
+	{ on = "?",           run = "help",                 desc = "Help (as in LazyVim)" },
+	# LazyVim: Backspace. h still works.
+	{ on = "<Backspace>", run = "leave",                desc = "Parent folder (as in LazyVim)" },
+]

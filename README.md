@@ -26,6 +26,7 @@ Arch_Build/
 │   ├── notifications/        swaync settings
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down
 │   ├── screenshot/           PRINT keys, satty
+│   ├── shell/                zsh, prompt, fzf / zoxide / eza, yazi, git diffs
 │   ├── wallpaper/            Desktop wallpaper (hyprpaper) + picker
 │   └── weather/              Weather for Waybar
 ├── extras/                   VM-only tweaks, applied by hand (never on real hardware)
@@ -38,6 +39,7 @@ Arch_Build/
     ├── update-notes.md       Young (pre-1.0) parts of the build and how to update them
     ├── real-machine-tests.md Checks to do on the laptop (things a VM can't test)
     ├── settings-menu.md      Settings collected for a future settings menu
+    ├── shortcuts.md          Every key and click to learn (future cheat sheet / manual)
     ├── apps-from-debian.md   Apps from my old system, for later stages
     └── session-prompt.md     Kick-off prompt for an AI session on the machine
 ```

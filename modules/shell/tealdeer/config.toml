@@ -1,0 +1,5 @@
+# tealdeer (`tldr`): short example pages. Part of modules/shell.
+[updates]
+# Download the pages on first use and refresh them when older than 30 days.
+auto_update = true
+auto_update_interval_hours = 720

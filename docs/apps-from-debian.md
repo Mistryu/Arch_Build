@@ -20,7 +20,7 @@ KDE's default Compress / Extract entries in Dolphin.
 - ~~`okular`~~, ~~`gwenview`~~ (done: modules/default-apps), `kcalc`
 - `krita` (painting), `xournalpp` (handwritten notes/PDF annotation), `pdfarranger`
 - ~~`vlc`~~ (done: mpv default, vlc second), ~~`libreoffice-fresh`~~ (done: modules/default-apps)
-- `baobab` (disk usage), `gnome-disk-utility` (check)
+- ~~`baobab`~~ (done: Disk Usage Analyzer), `gnome-disk-utility` (check)
 - `spectacle` (KDE screenshots, alternative to satty) (check)
 - `timeshift` (snapshot decision still open)
 

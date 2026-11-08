@@ -1,0 +1,14 @@
+# ~/.zshenv: read by EVERY zsh (also scripts and the login session),
+# so only environment here. Part of modules/shell (see README.md).
+# The interactive config lives in $ZDOTDIR/.zshrc (~/.config/zsh).
+
+export ZDOTDIR="$HOME/.config/zsh"
+
+# Terminal editor for git commit, sudoedit, crontab -e, systemctl edit, ...
+export EDITOR=nvim
+export VISUAL=nvim
+
+# My scripts. Appended, not prepended: a file dropped into ~/.local/bin
+# can't shadow a system command (sudo, ls, ...). typeset -U drops duplicates.
+typeset -U path PATH
+path+=("$HOME/.local/bin")

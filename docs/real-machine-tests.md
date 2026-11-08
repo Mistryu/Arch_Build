@@ -72,6 +72,17 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] PRINT crop, CTRL+PRINT window on the laptop's scale (HiDPI) and with
       an external monitor.
 
+## Terminal apps for Waybar (Omarchy's, to try)
+
+Now: nm-applet / nm-connection-editor, blueman, pavucontrol. Try these on
+real hardware (the VM has no Wi-Fi or Bluetooth) and decide whether Waybar's
+clicks open them instead (floating kitty window, like Omarchy).
+- [ ] **bluetui** (Bluetooth): scan, pair, connect earbuds. Compare with blueman.
+- [ ] **wiremix** (audio): outputs, inputs, per-app volume. Compare with pavucontrol.
+- [ ] Wi-Fi: **impala needs iwd**, but this system uses NetworkManager. Options:
+      `nmtui` (already installed, works with NetworkManager), or switch
+      NetworkManager to the iwd backend (a base-system change: decide first).
+
 ## Monitors (module 12)
 
 - [ ] External monitor / projector via HDMI and Thunderbolt dock.

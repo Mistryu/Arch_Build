@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# setup: things for modules/shell that can't be a link. Run by
+# install-config.sh; safe to run again.
+set -euo pipefail
+
+# Login shell -> zsh (asks for your password once).
+zsh_path=/usr/bin/zsh
+if [[ $(getent passwd "$USER" | cut -d: -f7) != "$zsh_path" ]]; then
+    echo "  login shell -> zsh (chsh asks for your password)"
+    chsh -s "$zsh_path"
+fi
+# Running programs keep the SHELL they started with: Hyprland (and so every
+# terminal it opens) only picks up zsh after a REBOOT. A plain log out isn't
+# enough while systemd's user manager keeps running (it does whenever any of
+# your programs is still alive).
+if [[ ${SHELL:-} != "$zsh_path" ]]; then
+    echo "  NOTE: reboot once, then new terminals open zsh"
+fi
+
+# plocate: the package enables a daily timer, but its first run can be
+# hours away (midnight + random delay) and until then the index is an empty
+# file ("Short read" error). Build the first index now if it's empty.
+# Search only shows files your user may read.
+if ! systemctl is-active --quiet plocate-updatedb.timer; then
+    echo "  starting plocate-updatedb.timer (sudo)"
+    sudo systemctl start plocate-updatedb.timer
+fi
+if [[ ! -s /var/lib/plocate/plocate.db ]]; then
+    echo "  building the first plocate index (sudo, takes a few seconds)"
+    sudo systemctl start plocate-updatedb.service
+fi
+
+echo "shell: ok"

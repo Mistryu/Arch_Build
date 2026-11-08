@@ -76,6 +76,15 @@ LINKS=(
     "modules/lock/hypridle.service.d|$HOME/.config/systemd/user/hypridle.service.d"
     # default-apps: which terminal runs terminal apps (xdg-terminal-exec)
     "modules/default-apps/xdg-terminals.list|$HOME/.config/xdg-terminals.list"
+    # shell: zsh env (file: ~ holds much else), zsh config (folder: only
+    # config; history in ~/.local/state, cache in ~/.cache), tldr settings,
+    # git's delta settings (name / email stay in ~/.gitconfig)
+    "modules/shell/zshenv|$HOME/.zshenv"
+    "modules/shell/zsh|$HOME/.config/zsh"
+    "modules/shell/tealdeer|$HOME/.config/tealdeer"
+    "modules/shell/git/config|$HOME/.config/git/config"
+    # yazi: keys matching LazyVim (folder: only config)
+    "modules/shell/yazi|$HOME/.config/yazi"
 )
 
 # =============================================================================
@@ -85,7 +94,11 @@ LINKS=(
 # =============================================================================
 MODULE_SETUP=(
     modules/default-apps/setup      # which app opens which file type
+    modules/shell/setup             # login shell -> zsh, plocate index timer
 )
+
+# The "@stage" blocks of packages.txt this installer installs.
+STAGES=( config shell lazyvim )
 
 # =============================================================================
 #  User services: systemd user units shipped by the packages, started with
@@ -213,13 +226,13 @@ fi
 
 
 # =============================================================================
-#  1. Packages of "@stage config"
+#  1. Packages of the stages in STAGES (packages.txt)
 # =============================================================================
 step "1/4  Packages"
 $DRY_RUN && warn "DRY RUN: nothing will be changed"
 info "Log: $LOG_FILE"
 
-mapfile -t PACKAGES < <(list_entries config)
+mapfile -t PACKAGES < <(for st in "${STAGES[@]}"; do list_entries "$st"; done)
 for pkg in "${PACKAGES[@]}"; do
     pacman -Si "$pkg" >/dev/null 2>&1 || die "Not in the repos: $pkg (fix packages.txt)"
 done
