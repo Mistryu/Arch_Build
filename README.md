@@ -34,6 +34,7 @@ Arch_Build/
 │   ├── screenshot/           PRINT keys, satty
 │   ├── shell/                zsh, prompt, fzf / zoxide / eza, yazi, git diffs
 │   ├── theme/                Theme presets + themectl: one palette recolours every app
+│   ├── updates/              sysup: safe full update, snapshots (snapper), bar count
 │   ├── wallpaper/            Desktop wallpaper (hyprpaper) + picker
 │   └── weather/              Weather for Waybar
 ├── extras/                   VM-only tweaks, applied by hand (never on real hardware)

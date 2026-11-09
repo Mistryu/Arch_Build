@@ -115,6 +115,32 @@ clicks open them instead (floating kitty window, like Omarchy).
       `nmtui` (already installed, works with NetworkManager), or switch
       NetworkManager to the iwd backend (a base-system change: decide first).
 
+## Updates and snapshots (modules/updates), untested: VM skips snapper
+
+Only the update itself was tested in the VM. Everything about snapshots
+runs for the first time here.
+
+- [ ] `install-config.sh` → `modules/updates/setup` creates the snapper
+      config (`sudo snapper -c root list` shows snapshot 0); timers on
+      (`systemctl list-timers 'snapper*'`); `/.snapshots` in
+      `PRUNENAMES` of `/etc/updatedb.conf`.
+- [ ] `sysup`: a pre + post snapshot appears for the update.
+- [ ] btrfs-assistant opens, lists and diffs snapshots.
+- [ ] After a day: hourly / daily snapshots exist and old ones get cleaned.
+
+- [ ] Btrfs layout on the laptop: separate `@home` (and `@snapshots`)
+      subvolumes, so undoing a system update never touches personal files.
+      In the VM `/home` sits inside `@`: a snapshot of / contains it.
+- [ ] Boot loader: systemd-boot (now) can't boot a snapshot. Decide: keep
+      it (restore from the running system or a live USB) or GRUB +
+      grub-btrfs / Limine to pick a snapshot in the boot menu.
+- [ ] Full `sysup` run, then undo one update with
+      `sudo snapper -c root undochange PRE..POST` and check it worked.
+- [ ] Snapshot space on the real disk: `sudo btrfs filesystem du -s /.snapshots/*/snapshot`;
+      adjust the limits in `modules/updates/setup` if needed.
+- [ ] Firmware updates (fwupd: BIOS, SSD, dock, Thunderbolt): discuss and
+      decide whether `sysup` should include them.
+
 ## Monitors (module 12)
 
 - [ ] External monitor / projector via HDMI and Thunderbolt dock.

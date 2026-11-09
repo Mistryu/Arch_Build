@@ -21,8 +21,9 @@ API **may still change between releases**. No project below has a published
 
 ## Rules for updating (and for the update script)
 
-1. **Snapshot first.** Every update starts with a snapshot (snapshot tool
-   still to be decided).
+1. **Snapshot first.** Every update starts with a snapshot: snapper +
+   snap-pac (chosen 2026-11-09 over Timeshift) make one before and after
+   every pacman run. `sysup` (`modules/updates/`) follows all rules below.
 2. **Read before updating Hyprland.** If `hyprland` is in the update list,
    show its release notes (GitHub releases / hypr.land news) and stop for
    confirmation. Prefer waiting a few days after a new major (0.x.0) for the

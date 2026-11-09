@@ -17,6 +17,12 @@ When moving to the real machine: skip everything on this page, and start
 
 ## Side effects to know
 
+- Snapshots (modules/updates): `modules/updates/setup` **skips snapper in a
+  VM** (decided 2026-11-09: no rollback here, save disk space; the VM has
+  virt-manager snapshots). snapper / snap-pac are installed but have no
+  config, so pacman runs make no snapshots. `sysup` says so and goes on.
+  Test the setup anyway: `SNAPSHOTS_IN_VM=1 modules/updates/setup`.
+
 - Night light (modules/night-light) has **no visible effect** in the VM: the
   virtual GPU has no colour-matrix (CTM) support (Hyprland log: `failed to
   commit ctm: no ctm prop support`). The schedule, toggle and Waybar icon

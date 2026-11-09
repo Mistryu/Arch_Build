@@ -56,3 +56,16 @@ module has something worth adjusting.
 | Position | top | `config.jsonc` `position`. Idea: try **left** one day (a vertical bar needs its own module layout: rotated or icon-only items) |
 | Height | 30 px | `config.jsonc` `height` |
 | Design | B "underline" | `style.css` (variants tried: flat, underline, blocks, filled) |
+
+## Updates and snapshots (modules/updates)
+
+| Setting | Now | Where |
+|---|---|---|
+| Check for updates | 5 min after login, then every 3 h | `sysup-check.timer` (`OnStartupSec`, `OnUnitActiveSec`) |
+| Snapshots kept | last 10 updates, 5 hourly, 7 daily | `modules/updates/setup` (`NUMBER_LIMIT`, `TIMELINE_LIMIT_*`), then run it again |
+| Hourly snapshots | on | `modules/updates/setup` `TIMELINE_CREATE` |
+| Package cache | last 2 versions per package | `paccache -rk2` in `sysup` |
+| pacman look | Color, ILoveCandy, VerbosePkgLists | `modules/updates/setup` (edits `/etc/pacman.conf`) |
+| Parallel downloads | 5 | `/etc/pacman.conf` `ParallelDownloads` |
+| paru | BottomUp, SudoLoop, review in yazi | `modules/updates/paru/paru.conf` |
+| Packages that get a warning | hyprland, linux, hyprlock, hypridle, quickshell, waybar, sddm... | `CARE=( ... )` in `sysup` |

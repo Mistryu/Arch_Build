@@ -137,6 +137,7 @@ New windows open to the right / below (`force_split = 2`).
 | Bluetooth | blueman | |
 | Network | Connection editor | |
 | CPU / RAM | btop | |
+| 󰚰 + number (only when updates wait; red = security fix) | Run the update (`sysup`) in kitty | Right: check again now |
 
 ---
 
