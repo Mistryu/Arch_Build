@@ -1,0 +1,63 @@
+/* rofi look for every menu (launcher, power menu, clipboard, wallpaper).
+   Colours: the active theme (modules/theme), imported below as @bg, @fg,
+   @accent, ... Layout: here. The pickers only change position and size
+   with -theme-str in their scripts. Docs: `man rofi-theme`.
+   Decided 2026-11-09: launcher centred, large, square like the windows,
+   selected row marked by an accent bar on the left. */
+@import "~/.local/state/theme/current/rofi.rasi"
+
+* {
+    background-color: transparent;
+    text-color:       @fg;
+    font:             "JetBrainsMono Nerd Font 12";
+}
+
+window {
+    location:         center;
+    width:            700px;
+    background-color: @bg;
+    border:           2px solid;
+    border-color:     @accent;
+    border-radius:    0;
+    padding:          12px;
+}
+
+mainbox { spacing: 10px; children: [ inputbar, message, listview ]; }
+
+inputbar {
+    background-color: @bg-alt;
+    padding:          8px 10px;
+    spacing:          8px;
+    children:         [ prompt, entry ];
+}
+prompt { text-color: @accent; }
+entry  { placeholder: "Search"; placeholder-color: @muted; cursor: text; }
+
+message  { background-color: @bg-alt; padding: 6px 10px; }
+textbox  { text-color: @fg-dim; }
+
+listview {
+    lines:     12;
+    columns:   1;
+    spacing:   2px;
+    scrollbar: false;
+    cycle:     true;
+}
+
+element {
+    padding:  6px 10px;
+    spacing:  10px;
+}
+element-icon { size: 28px; }
+element-text { vertical-align: 0.5; text-color: inherit; }
+
+/* Selected row: lighter background with an accent bar on the left
+   (chosen 2026-11-09 over filled / lighter / underline). */
+element selected.normal,
+element selected.active {
+    background-color: @bg-alt;
+    text-color:       @fg;
+    border:           0 0 0 3px;
+    border-color:     @accent;
+}
+element normal.urgent, element selected.urgent { text-color: @urgent; }

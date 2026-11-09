@@ -1,0 +1,17 @@
+/* swaync look. swaync's own default style (layout) is loaded first; then
+   the active theme's colours (theme.css: a link made by modules/theme/setup)
+   and the changes below. GTK 4 CSS. Reload: swaync-client -rs */
+@import url("file:///etc/xdg/swaync/style.css");
+@import url("theme.css");
+
+/* Square like the windows and menus; 2px border. */
+:root {
+  --border-radius: 0;
+  --border: 2px solid var(--noti-border-color);
+}
+
+/* Critical notifications (battery very low, ...): red border. They also
+   stay until dismissed ("timeout-critical": 0 in config.json). */
+.notification-row .notification-background .notification.critical {
+  border: 2px solid var(--critical);
+}

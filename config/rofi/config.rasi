@@ -1,5 +1,5 @@
 /* rofi config (module 8.2, 2026-11-05). Docs: `man rofi`, `man rofi-theme`.
-   Look: built-in "purple" theme for now; replaced by the global theme later. */
+   Look: theme.rasi (layout) + the active theme's colours (modules/theme). */
 configuration {
     modes:               "drun,run";      /* apps (.desktop files), any command */
     show-icons:          true;
@@ -11,4 +11,4 @@ configuration {
     font:                "JetBrainsMono Nerd Font 12";
 }
 
-@theme "purple"
+@theme "~/.config/rofi/theme.rasi"

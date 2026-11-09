@@ -6,3 +6,4 @@ modules/weather/location
 
 # Links to the active theme's generated colours (modules/theme/setup makes them).
 config/waybar/theme.css
+modules/notifications/swaync/theme.css

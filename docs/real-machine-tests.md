@@ -72,6 +72,16 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] PRINT crop, CTRL+PRINT window on the laptop's scale (HiDPI) and with
       an external monitor.
 
+## Look and animations (config/hypr/looknfeel.lua, config/kitty)
+
+- [ ] Opening / closing windows feels quick, not sluggish (the VM's software
+      rendering may be the cause). If slow, try live:
+      `hyprctl eval 'hl.animation({ leaf="windows", enabled=true, speed=3, spring="easy" })'`
+      or `hyprctl eval 'hl.animation({ leaf="windowsMove", enabled=true, speed=2.5, bezier="easeOutQuint" })'`
+- [ ] Rotating border gradient, scratchpad drop-down, notification slide:
+      smooth, no stutter.
+- [ ] kitty cursor trail and blinking look right.
+
 ## Terminal apps for Waybar (Omarchy's, to try)
 
 Now: nm-applet / nm-connection-editor, blueman, pavucontrol. Try these on

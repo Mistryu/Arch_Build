@@ -17,6 +17,7 @@ fi
 # generated file. The links are machine-specific, so .gitignore lists them.
 links=(
     "config/waybar/theme.css|waybar.css"
+    "modules/notifications/swaync/theme.css|swaync.css"
 )
 for entry in "${links[@]}"; do
     link="$repo/${entry%%|*}" target="$state/current/${entry#*|}"
