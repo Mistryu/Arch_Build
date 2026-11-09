@@ -45,6 +45,7 @@ Arch_Build/
     ├── real-machine-tests.md Checks to do on the laptop (things a VM can't test)
     ├── settings-menu.md      Settings collected for a future settings menu
     ├── shortcuts.md          Every key and click to learn (future cheat sheet / manual)
+    ├── package-guide.md      What each package I use is for, with common commands
     ├── apps-from-debian.md   Apps from my old system, for later stages
     └── session-prompt.md     Kick-off prompt for an AI session on the machine
 ```

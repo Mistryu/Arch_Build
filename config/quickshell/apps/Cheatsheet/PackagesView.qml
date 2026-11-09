@@ -1,8 +1,8 @@
 // The cheat sheet's "Packages" tab: what is installed and why.
 // Data: ./packages-data (pacman + packages.txt), loaded when the tab opens.
-// Lists (Tab switches): Mine (packages.txt, by section, with its comments),
-// Unlisted (installed on purpose, not in packages.txt), Orphans (nothing needs
-// them), All. Left: the list; right: the selected package's details.
+// Lists (Tab switches): User (packages.txt lines tagged [user]: apps I open,
+// commands I type), System (the rest of packages.txt), both by section with
+// its comments; All. Left: the list; right: the selected package's details.
 // Keys: j / k move, Tab / Shift+Tab list, / search, Enter = go into the
 // dependency list (then j / k + Enter follows one), Esc / Backspace = back.
 // Read-only: it never installs or removes anything.
@@ -16,8 +16,8 @@ Item {
 
     property var pkgData: null   // not "data": every Item already has a "data" property (its children)
     property bool loading: false
-    readonly property var filters: ["mine", "unlisted", "orphans", "all"]
-    readonly property var filterNames: ({ mine: "Mine", unlisted: "Unlisted", orphans: "Orphans", all: "All" })
+    readonly property var filters: ["user", "system", "all"]
+    readonly property var filterNames: ({ user: "User", system: "System", all: "All" })
     property int filter: 0
     property string query: ""
     property bool searching: false
@@ -59,7 +59,7 @@ Item {
             if (!p) continue
             if (q && !(n.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q)
                        || (p.comment || "").toLowerCase().includes(q))) continue
-            if (f === "mine" && !q && p.section !== lastSection) {
+            if (f !== "all" && !q && p.section !== lastSection) {
                 out.push({ header: p.section })
                 lastSection = p.section
             }
@@ -226,7 +226,7 @@ Item {
                 Text {
                     x: nameText.x + nameText.width + 10; anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - x - 8
-                    text: p ? (p.comment || p.desc) : ""
+                    text: p ? (p.note || p.desc) : ""
                     elide: Text.ElideRight
                     color: Theme.darkForeground
                     font.family: Theme.font; font.pixelSize: 13
@@ -244,6 +244,7 @@ Item {
         contentHeight: detailCol.height
         boundsBehavior: Flickable.StopAtBounds
         readonly property var p: view.pkg(view.detail)
+        readonly property var guide: p && p.guide ? p.guide : null
 
         Column {
             id: detailCol
@@ -284,9 +285,9 @@ Item {
                 }
             }
             Text {
-                visible: details.p && details.p.comment ? true : false
+                visible: details.p && details.p.note ? true : false
                 width: parent.width; wrapMode: Text.WordWrap
-                text: details.p && details.p.comment ? "“" + details.p.comment + "”" : ""
+                text: details.p && details.p.note ? "“" + details.p.note + "”" : ""
                 color: Theme.foreground
                 font.family: Theme.font; font.pixelSize: 14
             }
@@ -296,6 +297,57 @@ Item {
                 color: Theme.darkForeground
                 font.family: Theme.font; font.pixelSize: 14
             }
+            // From docs/package-guide.md: what it's for, and the most common uses.
+            Text {
+                visible: details.guide !== null && details.guide.text !== ""
+                width: parent.width; wrapMode: Text.WordWrap
+                text: details.guide ? details.guide.text : ""
+                color: Theme.foreground
+                font.family: Theme.font; font.pixelSize: 14
+            }
+            Column {
+                visible: details.guide !== null && details.guide.examples.length > 0
+                width: parent.width
+                spacing: 6
+                Text {
+                    text: "Examples"
+                    color: Theme.accent
+                    font.family: Theme.font; font.pixelSize: 14; font.bold: true
+                }
+                Repeater {
+                    model: details.guide ? details.guide.examples : []
+                    Item {
+                        required property var modelData
+                        width: parent.width
+                        height: Math.max(cmdBox.height, whatText.implicitHeight)
+                        Rectangle {
+                            id: cmdBox
+                            width: Math.min(cmdText.implicitWidth, parent.width * 0.55 - 14) + 14
+                            height: cmdText.height + 6
+                            color: Theme.lighterBackground
+                            Text {
+                                id: cmdText
+                                x: 7; y: 3
+                                width: Math.min(implicitWidth, parent.parent.width * 0.55 - 14)
+                                text: modelData.cmd
+                                wrapMode: Text.WrapAnywhere
+                                color: Theme.foreground
+                                font.family: Theme.font; font.pixelSize: 13
+                            }
+                        }
+                        Text {
+                            id: whatText
+                            x: cmdBox.width + 12; y: 3
+                            width: parent.width - x
+                            text: modelData.what
+                            wrapMode: Text.WordWrap
+                            color: Theme.darkForeground
+                            font.family: Theme.font; font.pixelSize: 13
+                        }
+                    }
+                }
+            }
+
             Text {
                 text: details.p ? details.p.url : ""
                 color: Theme.muted

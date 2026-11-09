@@ -1,0 +1,280 @@
+# Package guide
+
+What each package I actively use (`[user]` in `packages.txt`) is for, with
+its most common uses. The cheat sheet's Packages tab (SUPER+K, last tab)
+shows the matching section next to a package.
+
+Format (read by `config/quickshell/apps/Cheatsheet/packages-data`): a
+`## <package>` heading, one sentence, then up to three `- \`command\`: what it does` lines.
+Keys and shortcuts belong in `docs/shortcuts.md`, not here.
+
+## git
+Version control: keeps the history of every file in a project.
+- `git status`: what changed since the last commit
+- `git add -A && git commit -m "message"`: save all changes as one commit
+- `git log --oneline -10`: the last 10 commits, one line each
+
+## openssh
+Secure remote login and file transfer; git uses it to talk to GitHub.
+- `ssh user@host`: open a shell on another machine
+- `scp file user@host:~/`: copy a file to another machine
+- `ssh-keygen -t ed25519`: make a new key pair (for GitHub, servers)
+
+## man-db
+The manual reader.
+- `man rsync`: the full manual of a command (q quits, / searches)
+- `man -k password`: find manuals whose summary mentions a word
+
+## wget
+Downloads files; good for big ones, resumes when the connection breaks.
+- `wget <url>`: download a file into the current folder
+- `wget -c <url>`: continue a download that stopped
+
+## curl
+Talks to web servers: downloads, web APIs, checking a URL.
+- `curl -LO <url>`: download a file, keeping its name
+- `curl wttr.in`: print a web page / API answer (here: the weather)
+- `curl -I <url>`: only the response headers (is the site up? redirects?)
+
+## rsync
+Copies and syncs folders; on a second run it copies only what changed.
+- `rsync -avh src/ dest/`: copy a folder (archive mode, shows progress)
+- `rsync -avh --delete src/ dest/`: make dest an exact mirror of src
+- `rsync -avh folder/ user@host:backup/`: copy over SSH
+
+## jq
+Reads JSON: pretty-prints, filters, picks out values.
+- `jq . file.json`: pretty-print with colours
+- `jq '.name' file.json`: print one field
+- `hyprctl -j clients | jq '.[].class'`: the class of every open window
+
+## unzip
+Extracts .zip archives.
+- `unzip file.zip`: extract here
+- `unzip file.zip -d folder`: extract into a folder
+- `unzip -l file.zip`: list the contents without extracting
+
+## zip
+Creates .zip archives.
+- `zip -r archive.zip folder`: pack a folder
+- `zip archive.zip a.txt b.txt`: pack single files
+
+## 7zip
+Packs and unpacks almost any archive: 7z, zip, rar, tar, iso.
+- `7z x archive.7z`: extract (keeps folders)
+- `7z a archive.7z folder`: pack a folder (strong compression)
+- `7z l archive.rar`: list the contents
+
+## btop
+Live system monitor: CPU, RAM, disks, network, processes.
+- `btop`: open it (also SUPER+SHIFT+T, or click CPU / RAM in the bar)
+- In btop: `f` filter processes, `k` kill the selected one, `q` quit
+
+## fastfetch
+One-screen summary of the system.
+- `fastfetch`: OS, kernel, CPU, GPU, RAM, uptime, packages
+
+## smartmontools
+Disk health (SMART data the disk keeps about itself).
+- `sudo smartctl -a /dev/nvme0`: full health report of the first NVMe disk
+- `sudo smartctl -H /dev/sda`: quick pass / fail verdict
+
+## bind
+DNS tools; `dig` looks up a domain's records.
+- `dig archlinux.org`: its IP address (A record)
+- `dig MX gmail.com +short`: its mail servers, short answer
+
+## traceroute
+Shows every hop between this machine and a host.
+- `traceroute archlinux.org`: where the connection goes and where it is slow
+
+## whois
+Who owns a domain or an IP address.
+- `whois archlinux.org`: registrar, dates, owner (if public)
+
+## lsof
+Which process has a file or a network port open.
+- `lsof -i :8080`: who uses port 8080
+- `lsof +D ~/Downloads`: what has files open in a folder (can't unmount?)
+
+## usbutils
+USB device list.
+- `lsusb`: every USB device with its ID
+- `lsusb -t`: as a tree (which hub, which speed)
+
+## bluez-utils
+Bluetooth from the terminal (the GUI is blueman).
+- `bluetoothctl devices`: known devices
+- `bluetoothctl connect AA:BB:CC:DD:EE:FF`: connect one
+
+## hyprpicker
+Picks a colour from anywhere on the screen and copies its code.
+- SUPER+PRINT: pick a colour (click), its hex code is in the clipboard
+
+## kitty
+The terminal.
+- SUPER+RETURN: new terminal window
+- `kitty +kitten themes`: browse kitty's own colour themes (ours come from themectl)
+- Ctrl+Shift+F5: reload kitty.conf after editing it
+
+## neovim
+The editor, set up as LazyVim.
+- `nvim file.txt`: open a file (SUPER+SHIFT+N opens Neovim alone)
+- `:Tutor`: the built-in 30-minute lesson
+- `nvim +LazyExtras`: turn on support for more languages
+
+## nwg-look
+Settings window for GTK apps (theme, icons, cursor, font).
+- `nwg-look`: open it; themectl already sets these, use it to check them
+
+## qt6ct
+Settings window for Qt apps.
+- `qt6ct`: open it; themectl sets style, colours and icons there
+
+## pavucontrol
+Volume mixer with every app and device.
+- Click the speaker in the bar: outputs; the mic: inputs
+- Playback tab: volume per app; Output Devices: pick the default
+
+## nm-connection-editor
+Full network settings (Wi-Fi details, VPN, certificates).
+- Click the network icon in the bar
+- `nmtui`: the same in the terminal
+
+## blueman
+Bluetooth manager with a tray icon.
+- Click the Bluetooth icon in the bar
+- Search, pair, then right-click a device for audio profile options
+
+## satty
+Screenshot editor: arrows, text, blur, crop.
+- PRINT: area screenshot opens in satty; Enter copies, Ctrl+S saves
+
+## dolphin
+The file manager.
+- SUPER+SHIFT+F: open it
+- `dolphin .`: open the current folder
+- F4: a terminal panel inside it
+
+## nwg-displays
+Monitor layout GUI (arrange, resolution, scale).
+- `nwg-displays`: drag screens into place, Apply
+
+## seahorse
+Manages the password keyring (Brave, git, Wi-Fi passwords).
+- `seahorse`: right-click "Login" keyring, Change Password
+
+## brave-bin
+The web browser.
+- SUPER+SHIFT+B: open it; SUPER+SHIFT+ALT+B private window
+- `brave://settings/appearance`: theme, toolbar
+
+## paru
+Installs and updates packages from the official repos and the AUR.
+- `paru -Syu`: update the whole system, AUR included
+- `paru -Ss name`: search the repos and the AUR
+- `paru -Gp name`: print a package's PKGBUILD (read it before installing)
+
+## wev
+Shows what Hyprland receives from the keyboard and mouse.
+- `wev`: press a key, read its name (for writing keybindings)
+
+## mpv
+The default video / audio player (minimal, keyboard driven).
+- `mpv video.mkv`: play a file
+- In mpv: Space pause, ← → seek 5 s, `f` fullscreen, `q` quit
+
+## vlc
+Second player for unusual files.
+- Dolphin: right-click a file, Open with VLC
+- Media > Open Network Stream: play a URL
+
+## libreoffice-fresh
+Office suite: Writer (documents), Calc (spreadsheets), Impress (slides).
+- Double-click a .docx / .xlsx / .pptx to open it
+- `libreoffice --headless --convert-to pdf file.docx`: convert to PDF
+
+## okular
+The PDF viewer; fills in forms, adds notes and signatures.
+- Double-click a PDF
+- F6: annotation tools (highlight, notes)
+
+## gwenview
+The image viewer; crops, rotates, shows EXIF data.
+- Double-click an image; ← → next / previous
+- `C` crop, Ctrl+R / Ctrl+L rotate right / left
+
+## ark
+Archive manager behind Dolphin's Compress / Extract.
+- Dolphin: right-click a folder, Compress
+- Dolphin: right-click an archive, Extract here
+
+## baobab
+Disk Usage Analyzer: what fills the disk, as a ring chart.
+- Open it from the launcher, choose a folder or disk, click rings to zoom in
+
+## flatpak
+Apps from Flathub (sandboxed), for apps not in the repos.
+- `flatpak search discord`: find an app
+- `flatpak install flathub com.discordapp.Discord`: install it
+- `flatpak update`: update all Flatpak apps
+
+## ripgrep
+Searches text inside files, fast (skips .gitignore'd files).
+- `rg "TODO"`: every line with TODO in this folder and below
+- `rg -i theme -t lua`: case-insensitive, only in Lua files
+- `rg -l pattern`: just the names of the matching files
+
+## fd
+Finds files by name, fast.
+- `fd config`: files whose name contains "config"
+- `fd -e mp4 ~/Pictures`: every .mp4 under ~/Pictures
+- `fd -H .env`: include hidden files
+
+## fzf
+Fuzzy finder: pick anything from a list by typing parts of it.
+- Ctrl+R: search the shell history
+- Ctrl+T: insert a file path; Alt+C: jump into a folder
+- `nvim $(fzf)`: pick a file and open it
+
+## lazygit
+Git in a terminal window: see changes, stage, commit, push.
+- `lazygit`: open it in a repo (Space g g inside Neovim)
+- In lazygit: Space stage a file, `c` commit, `P` push
+
+## yazi
+File manager in the terminal, with previews.
+- `y`: open it; quitting with q leaves you in its folder
+- In yazi: Space select, `y` copy, `p` paste, `d` trash
+
+## eza
+`ls` with colours, icons and git status (it is what `ls` runs).
+- `ls`, `ll`, `la`: list, long list with git status, with hidden files
+- `lt`: tree view, two levels deep
+
+## bat
+`cat` with syntax colours and line numbers (it is what `cat` runs).
+- `cat file.lua`: print with colours
+- `bat file.lua`: the same in a pager (scroll, / search)
+
+## zoxide
+`cd` that remembers folders (it is what `cd` runs).
+- `cd arch`: jump to a folder you visited whose path contains "arch"
+- `cdi`: pick from the remembered folders
+- `cd ..`, `cd -`: work as usual
+
+## tealdeer
+Short practical examples for a command.
+- `tldr tar`: the most common tar commands
+- `tldr --update`: refresh the pages (also happens by itself)
+
+## plocate
+Finds any file on the disk instantly (from a daily index).
+- `locate hyprland.lua`: every path containing that name
+- `locate -i readme | head`: case-insensitive, first matches
+
+## github-cli
+GitHub from the terminal.
+- `gh auth login`: sign in once
+- `gh repo view --web`: open this repo on GitHub
+- `gh pr create`: open a pull request from this branch

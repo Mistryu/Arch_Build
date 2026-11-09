@@ -5,9 +5,10 @@ Packages tab (config/quickshell/apps/Cheatsheet). Only reads; changes nothing.
 For each package: pacman's description, version, size, why it's installed,
 what needs it, what it needs; plus, if it's in packages.txt, its stage,
 section and the comment written there. Also the lists the tab shows:
-  mine      in packages.txt (in its order, with its sections)
-  unlisted  installed on purpose but not in packages.txt
-  orphans   installed as a dependency that nothing needs any more
+  user      in packages.txt and tagged [user]: apps I open, commands I type
+  system    the rest of packages.txt: runs in the background or is used by
+            other programs (services, libraries, fonts, ...)
+  (both in packages.txt's order, with its sections)
 """
 import json
 import os
@@ -16,7 +17,9 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-PACKAGES_TXT = os.path.join(HERE, "..", "..", "..", "..", "packages.txt")
+REPO = os.path.join(HERE, "..", "..", "..", "..")
+PACKAGES_TXT = os.path.join(REPO, "packages.txt")
+GUIDE = os.path.join(REPO, "docs", "package-guide.md")
 
 
 def pacman(*args):
@@ -93,21 +96,56 @@ def parse_packages_txt():
     return out
 
 
+def parse_guide():
+    """docs/package-guide.md: per package, one sentence + example lines."""
+    out, cur = {}, None
+    try:
+        lines = open(GUIDE, encoding="utf-8").read().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        m = re.match(r"^##\s+(\S+)\s*$", line)
+        if m:
+            cur = out.setdefault(m.group(1), {"text": "", "examples": []})
+            continue
+        if cur is None or not line.strip():
+            continue
+        if line.startswith("- "):
+            item = line[2:]
+            if item.startswith("`") and "`" in item[1:]:      # `command`: what it does
+                end = item.index("`", 1)
+                what, cmd = item[end + 1:].lstrip(": ").strip(), item[1:end]
+            else:                                              # KEYS: what it does
+                cmd, _, what = item.partition(": ")
+            cur["examples"].append({"cmd": cmd.strip(), "what": what.strip()})
+        elif not cur["examples"]:
+            cur["text"] = (cur["text"] + " " + line.strip()).strip()
+    return out
+
+
 def main():
     pkgs = parse_installed()
     listed = parse_packages_txt()
     for name, info in listed.items():
         if name in pkgs:
             pkgs[name].update({"listed": True, **{k: info[k] for k in ("stage", "section", "comment")}})
-    orphans = set(pacman("-Qdtq").split())
+            # The comment without packages.txt's status tags ("(decided)",
+            # "(for now)", "[CHOICE]"); empty if only a tag was written.
+            tags = r"^\s*(\((decided|for now)[^)]*\)|\[(CHOICE|user)\])\s*"
+            note = info["comment"]
+            while re.match(tags, note):
+                note = re.sub(tags, "", note, count=1)
+            pkgs[name]["note"] = note.strip()
+            pkgs[name]["user"] = "[user]" in info["comment"]
+    for name, g in parse_guide().items():
+        if name in pkgs:
+            pkgs[name]["guide"] = g
 
     mine = sorted((n for n in listed if n in pkgs), key=lambda n: listed[n]["order"])
-    unlisted = sorted(n for n, p in pkgs.items() if p["explicit"] and not p.get("listed"))
     json.dump({
         "packages": pkgs,
-        "mine": mine,
-        "unlisted": unlisted,
-        "orphans": sorted(orphans),
+        "user": [n for n in mine if pkgs[n].get("user")],
+        "system": [n for n in mine if not pkgs[n].get("user")],
         "all": sorted(pkgs),
         "notInstalled": [n for n in listed if n not in pkgs],
     }, sys.stdout)

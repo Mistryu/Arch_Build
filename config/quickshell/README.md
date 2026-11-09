@@ -51,11 +51,15 @@ into JSON; it runs when the tab opens (about half a second).
 
 | List (Tab) | Shows |
 |---|---|
-| Mine | everything in `packages.txt`, by its sections, with its comments |
-| Unlisted | installed on purpose but not in `packages.txt`: add it there, or remove it |
-| Orphans | installed as a dependency, needed by nothing now: `sudo pacman -Rns <name>` |
-| All | every package (search with `/`) |
+| User | `packages.txt` lines tagged `[user]`: apps I open and commands I type |
+| System | the rest of `packages.txt`: runs in the background or is used by other programs |
+| All | every installed package (search with `/`) |
 
-Right side: the selected package (why it's installed, comment, description,
+The split follows the `[user]` tag in `packages.txt` (explained in its
+header): tag a new package there when you add it. A package's details still
+say "Orphan" when nothing needs it any more.
+
+Right side: the selected package (why it's installed, comment, its section
+of `docs/package-guide.md` with examples, pacman's description,
 "Needs" and "Needed by"). Enter goes into those chips; j / k + Enter follows
 one, Esc goes back.

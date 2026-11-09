@@ -12,6 +12,7 @@ When moving to the real machine: skip everything on this page, and start
 |---|---|---|---|
 | Clipboard bridge | Copy/paste between host and VM, both directions | `~/.local/bin/spice-clipboard-bridge`, `~/.config/systemd/user/spice-clipboard.service` (+ packages `spice-vdagent`, `xclip`) | [`vm-clipboard/`](vm-clipboard/) |
 | Second (X) cursor: **no fix, live with it** (decided 2026-10-31) | Host viewer shows an X next to Hyprland's arrow; ignore the X | nothing applied; fixes A and B tried, both off | [`vm-cursor/`](vm-cursor/) |
+| QEMU guest agent | The host can shut down / reboot the VM cleanly (virt-manager's buttons) | package `qemu-guest-agent` (installed by hand, not in packages.txt) | – |
 | Screen size 1920x1080 | The virtual screen prefers 1280x800 | `config/hypr/local.lua` (not in git) | – |
 
 ## Side effects to know

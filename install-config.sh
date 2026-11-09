@@ -258,10 +258,20 @@ if (( ${#MISSING[@]} > 0 )); then
     #  keep current versions), and -Sy without -u is a partial upgrade, which
     #  Arch doesn't support. No --noconfirm: you see the upgrade before it runs.
     run sudo pacman -Syu --needed "${MISSING[@]}"
-    run sudo pacman -D --asexplicit "${MISSING[@]}" >/dev/null
     if $DRY_RUN; then ok "would install: ${MISSING[*]}"; else ok "installed: ${MISSING[*]}"; fi
 else
     ok "all ${#PACKAGES[@]} packages already installed"
+fi
+
+# Every package of packages.txt counts as "installed on purpose" (explicit),
+# also when it was already on the system as another package's dependency:
+# otherwise pacman would call it an orphan once that package goes.
+mapfile -t NOT_EXPLICIT < <(comm -23 <(printf '%s\n' "${PACKAGES[@]}" | sort -u) <(pacman -Qeq | sort) \
+                             | while read -r p; do pacman -Q "$p" >/dev/null 2>&1 && echo "$p"; done)
+if (( ${#NOT_EXPLICIT[@]} > 0 )); then
+    run sudo pacman -D --asexplicit "${NOT_EXPLICIT[@]}" >/dev/null
+    if $DRY_RUN; then ok "would mark as installed on purpose: ${NOT_EXPLICIT[*]}"
+    else ok "marked as installed on purpose: ${NOT_EXPLICIT[*]}"; fi
 fi
 
 

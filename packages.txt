@@ -20,6 +20,12 @@
 #    - "flatpak:<app-id>" comes from Flathub (only for apps not in the repos).
 #
 #  Tags in the comments
+#    [user]     something I actively use: an app I open or a command I type.
+#               Everything without it runs in the background or is used by
+#               other programs. The cheat sheet's Packages tab splits on it
+#               (User / System). Each [user] package also gets a section in
+#               docs/package-guide.md: what it's for + its most common uses.
+#  One package per line, so each comment says what THAT package does.
 #    (decided)  already chosen in my notes
 #    (for now)  chosen, but expected to be replaced later
 #    [CHOICE]   not decided yet: the name is the default I start with, the
@@ -32,26 +38,48 @@
 
 
 # #############################################################################
+@stage system           # installed by the Arch installer, BEFORE this repo
+# #############################################################################
+#  Listed so the record is complete (the cheat sheet's Packages tab, the
+#  update script). No script of this repo installs this stage.
+base                    # the minimal Arch system (pacman, systemd, coreutils, ...)
+linux                   # the kernel
+linux-firmware          # firmware for Wi-Fi, GPU, Bluetooth, ...
+btrfs-progs             # tools for the btrfs filesystem (snapshots later)
+sudo                    # run commands as root (wheel group)
+
+
+# #############################################################################
 @stage base             # installed by install-base.sh
 # #############################################################################
 
 # --- System basics -----------------------------------------------------------
 base-devel              # makepkg, gcc, make (needed for any later AUR build)
 rust                    # rustc + cargo: builds paru and other Rust AUR packages
-git
-man-db man-pages
+git                     # [user] version control: history of every file, push / pull to GitHub
+openssh                 # [user] ssh: log in to other machines; git push to GitHub uses it
+man-db                  # [user] `man <command>`: read a command's manual
+man-pages               # the manual pages for Linux and C basics (read with man)
 bash-completion
-less wget curl rsync jq
-unzip zip 7zip          # 7zip replaced the old p7zip package
+less                    # pager: man pages, git log (other programs open it)
+wget                    # [user] download files from the web; resumes broken downloads
+curl                    # [user] talk to web servers: download, call web APIs, test URLs
+rsync                   # [user] copy / sync folders, locally or over SSH; only changed files
+jq                      # [user] read, filter and pretty-print JSON
+unzip                   # [user] extract .zip archives
+zip                     # [user] create .zip archives
+7zip                    # [user] 7z: pack / unpack 7z, zip, rar, tar and more (replaced p7zip)
 pacman-contrib          # checkupdates, paccache, pacdiff (update script needs them)
 reflector               # keeps an HTTPS-only, fast mirror list
 power-profiles-daemon   # Normal / Performance power profiles
-btop fastfetch
-smartmontools           # disk health: smartctl -a /dev/nvme0 (health menu idea)
-bind                    # dig, nslookup: DNS debugging
-traceroute whois        # network path / domain owner lookups
-lsof                    # which process holds a file or port
-usbutils                # lsusb
+btop                    # [user] live view of CPU, RAM, disks, network and processes
+fastfetch               # [user] one-screen system summary: OS, kernel, CPU, GPU, RAM
+smartmontools           # [user] smartctl: disk health and error counters
+bind                    # [user] dig: look up DNS records of a domain
+traceroute              # [user] show the network path (each hop) to a host
+whois                   # [user] who owns a domain or IP address
+lsof                    # [user] which process has a file or network port open
+usbutils                # [user] lsusb: list USB devices
 
 
 # --- Graphics ----------------------------------------------------------------
@@ -90,28 +118,33 @@ hyprlock                # (decided) lock screen
 hypridle                # (decided) idle: dim, lock, screen off
 hyprpaper               # (decided) static wallpaper
 hyprsunset              # (decided) night light
-hyprpicker              # colour picker
+hyprpicker              # [user] pick a colour from the screen (copies its code)
 matugen                 # (decided) colour presets: matugen color hex ...
 
 
 # --- Terminal and editor -----------------------------------------------------
-kitty                   # (decided)
-neovim                  # (decided) the editor; LazyVim + its tools: @stage lazyvim
+kitty                   # [user] (decided) the terminal: fast, tabs and splits
+neovim                  # [user] (decided) the editor; LazyVim + its tools: @stage lazyvim
 
 
 # --- Fonts and look ----------------------------------------------------------
 ttf-jetbrains-mono-nerd # terminal / editor / bar font (one Nerd Font only)
 ttf-nerd-fonts-symbols  # extra icons for Waybar modules
-noto-fonts noto-fonts-emoji noto-fonts-cjk   # UI text, emoji, CJK (no boxes)
-nwg-look                # GTK theme / icons / cursor GUI
-qt6ct                   # Qt theme settings
+noto-fonts              # interface text in every alphabet (no empty boxes)
+noto-fonts-emoji        # colour emoji
+noto-fonts-cjk          # Chinese, Japanese and Korean text
+nwg-look                # [user] GTK theme / icons / cursor GUI
+qt6ct                   # [user] Qt theme settings
 gnome-themes-extra      # dark Adwaita for GTK3 apps
 
 
 # --- Audio (PipeWire) --------------------------------------------------------
-pipewire wireplumber
-pipewire-pulse pipewire-alsa pipewire-jack   # PulseAudio, ALSA, JACK apps
-pavucontrol             # [CHOICE] mixer: per-app volume, >100%, mic
+pipewire                # the audio / video server (replaces PulseAudio)
+wireplumber             # PipeWire's manager: picks devices, routes sound
+pipewire-pulse          # lets PulseAudio apps (most apps) play through PipeWire
+pipewire-alsa           # lets old ALSA apps play through PipeWire
+pipewire-jack           # lets JACK (pro audio) apps use PipeWire
+pavucontrol             # [user] [CHOICE] mixer: per-app volume, >100%, mic
 playerctl               # media keys (earbuds) for any player
 
 
@@ -120,34 +153,37 @@ playerctl               # media keys (earbuds) for any player
 #  them. Both show a tray icon, so Waybar needs its `tray` module.
 networkmanager          # the network backend (nmcli, nmtui come with it)
 network-manager-applet  # (for now) nm-applet: Wi-Fi tray icon + menu
-nm-connection-editor    # full settings: 802.1X, certificates, VPN
-bluez bluez-utils       # Bluetooth stack + bluetoothctl
-blueman                 # (for now) Bluetooth manager + tray icon
+nm-connection-editor    # [user] full settings: 802.1X, certificates, VPN
+bluez                   # the Bluetooth service
+bluez-utils             # [user] bluetoothctl: Bluetooth from the terminal
+blueman                 # [user] (for now) Bluetooth manager + tray icon
 
 
 # --- Clipboard, screenshots --------------------------------------------------
 wl-clipboard            # wl-copy / wl-paste
 cliphist                # (decided) clipboard history, picked with rofi
-grim slurp              # screenshot + region select
-satty                   # [CHOICE] screenshot editor: arrows, text, blur, crop
+grim                    # takes the screenshots (PRINT keys)
+slurp                   # lets you drag a screen area (for grim)
+satty                   # [user] [CHOICE] screenshot editor: arrows, text, blur, crop
 
 
 # --- Files, disks, monitors, devices -----------------------------------------
-dolphin                 # (decided) file manager; alternative: nautilus (+ gvfs gvfs-mtp)
+dolphin                 # [user] (decided) file manager; alternative: nautilus (+ gvfs gvfs-mtp)
 kio-extras              # Dolphin: phones (MTP), network shares, thumbnails
 ffmpegthumbs            # Dolphin: video thumbnails
 kdegraphics-thumbnailers # Dolphin: PDF thumbnails
 breeze                  # Qt style so Dolphin looks right outside Plasma (set in qt6ct)
 udisks2                 # mount USB drives without root
-nwg-displays            # [CHOICE] monitor layout GUI (2 monitors / projector)
+nwg-displays            # [user] [CHOICE] monitor layout GUI (2 monitors / projector)
 ddcutil                 # brightness of external monitors (DDC/CI)
 bolt                    # authorise Thunderbolt docks (security + docks)
 brightnessctl           # laptop screen brightness
 
 
 # --- Secrets -----------------------------------------------------------------
-gnome-keyring libsecret # password store for Brave, git, Wi-Fi (set a password!)
-seahorse                # GUI to set the keyring password
+gnome-keyring           # stores passwords for Brave, git, Wi-Fi; unlocked at login (set a password!)
+libsecret               # how apps reach the keyring (gnome-keyring)
+seahorse                # [user] GUI to set the keyring password
 
 
 # --- Login screen ------------------------------------------------------------
@@ -158,8 +194,8 @@ sddm                    # (decided) login screen; pretty theme in a later stage
 #  Only packages listed here come from the AUR. Each one was reviewed
 #  (PKGBUILD read) before it was added; paru shows the PKGBUILD / diff
 #  again before every build and update. See security-plan.md, Tier 5.
-aur:paru                # AUR helper (by an Arch developer; source tarball, sha256-pinned)
-aur:brave-bin           # (decided) Brave: maintained by Brave Software, repacks
+aur:paru                # [user] AUR helper (by an Arch developer; source tarball, sha256-pinned)
+aur:brave-bin           # [user] (decided) Brave: maintained by Brave Software, repacks
                         # their official GitHub release (sha256-pinned). Brave
                         # recommends it over the Flatpak (sandbox not vetted).
 
@@ -174,19 +210,22 @@ aur:brave-bin           # (decided) Brave: maintained by Brave Software, repacks
 @stage config           # installed by install-config.sh (stage 2)
 # #############################################################################
 #  See docs/config-roadmap.md for the order of the config work.
-wev                     # shows key names / codes, for writing keybindings
+wev                     # [user] shows key names / codes, for writing keybindings
 libvips                 # vipsthumbnail: wallpaper picker thumbnails (modules/wallpaper)
 libpulse                # pactl: list / switch audio outputs (modules/media-keys)
-mpv                     # default video / audio player (modules/default-apps)
-vlc vlc-plugins-all     # second player for unusual files ("Open with"); all codecs
-libreoffice-fresh       # office suite: docx / xlsx / pptx and ODF (modules/default-apps)
-hunspell-en_us hunspell-en_gb  # spell check dictionaries (LibreOffice, Qt/KDE apps): English US + UK
-hunspell-pl hunspell-de  # spell check dictionaries: Polish, German
-okular                  # default PDF viewer: fill forms, notes, signatures (modules/default-apps)
-gwenview                # default image viewer: view, crop, rotate, EXIF (modules/default-apps)
-ark                     # KDE's archive tool: Dolphin's Compress / Extract right-click entries
+mpv                     # [user] default video / audio player (modules/default-apps)
+vlc                     # [user] second player for unusual files ("Open with")
+vlc-plugins-all         # VLC's extra codecs and formats
+libreoffice-fresh       # [user] office suite: docx / xlsx / pptx and ODF (modules/default-apps)
+hunspell-en_us          # spell check: English (US), for LibreOffice and KDE apps
+hunspell-en_gb          # spell check: English (UK)
+hunspell-pl             # spell check: Polish
+hunspell-de             # spell check: German
+okular                  # [user] default PDF viewer: fill forms, notes, signatures (modules/default-apps)
+gwenview                # [user] default image viewer: view, crop, rotate, EXIF (modules/default-apps)
+ark                     # [user] KDE's archive tool: Dolphin's Compress / Extract right-click entries
 dolphin-plugins         # KDE's extra Dolphin entries (git status, mount ISO, ...)
-baobab                  # Disk Usage Analyzer: what fills the disk, as a ring chart (chosen over filelight)
+baobab                  # [user] Disk Usage Analyzer: what fills the disk, as a ring chart (chosen over filelight)
 adw-gtk-theme           # GTK 3 apps look like GTK 4 ones and take the theme colours (modules/theme)
 ffmpeg                  # video tools: a frame of a login video for its colours (modules/login); also used by mpv
 qt6-multimedia-ffmpeg   # video playback inside Qt / QML: the login screen's video background (modules/login)
@@ -199,12 +238,13 @@ qt6-multimedia-ffmpeg   # video playback inside Qt / QML: the login screen's vid
 #  LazyVim itself and its plugins are NOT pacman packages: lazy.nvim downloads
 #  them from GitHub (versions pinned in config/nvim/lazy-lock.json), and Mason
 #  downloads language servers / formatters on demand (decided 2026-11-09).
-ripgrep                 # fast text search: live grep (<leader>/)
-fd                      # fast file finder: find files (<leader><space>)
-fzf                     # fuzzy picker used by fzf-lua
-lazygit                 # git UI inside LazyVim (<leader>gg)
+ripgrep                 # [user] rg: search text inside files, very fast
+fd                      # [user] fd: find files by name, fast
+fzf                     # [user] fuzzy finder: pick from any list (Ctrl+R history, Ctrl+T files)
+lazygit                 # [user] git in a terminal window: stage, commit, push (Space g g in Neovim)
 tree-sitter-cli         # compiles treesitter parsers (syntax highlighting)
-nodejs npm              # Mason installs some language servers with npm
+nodejs                  # runs JavaScript programs: some language servers need it
+npm                     # Node's package manager: Mason installs language servers with it
 python                  # some Mason tools are Python programs
 
 
@@ -218,18 +258,18 @@ zsh                     # (decided 2026-11-08) my shell; bash stays installed fo
 zsh-autosuggestions     # grey suggestion from history while typing
 zsh-syntax-highlighting # colours the command line while typing (red = unknown command)
 starship                # prompt: folder, git branch / status, failed exit codes
-eza                     # ls with colours, icons, git status, tree view
-bat                     # cat with syntax highlighting (cat alias); fzf previews
-zoxide                  # cd that remembers: `cd proj` jumps to a folder you've been in
-tealdeer                # `tldr tar`: short examples instead of the man page
-plocate                 # `locate name`: find any file instantly (daily index timer)
+eza                     # [user] ls with colours, icons, git status, tree view
+bat                     # [user] cat with syntax highlighting (cat alias); fzf previews
+zoxide                  # [user] cd that remembers: `cd proj` jumps to a folder you've been in
+tealdeer                # [user] `tldr tar`: short examples instead of the man page
+plocate                 # [user] `locate name`: find any file instantly (daily index timer)
 git-delta               # readable git diffs (git's pager, ~/.config/git/config)
-github-cli              # `gh`: GitHub from the terminal
-yazi                    # file manager in the terminal, with previews (`y`)
+github-cli              # [user] `gh`: GitHub from the terminal
+yazi                    # [user] file manager in the terminal, with previews (`y`)
 
 
 # #############################################################################
 @stage apps             # desktop apps, installed in a later stage
 # #############################################################################
-flatpak                 # Flathub, for apps not in the repos (Discord, Spotify...)
+flatpak                 # [user] Flathub, for apps not in the repos (Discord, Spotify...)
                         # moved out of base 2026-10-27: unused there, ~100 MB of deps
