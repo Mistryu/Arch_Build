@@ -52,6 +52,10 @@ leaves this mode.
 |---|---|---|---|
 | Hyprland borders | `hyprland.lua.tpl` | `config/hypr/looknfeel.lua` loads it (`dofile`) | `hyprctl reload` |
 | kitty | `kitty-theme.conf.tpl` | `config/kitty/kitty.conf` includes it | SIGUSR1 to every kitty |
+| Waybar | `waybar.css.tpl` | `config/waybar/style.css` imports `theme.css` (a link made by `setup`) | SIGUSR2 to waybar |
+| rofi (all menus) | `rofi.rasi.tpl` | `config/rofi/theme.rasi` imports it | next time a menu opens |
+| swaync | `swaync.css.tpl` | `modules/notifications/swaync/style.css` imports `theme.css` (link) | `swaync-client -rs` |
+| hyprlock | `hyprlock.conf.tpl` | `modules/lock/hyprlock.conf` sources it | next lock |
 | Neovim (LazyVim) | `neovim.lua.tpl` (wallpaper theme: mini.base16); presets ship `neovim.lua` with their scheme's name | `config/nvim/lua/plugins/theme.lua` | Neovim windows opened afterwards |
 
 ## Palette keys (`colors.toml`)

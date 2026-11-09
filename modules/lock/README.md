@@ -33,8 +33,12 @@ so the machine never wakes up unlocked.
 ## Security decisions
 
 - **Background is a wallpaper, not a desktop screenshot**: a blurred
-  screenshot still hints at what's open. Placeholder:
-  `/usr/share/hypr/wall0.png` (Hyprland's own) until the theme module.
+  screenshot still hints at what's open. It's the current desktop wallpaper
+  (`~/.local/state/wallpaper/current`, modules/wallpaper), blurred and
+  darkened. Colours come from the active theme (`source =` the file
+  themectl generates, modules/theme).
+- **Testing the look without typing the password:** `pkill -USR1 hyprlock`
+  unlocks (hyprlock's documented signal). It takes a second to exit.
 - **Grace only on the idle lock.** A manual lock means "I'm leaving now".
 - **`misc:allow_session_lock_restore` stays `false`** (Hyprland's default).
   While locked, Hyprland refuses any second lock client. With `true`, after a
