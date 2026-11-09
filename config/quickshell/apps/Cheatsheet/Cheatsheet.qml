@@ -15,6 +15,11 @@ import qs
 Scope {
     id: sheet
 
+    // Pages first, in this order; the rest follow in the doc's order.
+    readonly property var pageOrder: ["Desktop", "kitty", "Vim"]
+    // Pages of the doc the cheat sheet leaves out (still in docs/shortcuts.md).
+    readonly property var hiddenPages: ["Menus", "Waybar clicks", "git diffs"]
+
     property bool open: false
     property var pages: []          // [{ title, sections: [{ title, rows: [{ keys, text }] }] }]
     property int page: 0
@@ -23,8 +28,10 @@ Scope {
     function clean(t) {
         return t.replace(/\\\|/g, "\u0001").replace(/\*\*/g, "").replace(/`/g, "").trim()
     }
+    // "Vim: Neovim / LazyVim (config/nvim)" -> "Vim"; "kitty (terminal)" -> "kitty"
     function shortTitle(t) {
-        return clean(t).replace(/\s*\(.*\)\s*$/, "").replace(/^Shell: /, "")
+        t = clean(t).replace(/\s*\(.*\)\s*$/, "")
+        return t.includes(":") ? t.split(":")[0].trim() : t
     }
     function parse(md) {
         const lines = md.split("\n")
@@ -50,7 +57,11 @@ Scope {
                 sec.rows.push({ keys: cells[0], text: cells.slice(1).filter(c => c).join("  ·  ") })
             }
         }
-        return out.filter(p => p.sections.some(s => s.rows.length))
+        const shown = out.filter(p => p.sections.some(s => s.rows.length) && !hiddenPages.includes(p.title))
+        const rank = p => { const i = pageOrder.indexOf(p.title); return i < 0 ? pageOrder.length : i }
+        return shown.map((p, i) => ({ p, i }))
+                    .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+                    .map(x => x.p)
     }
 
     FileView {

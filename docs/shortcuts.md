@@ -2,7 +2,9 @@
 
 Every key and click to learn, in one place. The SUPER+K cheat sheet
 (config/quickshell/apps/Cheatsheet) shows this page: each "## " heading is a
-page there, each "### " a box, each table row a key. Keep descriptions short.
+page there, named by the part before ":" ("## Vim: Neovim ..." = Vim), each
+"### " a box, each table row a key. Keep descriptions short. Page order and
+pages left out of the cheat sheet: top of Cheatsheet.qml.
 
 **Rule:** whenever a module adds or changes a key, it's updated here too.
 The source of truth stays in the config (named under each heading); this
@@ -249,7 +251,7 @@ Keys marked **(=LazyVim)** were added so yazi matches LazyVim's explorer
 
 ---
 
-## Neovim / LazyVim (config/nvim, all LazyVim defaults)
+## Vim: Neovim / LazyVim (config/nvim, all LazyVim defaults)
 **Space** is the "leader" key: press it and wait, a popup shows what follows.
 `Space s k` searches every key. `:Tutor` = 30-minute basics lesson.
 
