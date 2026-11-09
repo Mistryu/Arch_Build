@@ -7,3 +7,22 @@ modules/weather/location
 # Links to the active theme's generated colours (modules/theme/setup makes them).
 config/waybar/theme.css
 modules/notifications/swaync/theme.css
+
+# Pictures and videos never go into this public repo (wallpapers, login
+# backgrounds, screenshots: often not ours to publish, and big). They live
+# in ~/Pictures; the installer makes the folders and reminds you.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.bmp
+*.avif
+*.heic
+*.jxl
+*.mp4
+*.webm
+*.mkv
+*.mov
+*.m4v
+*.avi

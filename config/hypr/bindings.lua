@@ -157,6 +157,10 @@ bind("SUPER + CTRL + SPACE", "Wallpaper picker", hl.dsp.exec_cmd("$HOME/.local/b
 -- without Quickshell: `themectl set <name>` in a terminal.
 bind("SUPER + CTRL + SHIFT + SPACE", "Theme menu", hl.dsp.exec_cmd("qs ipc call themes toggle"))
 
+-- Cheat sheet: every shortcut from docs/shortcuts.md, one page per app
+-- (config/quickshell/apps/Cheatsheet). Fallback: read docs/shortcuts.md.
+bind("SUPER + K", "Cheat sheet (all shortcuts)", hl.dsp.exec_cmd("qs ipc call cheatsheet toggle"))
+
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
 -- Notifications (modules/notifications). xkb names the key "comma".
@@ -209,8 +213,7 @@ bind("XF86AudioPrev",                "Previous track",        hl.dsp.exec_cmd("p
 -- ---------------------------------------------------------------------------
 --  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
 --  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
---  Module 12:         monitor keys (SUPER-based, test with a real monitor),
---                     SUPER+K cheat sheet
+--  Module 12:         monitor keys (SUPER-based, test with a real monitor)
 --  Much later:        vim-style SUPER+H/J/K/L next to the arrows (moves SUPER+J
 --                     split; Omarchy's K/L keys are not bound here yet),
 --                     a spare laptop key (e.g. Copilot) for SUPER+ALT combos

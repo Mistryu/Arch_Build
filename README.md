@@ -24,6 +24,7 @@ Arch_Build/
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps
 │   ├── lock/                 Lock screen (hyprlock) + idle (hypridle)
+│   ├── login/                Login screen (SDDM theme): image or video, frosted panel
 │   ├── media-keys/           Volume, brightness, media keys + on-screen popup
 │   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings
@@ -50,6 +51,20 @@ Arch_Build/
 
 Coming later: an `update` script. `install-config.sh` grows with each
 module of `docs/config-roadmap.md` (Waybar, kitty, LazyVim...).
+
+## Pictures and videos are not included
+
+Wallpapers, live wallpapers (videos for the login screen) and screenshots
+are **never** committed: they are often not ours to share, and big.
+`.gitignore` blocks image and video files everywhere in the repo. After
+installing, download your own into:
+
+| Folder | For |
+|---|---|
+| `~/Pictures/Wallpapers/` | desktop wallpapers (SUPER+CTRL+SPACE picker; modules/wallpaper) |
+| `~/Pictures/Live_wallpepers/` | videos / images for the login screen (`login-theme`, modules/login) |
+
+`install-config.sh` creates both folders empty and reminds you when they are.
 
 ## Usage
 

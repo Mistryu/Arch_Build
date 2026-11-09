@@ -95,6 +95,8 @@ LINKS=(
     # theme: the script (palettes and templates are read from the repo;
     # generated colour files go to ~/.local/state/theme/current)
     "modules/theme/themectl|$HOME/.local/bin/themectl"
+    # login: the login-screen tool (the theme itself is installed by `login-theme set`)
+    "modules/login/login-theme|$HOME/.local/bin/login-theme"
 )
 
 # =============================================================================
@@ -351,6 +353,15 @@ done
 #  Done
 # =============================================================================
 step "Done"
+# Wallpapers and login backgrounds are never in the repo (pictures and videos
+# are often not ours to publish, and they are big; .gitignore blocks them).
+# The folders are made empty here; the files come from the user.
+for d in "$HOME/Pictures/Wallpapers" "$HOME/Pictures/Live_wallpepers"; do
+    run mkdir -p "$d"
+    if [[ -z $(find "$d" -maxdepth 1 -type f -print -quit 2>/dev/null) ]]; then
+        warn "$d is empty: download your own wallpapers / videos into it (they are not in the repo)"
+    fi
+done
 [[ -f "$SCRIPT_DIR/config/hypr/local.lua" ]] \
     || info "No config/hypr/local.lua: fine unless this machine needs its own overrides."
 if [[ -f "$MANIFEST" ]]; then info "Undo this run: $0 restore $STAMP"; fi

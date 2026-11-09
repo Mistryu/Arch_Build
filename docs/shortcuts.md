@@ -1,7 +1,8 @@
 # Shortcuts
 
-Every key and click to learn, in one place. Later this becomes the
-Quickshell manual / SUPER+K cheat sheet (roadmap step 12).
+Every key and click to learn, in one place. The SUPER+K cheat sheet
+(config/quickshell/apps/Cheatsheet) shows this page: each "## " heading is a
+page there, each "### " a box, each table row a key. Keep descriptions short.
 
 **Rule:** whenever a module adds or changes a key, it's updated here too.
 The source of truth stays in the config (named under each heading); this
@@ -78,6 +79,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+SPACE | Wallpaper picker |
 | SUPER+CTRL+SHIFT+SPACE | Theme menu (← → choose, Enter apply, Esc close) |
+| SUPER+K | Cheat sheet: this page (h l page, j k scroll, Esc close) |
 | SUPER+CTRL+ALT+N | Night light on / off |
 | SUPER+PRINT | Colour picker (copies the colour) |
 
@@ -149,7 +151,73 @@ New windows open to the right / below (`force_split = 2`).
 | `tldr cmd` | Short examples |
 | `locate name` | Find a file anywhere |
 | ` command` (leading space) | Not saved in history |
-| kitty: Ctrl+Shift+C / V | Copy / paste |
+
+## kitty (terminal, its defaults)
+
+### Clipboard and text
+| Keys | Action |
+|---|---|
+| Ctrl+Shift+C / V | Copy / paste |
+| Ctrl+Shift+H | Scrollback in a pager |
+| Ctrl+Shift+/ | Search the scrollback |
+| Ctrl+Shift+G | Last command's output |
+| Ctrl+Shift+Z / X | Jump to previous / next prompt |
+| Ctrl+Shift+E | Open a URL (hints) |
+| Ctrl+Shift+U | Type a Unicode character |
+
+### Tabs and windows
+| Keys | Action |
+|---|---|
+| Ctrl+Shift+T / Q | New tab / close tab |
+| Ctrl+Shift+← / → | Previous / next tab |
+| Ctrl+Shift+Alt+T | Rename tab |
+| Ctrl+Shift+Enter | New split window |
+| Ctrl+Shift+W | Close split window |
+| Ctrl+Shift+[ / ] | Previous / next split |
+| Ctrl+Shift+L | Next split layout |
+
+### Look and config
+| Keys | Action |
+|---|---|
+| Ctrl+Shift+= / - | Bigger / smaller text |
+| Ctrl+Shift+Backspace | Reset text size |
+| Ctrl+Shift+A, then L / M / 1 | More see-through / more solid / solid |
+| Ctrl+Shift+F2 / F5 | Edit / reload config |
+| Ctrl+Shift+F6 | Show active config |
+
+## Dolphin (file manager, KDE defaults)
+
+### Moving around
+| Keys | Action |
+|---|---|
+| Alt+← / → | Back / forward |
+| Alt+↑ or Backspace | Parent folder |
+| Alt+Home | Home folder |
+| Ctrl+L | Type a path |
+| Ctrl+F | Find files |
+| Ctrl+T / Ctrl+W | New tab / close tab |
+| Ctrl+Tab | Next tab |
+| F3 | Split view on / off |
+
+### Files
+| Keys | Action |
+|---|---|
+| F2 | Rename |
+| Ctrl+Shift+N | New folder |
+| Del / Shift+Del | Trash / delete for good |
+| Ctrl+C / X / V | Copy / cut / paste |
+| Ctrl+A | Select all |
+| Alt+Enter | Properties |
+
+### View and tools
+| Keys | Action |
+|---|---|
+| Ctrl+1 / 2 / 3 | Icons / compact / details view |
+| Ctrl+H | Show / hide hidden files |
+| F4 | Terminal panel inside |
+| Shift+F4 | Open kitty here |
+| F9 | Places sidebar on / off |
+| F5 | Refresh |
 
 ## yazi (file manager in the terminal)
 Keys marked **(=LazyVim)** were added so yazi matches LazyVim's explorer
@@ -245,4 +313,4 @@ Keys marked **(=LazyVim)** were added so yazi matches LazyVim's explorer
 ## To come
 - Dolphin (its setup step)
 - Round 2 keys: SUPER+O pop out, SUPER+L scrolling layout, SUPER+grave
-  drop-down terminal, SUPER+K this page as a cheat sheet
+  drop-down terminal

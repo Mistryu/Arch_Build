@@ -76,9 +76,12 @@ Add: clipboard history watcher (`wl-paste --watch cliphist store`, text and
 images), `hyprpaper`, `hypridle`, `waybar`: as systemd user units where the
 package ships one, otherwise in `autostart.lua`.
 
-## 6. Look and feel
-From your notes: no gaps, 1px border, rounding 10, purple-leaning, no bottom
-bar/dock, scratchpad slides in from the top, blur/shadow decided by taste.
+## 6. Look and feel (done 2026-11-09)
+No gaps, 2px border with a rotating theme gradient, square corners, shadow
+on, no dimming. Windows slide in / out; springy moves; workspaces cross-fade;
+scratchpad drops from the top (SUPER+S, send with SUPER+SHIFT+S); menus
+fade, notifications slide from the right. kitty: JetBrains Mono 11, beam
+cursor that blinks ~4 times, cursor trail. Waybar design B, 30px.
 
 ## 7. Waybar (your first big item)
 Top, thin (~26 px like Omarchy), opaque, plain icons. Left: launcher button +
@@ -98,11 +101,15 @@ One at a time, each with its keybind:
 7. **Night light**: hyprsunset toggle.
 8. **Media / volume / brightness keys**: wpctl, playerctl, brightnessctl.
 
-## 9. Theming pipeline
-matugen presets (wallpaper + fixed colour), templates for Hyprland borders,
-Waybar, rofi, swaync, hyprlock, GTK (nwg-look, gnome-themes-extra), Qt
-(qt6ct + Breeze + a KDE colour scheme for Dolphin). **Kitty colours stay fixed.**
-Icons: Breeze (already installed with Dolphin). Cursor: breeze cursors / hyprcursor.
+## 9. Theming pipeline (done 2026-11-09)
+`modules/theme/`: `themectl` + one palette per theme (Tokyo Night default,
+Catppuccin Mocha, Everforest, Kanagawa, Nord, Rosé Pine) + "from wallpaper"
+(matugen). Templates recolour Hyprland, kitty, Neovim, Waybar, rofi, swaync,
+hyprlock, GTK (adw-gtk3), KDE / Qt (kdeglobals + qt6ct), Quickshell. Theme
+menu in Quickshell (SUPER+CTRL+SHIFT+SPACE, live mini-desktop previews).
+Breeze icons, Breeze_Light cursor 25, JetBrains Mono everywhere. Login
+screen: own SDDM theme (`modules/login/`, video background, float style;
+redo on real hardware).
 
 ## 10. Apps and defaults
 `xdg-mime` defaults (Brave for links and PDFs until a viewer is chosen,
@@ -127,8 +134,11 @@ server Hyprland's own `hl` types. Kitty config from its own repo.
 
 ## 12. Later
 Monitor hotplug + projector menu, Quickshell panels (network, Bluetooth,
-audio, health menu), SUPER+K cheat sheet (from `docs/shortcuts.md`), Normal/Performance mode, SDDM
-theme, update script (its rules: `docs/update-notes.md`).
+audio, health menu; each with a fallback), SUPER+K cheat sheet (from
+`docs/shortcuts.md`), Normal/Performance mode, update script (its rules:
+`docs/update-notes.md`). Also open: Dolphin setup (Shift+F4, views,
+right-click entries), keybindings round 2 (SUPER+O, scrolling layout,
+drop-down terminal), yazi as file picker (AUR, later).
 
 ---
 

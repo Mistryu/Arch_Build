@@ -28,6 +28,17 @@ laptop; anything that fails becomes a fix in its module.
       (`HandlePowerKey=poweroff`). Sleep instead? (System setting in
       `/etc/systemd/logind.conf.d/`, would go into `install-base.sh`.)
 
+## Login screen (modules/login)
+
+- [ ] **Redo the login screen for the new screen** (now: black-white-samurai,
+      float style). Tune shift / shade / colours in `modules/login/backgrounds.conf`
+      with `login-theme test`; maybe make an own wallpaper for it. OLED: darker
+      backgrounds, lower shade.
+- [ ] `login-theme set <file>`, then log out: the own login screen shows;
+      a video background plays smoothly (VM: software decoding).
+- [ ] Wrong password: red border + shake; right one logs in. ←/→ switches
+      user; layout click switches US/PL; restart / shut down buttons work.
+
 ## Input (config/hypr/input.lua)
 
 - [ ] Touchpad: tap to click (1/2/3 fingers = left/right/middle), natural

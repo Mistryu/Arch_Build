@@ -8,6 +8,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | App | Opens with | Fallback without Quickshell |
 |---|---|---|
 | Theme menu (`apps/ThemeMenu/`) | SUPER+CTRL+SHIFT+SPACE (`qs ipc call themes toggle`) | `themectl list` / `themectl set <name>` |
+| Cheat sheet (`apps/Cheatsheet/`) | SUPER+K (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
 
 ## Layout
 

@@ -4,7 +4,9 @@
 import QtQuick
 import Quickshell
 import qs.apps.ThemeMenu
+import qs.apps.Cheatsheet
 
 ShellRoot {
     ThemeMenu {}
+    Cheatsheet {}
 }

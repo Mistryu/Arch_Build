@@ -10,6 +10,10 @@
 #   themectl preview [name]      show a palette as colour swatches here
 #   themectl menu                open the theme menu (Quickshell)
 #   themectl menu-data           JSON of all themes, for the menu
+#   themectl palette <img> <dir> [scheme]  write the palette an image gives to
+#                                <dir>/colors.toml (nothing applied; used by
+#                                modules/login). scheme: matugen's --type, e.g.
+#                                scheme-fidelity (closer to the image's colours)
 #   themectl reload              render the active theme again (after editing a template)
 #
 # How it works: a theme is a palette, themes/<name>/colors.toml. Each file in
@@ -190,11 +194,11 @@ apply_desktop() {
 # without applying it. matugen gives Material You colours (JSON); they are
 # mapped to our keys.
 wallpaper_palette() {
-    local image=$1 dir=$2 json
+    local image=$1 dir=$2 scheme=${3:-scheme-tonal-spot} json
     image=$(readlink -f "$image") || die "no wallpaper set"
     [[ -f $image ]] || die "no such image: $image"
     # --source-color-index 0: use the image's most dominant colour (no prompt).
-    json=$(matugen image "$image" -c "$matugen_config" --mode dark \
+    json=$(matugen image "$image" -c "$matugen_config" --mode dark --type "$scheme" \
                --source-color-index 0 --dry-run --json hex 2>&1) \
         || die "matugen failed: $json"
     mkdir -p "$dir"
@@ -345,7 +349,8 @@ case ${1:-} in
     wallpaper) from_wallpaper "${2:-}" ;;
     preview)   preview "${2:-}" ;;
     menu-data) menu_data ;;
+    palette)   wallpaper_palette "${2:?usage: themectl palette <image> <out-dir> [scheme]}" "${3:?usage: themectl palette <image> <out-dir> [scheme]}" "${4:-}" ;;
     menu)      qs ipc call themes toggle ;;
     reload)    reload ;;
-    *)         sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    *)         sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

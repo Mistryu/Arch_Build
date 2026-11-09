@@ -1,0 +1,8 @@
+[SddmGreeterTheme]
+Name=Arch Build
+Description=Own login screen: background image or video, frosted panel on the left (modules/login)
+Type=sddm-theme
+Version=1
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6
