@@ -1,0 +1,21 @@
+{
+  "name": "{{ name }}",
+  "mode": "{{ mode }}",
+  "background": "{{ background }}",
+  "darker_background": "{{ darker_background }}",
+  "lighter_background": "{{ lighter_background }}",
+  "selection": "{{ selection }}",
+  "muted": "{{ muted }}",
+  "border": "{{ border }}",
+  "foreground": "{{ foreground }}",
+  "dark_foreground": "{{ dark_foreground }}",
+  "accent": "{{ accent }}",
+  "accent2": "{{ accent2 }}",
+  "red": "{{ red }}",
+  "green": "{{ green }}",
+  "yellow": "{{ yellow }}",
+  "blue": "{{ blue }}",
+  "magenta": "{{ magenta }}",
+  "cyan": "{{ cyan }}",
+  "orange": "{{ orange }}"
+}

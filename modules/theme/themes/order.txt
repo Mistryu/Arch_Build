@@ -1,0 +1,4 @@
+# Order of the themes in the theme menu and `themectl list`, one folder name
+# per line. Themes not listed here follow in alphabetical order.
+tokyo-night
+catppuccin-mocha

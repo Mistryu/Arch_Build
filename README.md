@@ -17,7 +17,9 @@ Arch_Build/
 │   │                         local.lua = per-machine overrides, not in git
 │   ├── waybar/               The bar
 │   ├── rofi/                 Launcher settings
-│   └── nvim/                 LazyVim (Neovim) config + plugin lock file
+│   ├── nvim/                 LazyVim (Neovim) config + plugin lock file
+│   ├── kitty/                Terminal (colours from the theme)
+│   └── quickshell/           Own non-critical apps (theme menu), each with a fallback
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps

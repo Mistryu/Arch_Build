@@ -1,0 +1,18 @@
+# Quickshell: my own panels and apps (config/quickshell). One instance runs
+# in the background so they open instantly; Hyprland keys open them with
+# `qs ipc call <app> toggle`. Linked to ~/.config/systemd/user/ and enabled
+# by install-config.sh (USER_UNITS). Nothing critical depends on it: every
+# app here has a fallback (see config/quickshell/README.md).
+[Unit]
+Description=Quickshell (own panels and apps)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/qs
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

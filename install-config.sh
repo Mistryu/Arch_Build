@@ -46,6 +46,9 @@ LINKS=(
     "config/nvim|$HOME/.config/nvim"
     # folder: only config (colours are included from ~/.local/state/theme)
     "config/kitty|$HOME/.config/kitty"
+    # folder: only QML (Quickshell apps); its service file is linked separately
+    "config/quickshell|$HOME/.config/quickshell"
+    "config/quickshell/systemd/quickshell.service|$HOME/.config/systemd/user/quickshell.service"
 
     # --- Modules (modules/<name>/: everything for one feature in one folder).
     # Scripts are FILE links: ~/.local/bin also holds other programs.
@@ -118,6 +121,7 @@ USER_UNITS=(
     hypridle.service      # idle: dim, lock, screen off, sleep (modules/lock)
     hyprpaper.service     # desktop wallpaper (modules/wallpaper)
     hyprsunset.service    # night light schedule (modules/night-light)
+    quickshell.service    # own panels / apps (config/quickshell)
 )
 
 STATE_DIR="$HOME/.local/state/arch-build"

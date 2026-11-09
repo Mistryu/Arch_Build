@@ -77,6 +77,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+SHIFT+SPACE | Hide / show the bar |
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+SPACE | Wallpaper picker |
+| SUPER+CTRL+SHIFT+SPACE | Theme menu (← → choose, Enter apply, Esc close) |
 | SUPER+CTRL+ALT+N | Night light on / off |
 | SUPER+PRINT | Colour picker (copies the colour) |
 

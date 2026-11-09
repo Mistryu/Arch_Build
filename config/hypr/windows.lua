@@ -66,6 +66,18 @@ hl.window_rule({
     size   = "monitor_w*0.45 monitor_h*0.6",
 })
 
+hl.window_rule({
+    -- Open / Save dialog of GTK apps and Brave (xdg-desktop-portal-gtk).
+    -- It asked for more height than the screen has under the bar, so its
+    -- top and bottom borders were cut off.
+    name  = "size-file-picker",
+    match = { class = "^xdg-desktop-portal-gtk$" },
+
+    float  = true,
+    center = true,
+    size   = "monitor_w*0.6 monitor_h*0.7",
+})
+
 -- ---------------------------------------------------------------------------
 --  Notifications under fullscreen (part of modules/notifications)
 -- ---------------------------------------------------------------------------

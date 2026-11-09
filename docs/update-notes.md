@@ -36,8 +36,13 @@ API **may still change between releases**. No project below has a published
    hyprlock crashes).
 6. **After a Waybar update:** check the items under "Waiting on upstream" in
    `config-roadmap.md` (e.g. workspace clicks with Waybar >= 0.16).
-7. **Keep young parts small.** Quickshell stays limited to 1-2 non-critical
-   panels; critical things (bar, notifications, lock) use more settled tools.
+7. **Young parts only where nothing critical depends on them.** Quickshell
+   may grow (several apps, decided 2026-11-09), but only for non-critical
+   parts, each with a fallback (`config/quickshell/README.md` lists them);
+   critical things (bar, notifications, lock, launcher) stay on settled
+   tools. After a Quickshell update: `systemctl --user restart quickshell`,
+   `qs log` for QML errors, open each app once. Breakage is fixed in the QML
+   (an agent can do it); the fallback covers the meantime.
 
 8. **Neovim plugins are not pacman's.** LazyVim and its plugins update
    with `:Lazy update` (Space l, then U), language tools with `:Mason`

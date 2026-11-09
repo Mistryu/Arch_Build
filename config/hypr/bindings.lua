@@ -153,6 +153,10 @@ bind("SUPER + CTRL + ALT + N", "Night light on / off", hl.dsp.exec_cmd("$HOME/.l
 -- Wallpaper picker (modules/wallpaper).
 bind("SUPER + CTRL + SPACE", "Wallpaper picker", hl.dsp.exec_cmd("$HOME/.local/bin/wallpaper"))
 
+-- Theme menu (modules/theme + config/quickshell/apps/ThemeMenu). Fallback
+-- without Quickshell: `themectl set <name>` in a terminal.
+bind("SUPER + CTRL + SHIFT + SPACE", "Theme menu", hl.dsp.exec_cmd("qs ipc call themes toggle"))
+
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
 -- Notifications (modules/notifications). xkb names the key "comma".

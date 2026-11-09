@@ -5,9 +5,10 @@ the wallpaper later (roadmap step 9, plan phases 1-10).
 
 | File | Linked to / used how | What |
 |---|---|---|
-| `themectl` | `~/.local/bin/themectl` | the script: `list`, `current`, `set <name>`, `wallpaper [image]`, `preview [name]`, `reload` |
+| `themectl` | `~/.local/bin/themectl` | the script: `list`, `current`, `set <name>`, `wallpaper [image]`, `preview [name]`, `menu`, `menu-data`, `reload` |
 | `matugen/config.toml` | read by `themectl wallpaper` | matugen settings: the terminal colours it harmonizes with the wallpaper |
 | `themes/<name>/colors.toml` | read by `themectl` | one palette per theme (keys below) |
+| `themes/order.txt` | read by `themectl` | order in the menu and `themectl list` (the rest follow A-Z) |
 | `themes/<name>/<file>` | copied instead of rendered | a finished file a theme ships itself: `neovim.lua` = the matching Neovim scheme |
 | `templates/<file>.tpl` | rendered by `themectl` | one per app; becomes `~/.local/state/theme/current/<file>` |
 | `setup` | run by `install-config.sh` (`MODULE_SETUP`) | renders the active theme (first time: Tokyo Night) |
@@ -27,6 +28,7 @@ themectl current
 themectl preview nord         # see a palette as swatches (no switch)
 themectl wallpaper            # theme from the current wallpaper; follows wallpaper changes
 themectl reload               # after editing a template or palette
+themectl menu                 # the theme menu (Quickshell), also SUPER+CTRL+SHIFT+SPACE
 ```
 
 ## Presets
@@ -59,6 +61,7 @@ leaves this mode.
 | KDE apps (Dolphin, Okular, ...) | `kde-colors.txt.tpl` | written into `~/.config/kdeglobals` and `~/.local/share/color-schemes/Themectl.colors` (kwriteconfig6); KDE apps use `[UiSettings] ColorScheme=Themectl` | when the app starts |
 | Other Qt apps | `qt6ct-colors.conf.tpl` | qt6ct (`QT_QPA_PLATFORMTHEME=qt6ct`); `~/.config/qt6ct/colors/themectl.conf` links to it (qt6ct only reads its own folder) | when the app starts |
 | hyprlock | `hyprlock.conf.tpl` | `modules/lock/hyprlock.conf` sources it | next lock |
+| Quickshell apps | `quickshell.json.tpl` | `config/quickshell/Theme.qml` reads it | `qs ipc call theme reload` |
 | Neovim (LazyVim) | `neovim.lua.tpl` (wallpaper theme: mini.base16); presets ship `neovim.lua` with their scheme's name | `config/nvim/lua/plugins/theme.lua` | Neovim windows opened afterwards |
 
 ## Palette keys (`colors.toml`)
