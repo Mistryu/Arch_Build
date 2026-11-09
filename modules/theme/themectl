@@ -29,6 +29,13 @@ here=$(dirname "$(readlink -f "$0")")
 themes_dir="$here/themes"
 templates_dir="$here/templates"
 matugen_config="$here/matugen/config.toml"
+
+# Icon set for every app (GTK, KDE, Qt), whatever the theme: a dark and a
+# light variant, picked by the theme's mode. Breeze (decided 2026-11-09,
+# Papirus tried and dropped). Adwaita stays installed (GTK needs it) but
+# unused. To try another set: THEMECTL_ICONS_DARK=<name> themectl reload
+icons_dark=${THEMECTL_ICONS_DARK:-breeze-dark}
+icons_light=${THEMECTL_ICONS_LIGHT:-breeze}
 state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
 
 # Every palette must define these (README.md explains each one).
@@ -131,9 +138,9 @@ reload_apps() {
 apply_desktop() {
     local cur="$state/current" dark=${pal[mode]} group key val gtk icons scheme
     if [[ $dark == dark ]]; then
-        gtk=adw-gtk3-dark icons=breeze-dark scheme=prefer-dark
+        gtk=adw-gtk3-dark icons=$icons_dark scheme=prefer-dark
     else
-        gtk=adw-gtk3 icons=breeze scheme=default
+        gtk=adw-gtk3 icons=$icons_light scheme=default
     fi
     # GTK: dark/light (GTK 4 / libadwaita), the GTK 3 theme, icons. Live.
     if command -v gsettings >/dev/null && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then

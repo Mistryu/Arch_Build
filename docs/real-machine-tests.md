@@ -81,6 +81,8 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] Rotating border gradient, scratchpad drop-down, notification slide:
       smooth, no stutter.
 - [ ] kitty cursor trail and blinking look right.
+- [ ] Interface font (JetBrains Mono 10) readable in Dolphin, dialogs,
+      LibreOffice menus on the laptop's screen; adjust `font_size` if not.
 - [ ] Mouse cursor (Breeze_Light 25) is sharp and big enough on the laptop's
       screen (HiDPI may need 32 or 48); same cursor in Dolphin, Brave, kitty.
 

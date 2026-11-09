@@ -37,6 +37,8 @@ module has something worth adjusting.
 | Theme | Tokyo Night | `themectl set <name>` / `themectl list` |
 | Follow the wallpaper | off | `themectl wallpaper` (any `set` turns it off) |
 | Which wallpaper colour | most dominant | `--source-color-index` in `themectl` (idea: choose 0-3) |
+| Icons | Breeze (breeze-dark / breeze by the theme's mode) | `icons_dark` / `icons_light` in `modules/theme/themectl` |
+| Interface font | JetBrains Mono Nerd Font 10 | `modules/theme/setup` (`font_family=` / `font_size=`) |
 | Cursor | Breeze_Light, 25 | `config/hypr/env.lua` + `modules/theme/setup` (`cursor=` / `size=`) |
 | kitty transparency | solid (1.0) | `config/kitty/kitty.conf` `background_opacity` |
 
