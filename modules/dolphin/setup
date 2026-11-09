@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# setup: Dolphin settings (modules/dolphin, README.md). Run by
+# install-config.sh; safe to run again. Dolphin rewrites its own config
+# files (window size, recent state), so they can't be links: this writes
+# only the keys chosen here, with kwriteconfig6. Decided 2026-11-09.
+set -euo pipefail
+w() { kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"; }
+
+# Start where I left off (folders, tabs, window) - for now.
+w dolphinrc General RememberOpenedTabs true
+# No menu bar (everything is in the ☰ menu).
+w dolphinrc MainWindow MenuBar Disabled
+
+# Double-click opens (KDE's default; one click selects). For all KDE apps.
+w kdeglobals KDE SingleClick false
+
+# Right-click menu: Dolphin's own entries...
+w dolphinrc ContextMenu ShowCopyMoveMenu true
+w dolphinrc ContextMenu ShowMoveToOtherSplitView false
+w dolphinrc ContextMenu ShowViewMode false
+# ...and the plugins' entries (true = shown).
+for kv in compressfileitemaction=true extractfileitemaction=true makefileactions=true \
+          sharefileitemaction=true setfoldericonitemaction=true movetonewfolderitemaction=true \
+          forgetfileitemaction=true kactivitymanagerd_fileitem_linking_plugin=true \
+          mountisoaction=false hidefileitemaction=false slideshowfileitemaction=false \
+          tagsfileitemaction=false; do
+    w kservicemenurc Show "${kv%%=*}" "${kv#*=}"
+done
+
+# Previews for files, NOT for folders: "directorythumbnail" draws a folder's
+# contents onto its icon in Breeze's default blue, so those folders didn't
+# follow the theme's accent colour. Every other preview stays on.
+w dolphinrc PreviewSettings Plugins "appimagethumbnail,audiothumbnail,comicbookthumbnail,cursorthumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,imagethumbnail,jpegthumbnail,kraorathumbnail,opendocumentthumbnail,svgthumbnail,windowsexethumbnail,windowsimagethumbnail,ffmpegthumbs,blenderthumbnail,gsthumbnail,mobithumbnail,rawthumbnail,glycin-heif,glycin-image-rs,glycin-jxl,glycin-svg"
+
+echo "dolphin: ok (restart Dolphin to see changes)"

@@ -23,6 +23,7 @@ Arch_Build/
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps
+│   ├── dolphin/              File manager settings (views, previews, right-click menu)
 │   ├── lock/                 Lock screen (hyprlock) + idle (hypridle)
 │   ├── login/                Login screen (SDDM theme): image or video, frosted panel
 │   ├── media-keys/           Volume, brightness, media keys + on-screen popup

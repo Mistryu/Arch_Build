@@ -154,7 +154,7 @@ Screenshot editor: arrows, text, blur, crop.
 The file manager.
 - SUPER+SHIFT+F: open it
 - `dolphin .`: open the current folder
-- F4: a terminal panel inside it
+- Shift+F4: kitty, opened in the folder you're looking at
 
 ## nwg-displays
 Monitor layout GUI (arrange, resolution, scale).

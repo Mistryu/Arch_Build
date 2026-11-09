@@ -108,6 +108,7 @@ MODULE_SETUP=(
     modules/default-apps/setup      # which app opens which file type
     modules/shell/setup             # login shell -> zsh, plocate index timer
     modules/theme/setup             # render the colour files (default: Tokyo Night)
+    modules/dolphin/setup           # Dolphin settings (views, previews, right-click menu)
 )
 
 # The "@stage" blocks of packages.txt this installer installs.

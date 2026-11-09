@@ -216,7 +216,6 @@ New windows open to the right / below (`force_split = 2`).
 |---|---|
 | Ctrl+1 / 2 / 3 | Icons / compact / details view |
 | Ctrl+H | Show / hide hidden files |
-| F4 | Terminal panel inside |
 | Shift+F4 | Open kitty here |
 | F9 | Places sidebar on / off |
 | F5 | Refresh |
