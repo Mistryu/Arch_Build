@@ -15,6 +15,13 @@ module has something worth adjusting.
 | End time | 07:00 | `hyprsunset.conf` |
 | Follow sunset / sunrise (idea) | off | not built yet: needs location + a script |
 
+## Input (config/hypr/input.lua)
+
+| Setting | Now | Where |
+|---|---|---|
+| Keyboard focus follows | click (`follow_mouse = 2`) | 1 = the pointer |
+| Touchpad off while typing | on | `touchpad.disable_while_typing` |
+
 ## Windows (config/hypr/looknfeel.lua)
 
 | Setting | Now | Where |

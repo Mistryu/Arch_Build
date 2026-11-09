@@ -23,8 +23,11 @@ hl.config({
         -- NumLock on when Hyprland starts.
         numlock_by_default = true,
 
-        -- Focus follows the mouse: the window under the pointer gets focus.
-        follow_mouse = 1,
+        -- Keyboard focus moves only on click (decided 2026-11-09, was 1).
+        -- The pointer still scrolls / hovers the window under it, but a
+        -- stray touchpad touch while typing can't steal the keyboard.
+        -- 1 = focus follows the pointer at once.
+        follow_mouse = 2,
 
         -- Mouse: pointer speed = hand speed, no acceleration.
         accel_profile = "flat",

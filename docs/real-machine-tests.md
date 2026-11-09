@@ -42,7 +42,14 @@ laptop; anything that fails becomes a fix in its module.
 ## Input (config/hypr/input.lua)
 
 - [ ] Touchpad: tap to click (1/2/3 fingers = left/right/middle), natural
-      scroll off, disabled briefly while typing (and never stuck off).
+      scroll off.
+- [ ] **Palm rejection while typing** (`disable_while_typing`, input.lua):
+      type a long paragraph with palms resting on the touchpad: no stray
+      clicks or pointer jumps; the touchpad works again right after typing
+      (never stuck off). Untestable in the VM: it has no touchpad, the host
+      passes it in as a tablet. If still bad: libinput quirks / palm size.
+- [ ] `follow_mouse = 2`: pointer drifting over another window doesn't move
+      keyboard focus; a click does.
 - [ ] 3-finger horizontal swipe switches workspace.
 - [ ] Mouse: flat acceleration feels right.
 - [ ] Spare key (e.g. Copilot) usable for SUPER+ALT combos? (idea from
