@@ -81,6 +81,8 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] Rotating border gradient, scratchpad drop-down, notification slide:
       smooth, no stutter.
 - [ ] kitty cursor trail and blinking look right.
+- [ ] Mouse cursor (Breeze_Light 25) is sharp and big enough on the laptop's
+      screen (HiDPI may need 32 or 48); same cursor in Dolphin, Brave, kitty.
 
 ## Terminal apps for Waybar (Omarchy's, to try)
 

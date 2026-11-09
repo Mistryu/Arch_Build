@@ -42,3 +42,18 @@ for v in 3 4; do
         echo "  linked $link -> $target"
     fi
 done
+
+# Cursor: the same for every app, whatever the theme (Hyprland's is set in
+# config/hypr/env.lua). GTK (gsettings), KDE / Qt (kcminputrc), and apps
+# that only read the "default" cursor theme (~/.icons/default).
+cursor=Breeze_Light size=25
+if command -v gsettings >/dev/null && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+    gsettings set org.gnome.desktop.interface cursor-theme "$cursor"
+    gsettings set org.gnome.desktop.interface cursor-size  "$size"
+fi
+if command -v kwriteconfig6 >/dev/null; then
+    kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "$cursor"
+    kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize  "$size"
+fi
+mkdir -p "$HOME/.icons/default"
+printf '[Icon Theme]\nInherits=%s\n' "$cursor" > "$HOME/.icons/default/index.theme"
