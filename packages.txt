@@ -187,6 +187,7 @@ gwenview                # default image viewer: view, crop, rotate, EXIF (module
 ark                     # KDE's archive tool: Dolphin's Compress / Extract right-click entries
 dolphin-plugins         # KDE's extra Dolphin entries (git status, mount ISO, ...)
 baobab                  # Disk Usage Analyzer: what fills the disk, as a ring chart (chosen over filelight)
+adw-gtk-theme           # GTK 3 apps look like GTK 4 ones and take the theme colours (modules/theme)
 
 
 # #############################################################################

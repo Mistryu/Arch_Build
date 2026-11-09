@@ -55,6 +55,9 @@ leaves this mode.
 | Waybar | `waybar.css.tpl` | `config/waybar/style.css` imports `theme.css` (a link made by `setup`) | SIGUSR2 to waybar |
 | rofi (all menus) | `rofi.rasi.tpl` | `config/rofi/theme.rasi` imports it | next time a menu opens |
 | swaync | `swaync.css.tpl` | `modules/notifications/swaync/style.css` imports `theme.css` (link) | `swaync-client -rs` |
+| GTK 3 / 4 apps | `gtk.css.tpl` | `~/.config/gtk-{3,4}.0/gtk.css` link to it (`setup`); `gsettings`: dark/light, `adw-gtk3(-dark)`, icons | gsettings live; colours when the app starts |
+| KDE apps (Dolphin, Okular, ...) | `kde-colors.txt.tpl` | written into `~/.config/kdeglobals` and `~/.local/share/color-schemes/Themectl.colors` (kwriteconfig6); KDE apps use `[UiSettings] ColorScheme=Themectl` | when the app starts |
+| Other Qt apps | `qt6ct-colors.conf.tpl` | qt6ct (`QT_QPA_PLATFORMTHEME=qt6ct`); `~/.config/qt6ct/colors/themectl.conf` links to it (qt6ct only reads its own folder) | when the app starts |
 | hyprlock | `hyprlock.conf.tpl` | `modules/lock/hyprlock.conf` sources it | next lock |
 | Neovim (LazyVim) | `neovim.lua.tpl` (wallpaper theme: mini.base16); presets ship `neovim.lua` with their scheme's name | `config/nvim/lua/plugins/theme.lua` | Neovim windows opened afterwards |
 

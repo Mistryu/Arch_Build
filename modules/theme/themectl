@@ -104,6 +104,7 @@ render() {
 # Tell running apps to pick up the new files. Each line is added by the
 # phase that themes that app; a missing app is simply skipped.
 reload_apps() {
+    apply_desktop
     # Hyprland: re-reads its config (looknfeel.lua loads hyprland.lua).
     if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
         hyprctl reload >/dev/null || true
@@ -114,6 +115,60 @@ reload_apps() {
     pkill -USR2 -x waybar 2>/dev/null || true
     # swaync: reload its CSS (theme.css is a link to ours).
     swaync-client -rs -sw >/dev/null 2>&1 || true
+}
+
+# Desktop settings that live in files apps also write (so they can't be
+# links): GTK's settings (gsettings), KDE's kdeglobals and qt6ct.conf.
+# Each key is written with the program's own tool; nothing else is touched.
+apply_desktop() {
+    local cur="$state/current" dark=${pal[mode]} group key val gtk icons scheme
+    if [[ $dark == dark ]]; then
+        gtk=adw-gtk3-dark icons=breeze-dark scheme=prefer-dark
+    else
+        gtk=adw-gtk3 icons=breeze scheme=default
+    fi
+    # GTK: dark/light (GTK 4 / libadwaita), the GTK 3 theme, icons. Live.
+    if command -v gsettings >/dev/null && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+        gsettings set org.gnome.desktop.interface color-scheme "$scheme"
+        gsettings set org.gnome.desktop.interface gtk-theme    "$gtk"
+        gsettings set org.gnome.desktop.interface icon-theme   "$icons"
+    fi
+    # KDE apps (Dolphin, Okular, ...): colour scheme + icons + style in
+    # kdeglobals. Read when they start.
+    if command -v kwriteconfig6 >/dev/null; then
+        while read -r group key val; do
+            [[ -z $group || $group == \#* ]] && continue
+            kwriteconfig6 --file kdeglobals --group "$group" --key "$key" "$val"
+        done < "$cur/kde-colors.txt"
+        # The same colours as a KDE colour-scheme file: KDE apps look up the
+        # scheme named in kdeglobals ([General] ColorScheme=Themectl) and fall
+        # back to light Breeze if no file of that name exists.
+        local cs="${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/Themectl.colors"
+        mkdir -p "${cs%/*}"
+        rm -f "$cs"
+        while read -r group key val; do
+            [[ -z $group || $group == \#* ]] && continue
+            kwriteconfig6 --file "$cs" --group "$group" --key "$key" "$val"
+        done < "$cur/kde-colors.txt"
+        kwriteconfig6 --file "$cs" --group General --key Name Themectl
+        # Outside Plasma, KDE apps pick their scheme from [UiSettings]
+        # ColorScheme (found by testing; [General] alone isn't enough).
+        kwriteconfig6 --file kdeglobals --group UiSettings --key ColorScheme Themectl
+        kwriteconfig6 --file kdeglobals --group Icons --key Theme "$icons"
+        kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Breeze
+        # Other Qt apps: qt6ct (QT_QPA_PLATFORMTHEME=qt6ct, config/hypr/env.lua).
+        local qc="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
+        mkdir -p "${qc%/*}"
+        kwriteconfig6 --file "$qc" --group Appearance --key style Breeze
+        kwriteconfig6 --file "$qc" --group Appearance --key custom_palette true
+        # qt6ct only accepts schemes from its own colors folder: a link there
+        # points at the generated file (made here, so it also exists on a
+        # machine that never ran setup).
+        mkdir -p "${qc%/*}/colors"
+        ln -sfn "$cur/qt6ct-colors.conf" "${qc%/*}/colors/themectl.conf"
+        kwriteconfig6 --file "$qc" --group Appearance --key color_scheme_path "${qc%/*}/colors/themectl.conf"
+        kwriteconfig6 --file "$qc" --group Appearance --key icon_theme "$icons"
+    fi
 }
 
 # Generate a palette from an image with matugen and switch to it.

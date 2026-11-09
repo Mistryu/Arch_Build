@@ -9,3 +9,7 @@
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
+-- Qt apps (Dolphin, Okular, Gwenview, Ark, ...) take their style, colours
+-- and icons from qt6ct; themectl (modules/theme) writes its settings.
+-- KDE's own way (plasma-integration) would pull in most of Plasma (56 packages).
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")

@@ -26,3 +26,19 @@ for entry in "${links[@]}"; do
         echo "  linked ${entry%%|*} -> $target"
     fi
 done
+
+# GTK reads its colour overrides from ~/.config/gtk-{3,4}.0/gtk.css. Those
+# folders also hold GTK's own files (bookmarks, settings.ini), so only the
+# gtk.css file is a link, to the generated one.
+for v in 3 4; do
+    link="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-$v.0/gtk.css" target="$state/current/gtk.css"
+    mkdir -p "${link%/*}"
+    if [[ -e $link && ! -L $link ]]; then
+        mv "$link" "$link.before-theme"
+        echo "  kept your old $link as gtk.css.before-theme"
+    fi
+    if [[ $(readlink "$link" 2>/dev/null) != "$target" ]]; then
+        ln -sfn "$target" "$link"
+        echo "  linked $link -> $target"
+    fi
+done
