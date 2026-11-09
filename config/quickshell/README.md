@@ -9,6 +9,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 |---|---|---|
 | Theme menu (`apps/ThemeMenu/`) | SUPER+CTRL+SHIFT+SPACE (`qs ipc call themes toggle`) | `themectl list` / `themectl set <name>` |
 | Cheat sheet (`apps/Cheatsheet/`) | SUPER+K (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
+| Packages: last cheat sheet tab (`apps/Cheatsheet/PackagesView.qml` + `packages-data`) | SUPER+K, then the last tab | `pacman -Qi <name>`, `pacman -Qe`, `pacman -Qdt` |
 
 ## Layout
 
@@ -41,3 +42,20 @@ qs log                          # this instance's log (warnings, QML errors)
 qs ipc show                     # every app's IPC functions
 systemctl --user restart quickshell   # after editing QML (it doesn't always reload by itself)
 ```
+
+## Packages tab
+
+What is installed and why, read-only. `packages-data` (Python) combines
+`pacman -Qi` with `packages.txt` (stage, section, the comment written there)
+into JSON; it runs when the tab opens (about half a second).
+
+| List (Tab) | Shows |
+|---|---|
+| Mine | everything in `packages.txt`, by its sections, with its comments |
+| Unlisted | installed on purpose but not in `packages.txt`: add it there, or remove it |
+| Orphans | installed as a dependency, needed by nothing now: `sudo pacman -Rns <name>` |
+| All | every package (search with `/`) |
+
+Right side: the selected package (why it's installed, comment, description,
+"Needs" and "Needed by"). Enter goes into those chips; j / k + Enter follows
+one, Esc goes back.

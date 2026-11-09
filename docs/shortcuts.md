@@ -81,7 +81,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+SPACE | Wallpaper picker |
 | SUPER+CTRL+SHIFT+SPACE | Theme menu (← → choose, Enter apply, Esc close) |
-| SUPER+K | Cheat sheet: this page (h l page, j k scroll, Esc close) |
+| SUPER+K | Cheat sheet: this page (h l page, j k scroll, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
 | SUPER+CTRL+ALT+N | Night light on / off |
 | SUPER+PRINT | Colour picker (copies the colour) |
 

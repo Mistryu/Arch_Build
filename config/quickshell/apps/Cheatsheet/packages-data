@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""packages-data: JSON of every installed package, for the cheat sheet's
+Packages tab (config/quickshell/apps/Cheatsheet). Only reads; changes nothing.
+
+For each package: pacman's description, version, size, why it's installed,
+what needs it, what it needs; plus, if it's in packages.txt, its stage,
+section and the comment written there. Also the lists the tab shows:
+  mine      in packages.txt (in its order, with its sections)
+  unlisted  installed on purpose but not in packages.txt
+  orphans   installed as a dependency that nothing needs any more
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+PACKAGES_TXT = os.path.join(HERE, "..", "..", "..", "..", "packages.txt")
+
+
+def pacman(*args):
+    return subprocess.run(["pacman", *args], capture_output=True, text=True,
+                          env={**os.environ, "LC_ALL": "C"}).stdout
+
+
+def parse_installed():
+    """All installed packages from `pacman -Qi` (one block per package)."""
+    pkgs = {}
+    for block in pacman("-Qi").split("\n\n"):
+        fields, key = {}, None
+        for line in block.splitlines():
+            m = re.match(r"^(\S[^:]*?)\s*: (.*)$", line)
+            if m:
+                key, val = m.group(1), m.group(2)
+                fields[key] = val
+            elif key and line.startswith(" "):
+                fields[key] += " " + line.strip()
+        if "Name" not in fields:
+            continue
+
+        def lst(k):
+            v = fields.get(k, "None").strip()
+            return [] if v == "None" else [re.split(r"[<>=]", x)[0] for x in v.split()]
+        pkgs[fields["Name"]] = {
+            "name": fields["Name"],
+            "version": fields.get("Version", ""),
+            "desc": fields.get("Description", ""),
+            "size": fields.get("Installed Size", ""),
+            "url": fields.get("URL", ""),
+            "explicit": fields.get("Install Reason", "").startswith("Explicitly"),
+            "requiredBy": lst("Required By"),
+            "dependsOn": lst("Depends On"),
+            "optionalFor": lst("Optional For"),
+        }
+    return pkgs
+
+
+def parse_packages_txt():
+    """Package -> {stage, section, comment, order} from packages.txt."""
+    out, order = {}, 0
+    stage, section, last = "", "", []
+    try:
+        lines = open(PACKAGES_TXT, encoding="utf-8").read().splitlines()
+    except OSError:
+        return out
+    for raw in lines:
+        line = raw.rstrip()
+        m = re.match(r"^@stage\s+(\S+)", line)
+        if m:
+            stage, section, last = m.group(1), "", []
+            continue
+        m = re.match(r"^#\s*---\s*(.*?)\s*-*\s*$", line)
+        if m and m.group(1):
+            section, last = m.group(1), []
+            continue
+        if re.match(r"^\s+#", line) and last:      # comment continues on the next line
+            extra = line.split("#", 1)[1].strip()
+            for name in last:
+                out[name]["comment"] += " " + extra
+            continue
+        if not line or line.startswith("#"):
+            last = []
+            continue
+        code, _, comment = line.partition("#")
+        names = [w[4:] if w.startswith("aur:") else w for w in code.split()]
+        last = []
+        for name in names:
+            out[name] = {"stage": stage, "section": section or stage,
+                         "comment": comment.strip(), "order": order}
+            order += 1
+            last.append(name)
+    return out
+
+
+def main():
+    pkgs = parse_installed()
+    listed = parse_packages_txt()
+    for name, info in listed.items():
+        if name in pkgs:
+            pkgs[name].update({"listed": True, **{k: info[k] for k in ("stage", "section", "comment")}})
+    orphans = set(pacman("-Qdtq").split())
+
+    mine = sorted((n for n in listed if n in pkgs), key=lambda n: listed[n]["order"])
+    unlisted = sorted(n for n, p in pkgs.items() if p["explicit"] and not p.get("listed"))
+    json.dump({
+        "packages": pkgs,
+        "mine": mine,
+        "unlisted": unlisted,
+        "orphans": sorted(orphans),
+        "all": sorted(pkgs),
+        "notInstalled": [n for n in listed if n not in pkgs],
+    }, sys.stdout)
+
+
+if __name__ == "__main__":
+    main()

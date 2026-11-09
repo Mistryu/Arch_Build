@@ -6,6 +6,7 @@
 // its short explanation. shortcuts.md here is a link to docs/shortcuts.md.
 // Keys: h / l (← →) page, j / k (↓ ↑) scroll, g / G top / bottom,
 // 1-9 page by number, Esc / q close. Fallback: read docs/shortcuts.md.
+// Last tab "Packages": what is installed and why (PackagesView.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -59,9 +60,12 @@ Scope {
         }
         const shown = out.filter(p => p.sections.some(s => s.rows.length) && !hiddenPages.includes(p.title))
         const rank = p => { const i = pageOrder.indexOf(p.title); return i < 0 ? pageOrder.length : i }
-        return shown.map((p, i) => ({ p, i }))
-                    .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
-                    .map(x => x.p)
+        const sorted = shown.map((p, i) => ({ p, i }))
+                            .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+                            .map(x => x.p)
+        // Last tab: what is installed and why (PackagesView.qml).
+        sorted.push({ title: "Packages", special: true, sections: [] })
+        return sorted
     }
 
     FileView {
@@ -72,12 +76,18 @@ Scope {
         onLoaded: sheet.pages = sheet.parse(text())
     }
 
-    function show() { doc.reload(); open = true }
+    readonly property bool onPackages: pages[page] !== undefined && pages[page].special === true
+    function show() {
+        doc.reload()
+        open = true
+        if (onPackages) pkgView.load()
+    }
     function hide() { open = false }
     function goPage(i) {
         if (i < 0 || i >= pages.length) return
         page = i
         scroller.contentY = 0
+        if (onPackages) pkgView.load()
     }
 
     IpcHandler {
@@ -115,6 +125,8 @@ Scope {
             MouseArea { anchors.fill: parent }   // clicks inside don't close
 
             Keys.onPressed: event => {
+                // The Packages tab uses most keys itself (j / k, Tab, /, Enter, Esc).
+                if (sheet.onPackages && pkgView.handleKey(event)) { event.accepted = true; return }
                 const step = 90
                 switch (event.key) {
                 case Qt.Key_H: case Qt.Key_Left:  sheet.goPage(sheet.page - 1); break
@@ -164,6 +176,7 @@ Scope {
             Text {
                 anchors.right: parent.right; anchors.rightMargin: 24
                 anchors.verticalCenter: tabs.verticalCenter
+                visible: !sheet.onPackages
                 text: "h l  page    j k  scroll    g G  top / end    Esc  close"
                 color: Theme.muted
                 font.family: Theme.font; font.pixelSize: 13
@@ -176,8 +189,17 @@ Scope {
             }
 
             // Boxes in lanes (columns): each box goes to the shortest lane.
+            PackagesView {
+                id: pkgView
+                visible: sheet.onPackages
+                anchors { top: rule.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors.margins: 24
+                anchors.topMargin: 18
+            }
+
             Flickable {
                 id: scroller
+                visible: !sheet.onPackages
                 anchors { top: rule.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
                 anchors.margins: 24
                 anchors.topMargin: 18
