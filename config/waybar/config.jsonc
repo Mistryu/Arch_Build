@@ -5,7 +5,7 @@
 {
   "layer": "top",            // fullscreen windows cover it
   "position": "top",
-  "height": 26,
+  "height": 30,              // tried 26 and 30 (2026-11-09)
   "spacing": 0,
   "reload_style_on_change": true,
 
@@ -42,10 +42,11 @@
       "mode": "month",
       "weeks-pos": "left",
       "on-scroll": 1,                                      // scroll over it: other months
+      // No fixed colours (they'd ignore the theme): emphasis and fading only.
       "format": {
-        "today":    "<span color='#cba6f7'><b><u>{}</u></b></span>",
-        "weeks":    "<span color='#6c7086'>W{}</span>",
-        "weekdays": "<span color='#f9e2af'>{}</span>"
+        "today":    "<b><u>{}</u></b>",
+        "weeks":    "<span alpha='50%'>W{}</span>",
+        "weekdays": "<b>{}</b>"
       }
     }
   },

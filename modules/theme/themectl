@@ -110,6 +110,8 @@ reload_apps() {
     fi
     # kitty: SIGUSR1 = reload config in every open kitty window.
     pkill -USR1 -x kitty 2>/dev/null || true
+    # Waybar: SIGUSR2 = reload config and style (theme.css is a link to ours).
+    pkill -USR2 -x waybar 2>/dev/null || true
 }
 
 # Generate a palette from an image with matugen and switch to it.

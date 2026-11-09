@@ -8,7 +8,7 @@ the wallpaper later (roadmap step 9, plan phases 1-10).
 | `themectl` | `~/.local/bin/themectl` | the script: `list`, `current`, `set <name>`, `wallpaper [image]`, `preview [name]`, `reload` |
 | `matugen/config.toml` | read by `themectl wallpaper` | matugen settings: the terminal colours it harmonizes with the wallpaper |
 | `themes/<name>/colors.toml` | read by `themectl` | one palette per theme (keys below) |
-| `themes/<name>/<file>` | copied instead of rendered | a finished file a theme ships itself (e.g. `neovim.lua`) |
+| `themes/<name>/<file>` | copied instead of rendered | a finished file a theme ships itself: `neovim.lua` = the matching Neovim scheme |
 | `templates/<file>.tpl` | rendered by `themectl` | one per app; becomes `~/.local/state/theme/current/<file>` |
 | `setup` | run by `install-config.sh` (`MODULE_SETUP`) | renders the active theme (first time: Tokyo Night) |
 
@@ -52,6 +52,7 @@ leaves this mode.
 |---|---|---|---|
 | Hyprland borders | `hyprland.lua.tpl` | `config/hypr/looknfeel.lua` loads it (`dofile`) | `hyprctl reload` |
 | kitty | `kitty-theme.conf.tpl` | `config/kitty/kitty.conf` includes it | SIGUSR1 to every kitty |
+| Neovim (LazyVim) | `neovim.lua.tpl` (wallpaper theme: mini.base16); presets ship `neovim.lua` with their scheme's name | `config/nvim/lua/plugins/theme.lua` | Neovim windows opened afterwards |
 
 ## Palette keys (`colors.toml`)
 
@@ -82,4 +83,7 @@ render with an error naming it.
 ## Adding a theme
 
 Copy `themes/tokyo-night/` to `themes/<new-name>/` (lowercase, dashes),
-change the colours, `themectl set <new-name>`.
+change the colours, `themectl set <new-name>`. For Neovim: add the scheme's
+plugin to `config/nvim/lua/plugins/theme.lua` (lazy = true) and put its
+name in the theme's `neovim.lua`; without one, delete that file and the
+theme gets a scheme generated from its palette (mini.base16).

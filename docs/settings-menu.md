@@ -38,3 +38,11 @@ module has something worth adjusting.
 | Follow the wallpaper | off | `themectl wallpaper` (any `set` turns it off) |
 | Which wallpaper colour | most dominant | `--source-color-index` in `themectl` (idea: choose 0-3) |
 | kitty transparency | solid (1.0) | `config/kitty/kitty.conf` `background_opacity` |
+
+## Bar (config/waybar)
+
+| Setting | Now | Where |
+|---|---|---|
+| Position | top | `config.jsonc` `position`. Idea: try **left** one day (a vertical bar needs its own module layout: rotated or icon-only items) |
+| Height | 30 px | `config.jsonc` `height` |
+| Design | B "underline" | `style.css` (variants tried: flat, underline, blocks, filled) |

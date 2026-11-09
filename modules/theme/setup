@@ -3,6 +3,7 @@
 # install-config.sh; safe to run again. First run: Tokyo Night; later runs:
 # the active theme again (picks up changed templates).
 set -euo pipefail
+repo=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 themectl=$(dirname "$(readlink -f "$0")")/themectl
 state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
 if [[ -f $state/name ]]; then
@@ -10,3 +11,17 @@ if [[ -f $state/name ]]; then
 else
     "$themectl" set tokyo-night
 fi
+
+# Apps whose CSS can only @import a file next to it (GTK CSS: no ~ or
+# variables): a link "theme.css" in their config folder points at the
+# generated file. The links are machine-specific, so .gitignore lists them.
+links=(
+    "config/waybar/theme.css|waybar.css"
+)
+for entry in "${links[@]}"; do
+    link="$repo/${entry%%|*}" target="$state/current/${entry#*|}"
+    if [[ $(readlink "$link" 2>/dev/null) != "$target" ]]; then
+        ln -sfn "$target" "$link"
+        echo "  linked ${entry%%|*} -> $target"
+    fi
+done

@@ -1,6 +1,8 @@
-/* Waybar look: BASIC ON PURPOSE (module 7, 2026-10-31). Readable, plain,
-   dark. The real colours come with the global theme (matugen, module 9).
-   GTK CSS; saved changes apply at once (reload_style_on_change). */
+/* Waybar look (module 7; colours from the theme since 2026-11-09).
+   GTK CSS; saved changes apply at once (reload_style_on_change).
+   Colours: theme.css = the active theme's palette (a link made by
+   modules/theme/setup), as named colours: @bg, @fg, @accent, ... */
+@import "theme.css";
 
 * {
     font-family: "JetBrainsMono Nerd Font";
@@ -11,8 +13,8 @@
 }
 
 window#waybar {
-    background: #1e1e2e;
-    color: #cdd6f4;
+    background: @bg;
+    color: @fg;
 }
 
 /* Every module: same small side padding. */
@@ -24,21 +26,31 @@ window#waybar {
 
 #workspaces button {
     padding: 0 6px;
-    color: #6c7086;
+    color: @muted;
     background: transparent;
 }
-#workspaces button.active { color: #cba6f7; }  /* purple: active workspace */
-#workspaces button.empty  { color: #45475a; }
+#workspaces button.empty  { color: @border; }
 
-#custom-launcher           { color: #cba6f7; font-size: 15px; }
+#custom-launcher           { color: @accent; font-size: 15px; }
 #idle_inhibitor.activated,
 #custom-notifications.dnd-notification,
 #custom-notifications.dnd-none,
 #privacy,
-#custom-night-light.on     { color: #f9e2af; }  /* yellow: "something is on" */
+#custom-night-light.on     { color: @on; }   /* "something is switched on" */
 #wireplumber.muted,
-#battery.warning           { color: #fab387; }
-#battery.critical          { color: #f38ba8; }
+#battery.warning           { color: @warning; }
+#battery.critical          { color: @critical; }
 
-tooltip { background: #1e1e2e; border: 1px solid #45475a; }
+tooltip { background: @bg; border: 1px solid @border; }
 tooltip label { font-size: 15px; }   /* bigger calendar and weather details */
+
+/* Design B "underline" (chosen 2026-11-09 from 4 variants): a thin line
+   under the bar, the active workspace underlined in the accent colour,
+   items light up on hover. */
+window#waybar { border-bottom: 2px solid @border; }
+#workspaces button { border-bottom: 2px solid transparent; }
+#workspaces button.active { color: @fg; border-bottom: 2px solid @accent; }
+#workspaces button:hover,
+.modules-left > widget > *:hover,
+.modules-center > widget > *:hover,
+.modules-right > widget > *:hover { background: @bg_alt; box-shadow: none; text-shadow: none; }
