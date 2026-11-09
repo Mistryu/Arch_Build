@@ -67,7 +67,7 @@ tap to click), mouse sensitivity. Find key names with `wev` (add to packages).
   toggle (J), groups (G), scratchpad (S / Alt+S), resize (- / =).
 - Need small scripts: scrolling-layout toggle (L), pop window (O). Put them in
   one `toggle` script with subcommands (your "few scripts" rule).
-- Every bind gets a description (for the later SUPER+K cheat sheet).
+- Every bind gets a description (for the SUPER+/ cheat sheet).
 - Bind launches through `uwsm app -- <app>`.
 
 ## 5. Session services and autostart
@@ -133,12 +133,16 @@ server Hyprland's own `hl` types. Kitty config from its own repo.
   workspace number. Nothing to change in the config when it works.
 
 ## 12. Later
-Monitor hotplug + projector menu, Quickshell panels (network, Bluetooth,
-audio, health menu; each with a fallback), SUPER+K cheat sheet (from
-`docs/shortcuts.md`), Normal/Performance mode, update script (its rules:
-`docs/update-notes.md`). Also open: Dolphin setup (Shift+F4, views,
-right-click entries), keybindings round 2 (SUPER+O, scrolling layout,
-drop-down terminal), yazi as file picker (AUR, later).
+Open: monitor hotplug + projector menu, Quickshell panels (network,
+Bluetooth, audio, health menu; each with a fallback), Normal/Performance
+mode, update script (its rules: `docs/update-notes.md`), yazi as file picker
+(AUR, later), a spare laptop key (e.g. Copilot) for SUPER+ALT combos.
+
+Done 2026-11-09: SUPER+/ cheat sheet with a Packages tab (Quickshell),
+Dolphin setup (`modules/dolphin/`), keybindings round 2: Vim keys
+SUPER+H/J/K/L next to the arrows, SUPER+O pop window out, SUPER+Y layout per
+workspace (dwindle / scrolling / monocle, `modules/layouts/`), SUPER+` drop-down
+terminal; split moved to SUPER+V, cheat sheet to SUPER+/.
 
 ---
 

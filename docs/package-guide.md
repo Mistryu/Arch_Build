@@ -1,7 +1,7 @@
 # Package guide
 
 What each package I actively use (`[user]` in `packages.txt`) is for, with
-its most common uses. The cheat sheet's Packages tab (SUPER+K, last tab)
+its most common uses. The cheat sheet's Packages tab (SUPER+/, last tab)
 shows the matching section next to a package.
 
 Format (read by `config/quickshell/apps/Cheatsheet/packages-data`): a

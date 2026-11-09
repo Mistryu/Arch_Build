@@ -1,5 +1,5 @@
 -- bindings.lua: keybindings (hl.bind). Every bind gets a description
--- (shown by `hyprctl binds`, later by the SUPER+K cheat sheet).
+-- (shown by `hyprctl binds`, and by the SUPER+/ cheat sheet).
 -- Wiki: https://wiki.hypr.land/Configuring/Basics/Binds/
 -- Module 4, round 1 (2026-10-31): Omarchy 4's basic keys, native Hyprland
 -- only (no scripts). Source: basecamp/omarchy, default/hypr/bindings/*.lua.
@@ -49,18 +49,64 @@ bind("SUPER + W", "Close window", hl.dsp.window.close())
 bind("SUPER + T",       "Toggle floating / tiled",            hl.dsp.window.float({ action = "toggle" }))
 bind("SUPER + F",       "Fullscreen",                         hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 bind("SUPER + ALT + F", "Maximize (fill the screen, bar stays)", hl.dsp.window.fullscreen({ mode = "maximized" }))
-bind("SUPER + J",       "Toggle split direction",             hl.dsp.layout("togglesplit"))
+bind("SUPER + V",       "Toggle split direction",             hl.dsp.layout("togglesplit"))
 bind("SUPER + P",       "Pseudo-tile (keep window's own size)", hl.dsp.window.pseudo())
 
-bind("SUPER + LEFT",  "Focus left",  hl.dsp.focus({ direction = "l" }))
-bind("SUPER + RIGHT", "Focus right", hl.dsp.focus({ direction = "r" }))
-bind("SUPER + UP",    "Focus up",    hl.dsp.focus({ direction = "u" }))
-bind("SUPER + DOWN",  "Focus down",  hl.dsp.focus({ direction = "d" }))
+-- Focus by direction. In the monocle layout (SUPER+Y) every window fills
+-- the screen, so there is no "window to the left": there the same keys go to
+-- the previous (left / up) or next (right / down) window instead.
+local function focus(dir)
+    return function()
+        local ws = hl.get_active_workspace()
+        if ws and ws.tiled_layout == "monocle" then
+            hl.dispatch(hl.dsp.layout((dir == "l" or dir == "u") and "cycleprev" or "cyclenext"))
+        else
+            hl.dispatch(hl.dsp.focus({ direction = dir }))
+        end
+    end
+end
+bind("SUPER + LEFT",  "Focus left",  focus("l"))
+bind("SUPER + RIGHT", "Focus right", focus("r"))
+bind("SUPER + UP",    "Focus up",    focus("u"))
+bind("SUPER + DOWN",  "Focus down",  focus("d"))
+-- Vim keys next to the arrows (h j k l = left down up right), as in
+-- LazyVim (Ctrl+h/j/k/l), yazi and the Quickshell menus. Decided 2026-11-09.
+bind("SUPER + H", "Focus left",  focus("l"))
+bind("SUPER + J", "Focus down",  focus("d"))
+bind("SUPER + K", "Focus up",    focus("u"))
+bind("SUPER + L", "Focus right", focus("r"))
 
 bind("SUPER + SHIFT + LEFT",  "Swap window left",  hl.dsp.window.swap({ direction = "l" }))
 bind("SUPER + SHIFT + RIGHT", "Swap window right", hl.dsp.window.swap({ direction = "r" }))
 bind("SUPER + SHIFT + UP",    "Swap window up",    hl.dsp.window.swap({ direction = "u" }))
 bind("SUPER + SHIFT + DOWN",  "Swap window down",  hl.dsp.window.swap({ direction = "d" }))
+bind("SUPER + SHIFT + H", "Swap window left",  hl.dsp.window.swap({ direction = "l" }))
+bind("SUPER + SHIFT + J", "Swap window down",  hl.dsp.window.swap({ direction = "d" }))
+bind("SUPER + SHIFT + K", "Swap window up",    hl.dsp.window.swap({ direction = "u" }))
+bind("SUPER + SHIFT + L", "Swap window right", hl.dsp.window.swap({ direction = "r" }))
+
+-- Pop a window out (Omarchy's SUPER+O): float it, pin it (shown on every
+-- workspace), 60 % of the screen, centred. Again: back into the tiles.
+-- Move it with SUPER + left drag, resize with SUPER + right drag.
+bind("SUPER + O", "Pop window out / back in", function()
+    local w = hl.get_active_window()
+    if not w then return end
+    if w.floating and w.pinned then
+        hl.dispatch(hl.dsp.window.pin())
+        hl.dispatch(hl.dsp.window.float({ action = "disable" }))
+    else
+        local m = hl.get_active_monitor()
+        if not w.floating then hl.dispatch(hl.dsp.window.float({ action = "enable" })) end
+        hl.dispatch(hl.dsp.window.resize({ x = math.floor(m.width * 0.6), y = math.floor(m.height * 0.6) }))
+        hl.dispatch(hl.dsp.window.center())
+        if not w.pinned then hl.dispatch(hl.dsp.window.pin()) end
+    end
+end)
+
+-- Tiling layout of this workspace (modules/layouts): dwindle (tiles) ->
+-- scrolling (columns, the view scrolls) -> monocle (one window fills the
+-- screen; switching focus switches apps). Other workspaces keep theirs.
+bind("SUPER + Y", "Next layout for this workspace", hl.dsp.exec_cmd("$HOME/.local/bin/layoutctl cycle"))
 
 -- ALT+TAB: focus the next window and raise it (useful for floating windows).
 bind("ALT + TAB",         "Next window",     hl.dsp.window.cycle_next())
@@ -105,6 +151,9 @@ bind("SUPER + mouse_up",     "Previous workspace",       hl.dsp.focus({ workspac
 bind("SUPER + S",       "Toggle scratchpad",          hl.dsp.workspace.toggle_special("scratchpad"))
 -- SHIFT = "move the window" (like SUPER+SHIFT+1..0); it goes there hidden.
 bind("SUPER + SHIFT + S", "Send window to scratchpad", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+-- Drop-down terminal: a kitty that slides down from the top and keeps
+-- running between uses (rules in windows.lua). grave = the key left of 1.
+bind("SUPER + grave", "Drop-down terminal", hl.dsp.workspace.toggle_special("dropdown"))
 
 
 -- ---------------------------------------------------------------------------
@@ -117,6 +166,10 @@ bind("SUPER + ALT + LEFT",  "Move window into group left",  hl.dsp.window.move({
 bind("SUPER + ALT + RIGHT", "Move window into group right", hl.dsp.window.move({ into_group = "r" }))
 bind("SUPER + ALT + UP",    "Move window into group above", hl.dsp.window.move({ into_group = "u" }))
 bind("SUPER + ALT + DOWN",  "Move window into group below", hl.dsp.window.move({ into_group = "d" }))
+bind("SUPER + ALT + H",     "Move window into group left",  hl.dsp.window.move({ into_group = "l" }))
+bind("SUPER + ALT + J",     "Move window into group below", hl.dsp.window.move({ into_group = "d" }))
+bind("SUPER + ALT + K",     "Move window into group above", hl.dsp.window.move({ into_group = "u" }))
+bind("SUPER + ALT + L",     "Move window into group right", hl.dsp.window.move({ into_group = "r" }))
 
 bind("SUPER + ALT + TAB",         "Next window in group",     hl.dsp.group.next())
 bind("SUPER + ALT + SHIFT + TAB", "Previous window in group", hl.dsp.group.prev())
@@ -159,7 +212,7 @@ bind("SUPER + CTRL + SHIFT + SPACE", "Theme menu", hl.dsp.exec_cmd("qs ipc call 
 
 -- Cheat sheet: every shortcut from docs/shortcuts.md, one page per app
 -- (config/quickshell/apps/Cheatsheet). Fallback: read docs/shortcuts.md.
-bind("SUPER + K", "Cheat sheet (all shortcuts)", hl.dsp.exec_cmd("qs ipc call cheatsheet toggle"))
+bind("SUPER + slash", "Cheat sheet (all shortcuts)", hl.dsp.exec_cmd("qs ipc call cheatsheet toggle"))
 
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
@@ -211,11 +264,7 @@ bind("XF86AudioPrev",                "Previous track",        hl.dsp.exec_cmd("p
 -- ---------------------------------------------------------------------------
 --  Later (not bound yet)
 -- ---------------------------------------------------------------------------
---  Module 4 round 2:  SUPER+O pop window out, SUPER+L scrolling layout (toggle script)
---  Module 6:          SUPER+grave drop-down terminal (with the scratchpad animation)
 --  Module 12:         monitor keys (SUPER-based, test with a real monitor)
---  Much later:        vim-style SUPER+H/J/K/L next to the arrows (moves SUPER+J
---                     split; Omarchy's K/L keys are not bound here yet),
---                     a spare laptop key (e.g. Copilot) for SUPER+ALT combos
+--  Much later:        a spare laptop key (e.g. Copilot) for SUPER+ALT combos
 --  Idea, probably not: universal clipboard (SUPER+C/V/X/A sending the right
 --                     copy/paste keys per app, like Omarchy)

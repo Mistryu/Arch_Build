@@ -97,3 +97,39 @@ local fullscreen_notifications = [[
 ]]
 hl.on("window.fullscreen", function() hl.exec_cmd(fullscreen_notifications) end)
 hl.on("window.active",     function() hl.exec_cmd(fullscreen_notifications) end)
+
+
+-- ---------------------------------------------------------------------------
+--  Tiling layout per workspace (modules/layouts, SUPER+Y)
+-- ---------------------------------------------------------------------------
+-- layoutctl keeps the chosen layouts in a file (runtime rules are lost on
+-- every reload, e.g. a theme switch); apply them again here.
+do
+    local ok, saved = pcall(dofile, (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr-layouts.lua")
+    if ok and type(saved) == "table" then
+        for ws, layout in pairs(saved) do
+            hl.workspace_rule({ workspace = ws, layout = layout })
+        end
+    end
+end
+
+
+-- ---------------------------------------------------------------------------
+--  Drop-down terminal (SUPER+grave)
+-- ---------------------------------------------------------------------------
+-- A special workspace that slides down from the top (the scratchpad's
+-- animation, looknfeel.lua). The first time it opens it starts a kitty with
+-- the class "dropdown"; that kitty keeps running (same folder, same history)
+-- until it's closed.
+hl.workspace_rule({
+    workspace = "special:dropdown",
+    on_created_empty = "uwsm app -- kitty --class dropdown",
+})
+hl.window_rule({
+    name  = "dropdown-terminal",
+    match = { class = "^dropdown$" },
+
+    float = true,
+    size  = "monitor_w monitor_h*0.45",
+    move  = "0 30",                         -- just below the 30px bar
+})

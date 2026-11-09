@@ -1,5 +1,5 @@
 // Cheat sheet: every shortcut from docs/shortcuts.md, one page per app.
-// Open / close: `qs ipc call cheatsheet toggle` (SUPER+K); `... page <n>`
+// Open / close: `qs ipc call cheatsheet toggle` (SUPER+/); `... page <n>`
 // opens on page n.
 // The doc is the only source: each "## " heading is a page (Desktop, kitty,
 // Dolphin, Neovim, ...), each "### " heading a box, each table row a key and

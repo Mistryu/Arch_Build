@@ -24,6 +24,7 @@ Arch_Build/
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps
 │   ├── dolphin/              File manager settings (views, previews, right-click menu)
+│   ├── layouts/              Tiling layout per workspace: tiles / scrolling / monocle (SUPER+Y)
 │   ├── lock/                 Lock screen (hyprlock) + idle (hypridle)
 │   ├── login/                Login screen (SDDM theme): image or video, frosted panel
 │   ├── media-keys/           Volume, brightness, media keys + on-screen popup

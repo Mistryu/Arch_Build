@@ -97,6 +97,8 @@ LINKS=(
     "modules/theme/themectl|$HOME/.local/bin/themectl"
     # login: the login-screen tool (the theme itself is installed by `login-theme set`)
     "modules/login/login-theme|$HOME/.local/bin/login-theme"
+    # layouts: tiling layout per workspace (SUPER+Y)
+    "modules/layouts/layoutctl|$HOME/.local/bin/layoutctl"
 )
 
 # =============================================================================

@@ -8,8 +8,8 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | App | Opens with | Fallback without Quickshell |
 |---|---|---|
 | Theme menu (`apps/ThemeMenu/`) | SUPER+CTRL+SHIFT+SPACE (`qs ipc call themes toggle`) | `themectl list` / `themectl set <name>` |
-| Cheat sheet (`apps/Cheatsheet/`) | SUPER+K (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
-| Packages: last cheat sheet tab (`apps/Cheatsheet/PackagesView.qml` + `packages-data`) | SUPER+K, then the last tab | `pacman -Qi <name>`, `pacman -Qe`, `pacman -Qdt` |
+| Cheat sheet (`apps/Cheatsheet/`) | SUPER+/ (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
+| Packages: last cheat sheet tab (`apps/Cheatsheet/PackagesView.qml` + `packages-data`) | SUPER+/, then the last tab | `pacman -Qi <name>`, `pacman -Qe`, `pacman -Qdt` |
 
 ## Layout
 

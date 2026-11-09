@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# layoutctl: tiling layout per workspace. Part of modules/layouts (README.md).
+#
+#   layoutctl cycle          current workspace: dwindle -> scrolling -> monocle -> dwindle
+#   layoutctl set <layout>   current workspace: dwindle | scrolling | monocle
+#   layoutctl show           the layouts set so far
+#
+# Hyprland forgets runtime rules on every reload (themectl reloads it), so
+# the choices are kept in $XDG_RUNTIME_DIR/hypr-layouts.lua; config/hypr/
+# windows.lua reads that file on each (re)load. It lives until log out.
+set -euo pipefail
+
+layouts=(dwindle scrolling monocle)
+file="${XDG_RUNTIME_DIR:?}/hypr-layouts.lua"
+die() { echo "layoutctl: $*" >&2; exit 1; }
+
+ws=$(hyprctl -j activeworkspace | jq -r '.id')
+[[ $ws =~ ^-?[0-9]+$ ]] || die "no active workspace"
+cur=$(hyprctl -j activeworkspace | jq -r '.tiledLayout')
+
+declare -A saved=()
+if [[ -f $file ]]; then
+    while read -r k v; do saved[$k]=$v; done < <(sed -n 's/^ *\["\(-\?[0-9]*\)"\] = "\([a-z]*\)",$/\1 \2/p' "$file")
+fi
+
+apply() {
+    local new=$1 k
+    [[ " ${layouts[*]} " == *" $new "* ]] || die "unknown layout: $new (dwindle, scrolling, monocle)"
+    saved[$ws]=$new
+    { echo "-- Written by layoutctl (modules/layouts). Workspace -> tiling layout."
+      echo "return {"
+      for k in "${!saved[@]}"; do printf '    ["%s"] = "%s",\n' "$k" "${saved[$k]}"; done
+      echo "}"; } > "$file.new" && mv "$file.new" "$file"
+    hyprctl eval "hl.workspace_rule({ workspace = \"$ws\", layout = \"$new\" })" >/dev/null
+    notify-send -t 1500 -h string:x-canonical-private-synchronous:layout \
+        "Workspace $ws: $new" "$(case $new in
+            dwindle) echo "tiles split the screen" ;;
+            scrolling) echo "columns side by side, the view scrolls" ;;
+            monocle) echo "one window fills the screen; switch focus to switch apps" ;;
+        esac)"
+}
+
+case ${1:-} in
+    cycle)
+        i=0; for j in "${!layouts[@]}"; do [[ ${layouts[$j]} == "$cur" ]] && i=$j; done
+        apply "${layouts[$(( (i + 1) % ${#layouts[@]} ))]}" ;;
+    set)  apply "${2:?usage: layoutctl set dwindle|scrolling|monocle}" ;;
+    show) cat "$file" 2>/dev/null || echo "every workspace: dwindle (default)" ;;
+    *)    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

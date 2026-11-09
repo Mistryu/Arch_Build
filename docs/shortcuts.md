@@ -1,6 +1,6 @@
 # Shortcuts
 
-Every key and click to learn, in one place. The SUPER+K cheat sheet
+Every key and click to learn, in one place. The SUPER+/ cheat sheet
 (config/quickshell/apps/Cheatsheet) shows this page: each "## " heading is a
 page there, named by the part before ":" ("## Vim: Neovim ..." = Vim), each
 "### " a box, each table row a key. Keep descriptions short. Page order and
@@ -35,10 +35,12 @@ keeps its own. Exception: ALT+TAB.
 | SUPER+T | Floating / tiled |
 | SUPER+F | Fullscreen |
 | SUPER+ALT+F | Maximize (bar stays) |
-| SUPER+J | Toggle split direction |
+| SUPER+V | Toggle split direction |
 | SUPER+P | Pseudo-tile (window keeps its own size) |
-| SUPER+arrows | Focus left / right / up / down |
-| SUPER+SHIFT+arrows | Swap window in that direction |
+| SUPER+O | Pop out: float, pinned on every workspace, centred; again = back |
+| SUPER+Y | Layout of this workspace: tiles → scrolling columns → one window (monocle) |
+| SUPER+h/j/k/l or arrows | Focus left / down / up / right (monocle: previous / next window) |
+| SUPER+SHIFT+h/j/k/l or arrows | Swap window in that direction |
 | ALT+TAB / ALT+SHIFT+TAB | Next / previous window (raises it) |
 | SUPER+`-` / SUPER+`=` | Narrower / wider |
 | SUPER+SHIFT+`-` / `=` | Shorter / taller |
@@ -59,13 +61,14 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+scroll | Next / previous workspace |
 | SUPER+S | Show / hide the scratchpad |
 | SUPER+SHIFT+S | Send window to the scratchpad |
+| SUPER+` | Drop-down terminal (slides from the top, keeps running) |
 
 ### Groups (tabbed windows in one tile)
 | Keys | Action |
 |---|---|
 | SUPER+G | Make / undo a group |
 | SUPER+ALT+G | Take window out of the group |
-| SUPER+ALT+arrows | Move window into the group in that direction |
+| SUPER+ALT+h/j/k/l or arrows | Move window into the group in that direction |
 | SUPER+ALT+TAB / +SHIFT | Next / previous tab |
 | SUPER+CTRL+LEFT / RIGHT | Previous / next tab |
 | SUPER+ALT+scroll | Next / previous tab |
@@ -81,7 +84,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+SPACE | Wallpaper picker |
 | SUPER+CTRL+SHIFT+SPACE | Theme menu (← → choose, Enter apply, Esc close) |
-| SUPER+K | Cheat sheet: this page (h l page, j k scroll, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
+| SUPER+/ | Cheat sheet: this page (h l page, j k scroll, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
 | SUPER+CTRL+ALT+N | Night light on / off |
 | SUPER+PRINT | Colour picker (copies the colour) |
 
@@ -312,6 +315,4 @@ Keys marked **(=LazyVim)** were added so yazi matches LazyVim's explorer
 | Space u … | Toggles (wrap, spelling, line numbers, …) |
 
 ## To come
-- Dolphin (its setup step)
-- Round 2 keys: SUPER+O pop out, SUPER+L scrolling layout, SUPER+grave
-  drop-down terminal
+- Monitor keys (with a real monitor), a spare laptop key (e.g. Copilot)
