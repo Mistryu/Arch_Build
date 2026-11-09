@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# System settings for the "updates" module (see README.md). Run by
+# install-config.sh; safe to run again. Needs sudo (files in /etc).
+#
+#   0. pacman options in /etc/pacman.conf: Color (paru's PKGBUILD diffs get
+#      colours too), ILoveCandy (Pac-Man progress bar), VerbosePkgLists
+#      (table of old / new versions before "Proceed?")
+#   1. snapper config "root" for /  (creates the /.snapshots subvolume)
+#   2. how many snapshots to keep (cleanup runs daily by itself)
+#   3. snapper's timers: hourly snapshots + cleanup
+#   4. keep /.snapshots out of the locate index (else every file is listed
+#      once per snapshot)
+# snap-pac needs nothing: it uses the "root" config on every pacman run.
+set -euo pipefail
+
+# ---- 0. pacman options ----------------------------------------------------------
+# Small edits, not our own copy of the file: pacman's updates bring a
+# pacman.conf.pacnew instead of overwriting it, and everything else stays as
+# Arch ships it. Each edit only happens if the option is still off.
+conf=/etc/pacman.conf
+grep -q '^#Color$' "$conf"           && sudo sed -i 's/^#Color$/Color/' "$conf"
+grep -q '^#VerbosePkgLists$' "$conf" && sudo sed -i 's/^#VerbosePkgLists$/VerbosePkgLists/' "$conf"
+grep -q '^ILoveCandy$' "$conf"       || sudo sed -i '/^Color$/a ILoveCandy' "$conf"
+echo "updates: pacman options: $(grep -E '^(Color|ILoveCandy|VerbosePkgLists|ParallelDownloads)' "$conf" | tr '\n' ' ')"
+
+# ---- Snapshots ----------------------------------------------------------------------
+if [[ $(findmnt -no FSTYPE /) != btrfs ]]; then
+    echo "updates: / is not btrfs, no snapshots (snapper needs btrfs)"; exit 0
+fi
+command -v snapper >/dev/null || { echo "updates: snapper not installed, skipped"; exit 0; }
+# Not in a virtual machine: the VM has its own snapshots (virt-manager) and
+# little disk space. Force with SNAPSHOTS_IN_VM=1 (to test the setup there).
+if systemd-detect-virt -q && [[ ${SNAPSHOTS_IN_VM:-0} != 1 ]]; then
+    echo "updates: virtual machine, no snapper snapshots (see extras/vm-tweaks.md)"; exit 0
+fi
+
+if [[ ! -f /etc/snapper/configs/root ]]; then
+    sudo snapper -c root create-config /
+    echo "updates: snapper config 'root' created"
+fi
+
+# What to keep. NUMBER = snapshots made by snap-pac (a pre + post pair per
+# pacman run): 20 = the last 10 updates. TIMELINE = hourly snapshots.
+# Only root (sudo) can use them: no ALLOW_USERS (a user able to restore
+# snapshots of / could change system files).
+sudo snapper -c root set-config \
+    NUMBER_CLEANUP=yes NUMBER_LIMIT=20 NUMBER_LIMIT_IMPORTANT=10 \
+    TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes \
+    TIMELINE_LIMIT_HOURLY=5 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=0 \
+    TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_QUARTERLY=0 TIMELINE_LIMIT_YEARLY=0
+echo "updates: keeps the last 10 updates, 5 hourly and 7 daily snapshots"
+
+sudo systemctl enable --now snapper-timeline.timer snapper-cleanup.timer >/dev/null 2>&1
+echo "updates: snapper timers on"
+
+if ! grep -Eq '^PRUNENAMES = ".*\.snapshots' /etc/updatedb.conf; then
+    sudo sed -i -E 's/^(PRUNENAMES = ")/\1.snapshots /' /etc/updatedb.conf
+    echo "updates: /.snapshots left out of the locate index"
+fi

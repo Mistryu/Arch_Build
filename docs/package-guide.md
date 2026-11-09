@@ -278,3 +278,18 @@ GitHub from the terminal.
 - `gh auth login`: sign in once
 - `gh repo view --web`: open this repo on GitHub
 - `gh pr create`: open a pull request from this branch
+
+## snapper
+Btrfs snapshots of the system; one is made before and after every update.
+- `sudo snapper -c root list`: all snapshots with number, date and what made them
+- `sudo snapper -c root status 41..42`: which files an update (pre 41, post 42) changed
+- `sudo snapper -c root undochange 41..42`: put those files back as they were before
+
+## btrfs-assistant
+Snapper in a window: browse, compare and restore snapshots.
+- Open it from the launcher; Snapper tab: list, Browse/Restore, Diff
+
+## arch-audit
+Lists installed packages with known vulnerabilities (CVEs) and whether an update fixes them.
+- `arch-audit`: every affected package with severity
+- `arch-audit -u`: only the ones an update already fixes (update now)

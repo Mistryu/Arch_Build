@@ -1,0 +1,9 @@
+# Counts waiting updates for the bar (no root, changes nothing).
+# Part of the "updates" module; started by sysup-check.timer.
+[Unit]
+Description=Check for system updates (sysup check)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/sysup check

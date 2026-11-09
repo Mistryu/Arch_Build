@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# sysup: update the whole system safely, and tell the bar when updates wait.
+# Part of the "updates" module (see README.md).
+#
+#   sysup          the full update, step by step (asks before changing anything):
+#                        1. Arch news since the last update (manual steps are announced there)
+#                        2. what will change; warnings for young software (docs/update-notes.md)
+#                        3. security fixes waiting (arch-audit)
+#                        4. pacman -Syu (snap-pac makes a snapshot before and after),
+#                           then AUR (paru), then Flatpak
+#                        5. Neovim plugins (lazy.nvim) and language tools (Mason)
+#                        6. checks: .pacnew files, Hyprland config errors, failed
+#                           services, reboot needed, old package cache
+#   sysup check    count waiting updates (no root, no changes); the timer runs it
+#   sysup status   print the last count as JSON for Waybar (custom/updates)
+#   sysup news     the latest Arch news headlines
+set -uo pipefail
+
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/sysup"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/sysup"
+STATUS="$CACHE/status.json"
+NEWS_URL="https://archlinux.org/feeds/news/"
+SIGNAL=10           # Waybar's custom/updates refreshes on RTMIN+10
+
+# Packages that need care (docs/update-notes.md, "Rules for updating").
+declare -A CARE=(
+    [hyprland]="young, config API may change: read https://github.com/hyprwm/Hyprland/releases first; after: hyprctl configerrors"
+    [linux]="new kernel: reboot after the update"
+    [linux-firmware]="new firmware: reboot after the update"
+    [hyprlock]="security: after the update lock (SUPER+CTRL+L), unlock, suspend/resume once"
+    [hypridle]="after the update check that dimming, locking and sleep still happen"
+    [quickshell]="alpha: after the update check 'qs log' and open the theme menu and cheat sheet once"
+    [waybar]="check docs/config-roadmap.md 'Waiting on upstream' (workspace clicks need 0.16)"
+    [sddm]="test the login screen at the next boot"
+)
+
+bold=$'\e[1m' red=$'\e[31m' yellow=$'\e[33m' green=$'\e[32m' dim=$'\e[2m' off=$'\e[0m'
+step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$off"; }
+warn() { printf '%s  ! %s%s\n' "$yellow" "$*" "$off"; }
+ok()   { printf '%s  ✓ %s%s\n' "$green" "$*" "$off"; }
+ask()  { local a; read -rp "  $1 [Y/n] " a; [[ -z $a || $a == [Yy]* ]]; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# ---- Arch news ----------------------------------------------------------------
+# Prints "date<TAB>title<TAB>link" per item, newest first.
+news_items() {
+    curl -sf --max-time 15 "$NEWS_URL" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+for it in ET.parse(sys.stdin).getroot().iter("item"):
+    d = parsedate_to_datetime(it.findtext("pubDate")).strftime("%Y-%m-%d")
+    print(d, it.findtext("title").strip(), it.findtext("link").strip(), sep="\t")
+'
+}
+
+# Which package names in a headline are installed here (news about packages
+# you don't have can be skipped).
+news_relevance() {
+    local word hits=()
+    for word in $(tr 'A-Z' 'a-z' <<<"$1" | grep -oE '[a-z0-9][a-z0-9.+_-]*[a-z0-9]'); do
+        pacman -Qq "$word" >/dev/null 2>&1 && hits+=("$word $(pacman -Q "$word" | cut -d' ' -f2)")
+    done
+    if (( ${#hits[@]} )); then printf '      %sinstalled here: %s%s\n' "$yellow" "$(IFS=,; echo "${hits[*]}")" "$off"
+    else printf '      %snone of its packages is installed here%s\n' "$dim" "$off"; fi
+}
+
+show_news() {   # $1: only items after this date (YYYY-MM-DD); empty = latest 5
+    local since=${1:-} items n=0
+    items=$(news_items) || { warn "could not load the Arch news ($NEWS_URL)"; return 1; }
+    while IFS=$'\t' read -r date title link; do
+        if [[ -n $since ]]; then [[ $date > $since ]] || break
+        else (( n++ < 5 )) || break; fi
+        printf '  %s%s%s  %s\n      %s%s%s\n' "$bold" "$date" "$off" "$title" "$dim" "$link" "$off"
+        news_relevance "$title"
+        shown=1
+    done <<<"$items"
+}
+
+# ---- What waits ------------------------------------------------------------------
+repo_updates()    { checkupdates 2>/dev/null; }                  # "name old -> new"
+aur_updates()     { have paru && paru -Qua 2>/dev/null; }
+flatpak_updates() { have flatpak && flatpak remote-ls --updates --columns=application 2>/dev/null; }
+security_fixes()  { have arch-audit && arch-audit -u 2>/dev/null; }  # fixed by an update
+
+# ---- check / status (bar) -----------------------------------------------------------
+cmd_check() {
+    mkdir -p "$CACHE"
+    local repo aur flat sec n tip class
+    repo=$(repo_updates); aur=$(aur_updates); flat=$(flatpak_updates); sec=$(security_fixes)
+    n=$(( $(grep -c . <<<"$repo") + $(grep -c . <<<"$aur") + $(grep -c . <<<"$flat") ))
+    class=updates; [[ -n $sec ]] && class=security
+    tip="$n updates waiting (click: update)"
+    [[ -n $sec ]]  && tip+=$'\n\nSecurity fixes:\n'"$sec"
+    [[ -n $repo ]] && tip+=$'\n\nRepos:\n'"$repo"
+    [[ -n $aur ]]  && tip+=$'\n\nAUR:\n'"$aur"
+    [[ -n $flat ]] && tip+=$'\n\nFlatpak:\n'"$flat"
+    (( n == 0 )) && { class=none; tip="Up to date"; }
+    jq -cn --arg t "$( ((n)) && echo "$n" )" --arg tt "$tip" --arg c "$class" \
+        '{text: $t, tooltip: $tt, class: $c}' >"$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+    pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+    echo "$n updates waiting${sec:+ (security fixes among them)}"
+}
+
+cmd_status() {   # empty text hides the bar item
+    [[ -r $STATUS ]] && cat "$STATUS" || echo '{"text": "", "class": "none"}'
+}
+
+# ---- The update -----------------------------------------------------------------------
+cmd_update() {
+    mkdir -p "$STATE"
+    local last; last=$(cat "$STATE/last-update" 2>/dev/null)
+
+    if [[ -n $last ]]; then step "1. Arch news since your last update ($last)"
+    else step "1. Arch news (first run: the latest 5)"; fi
+    shown=0
+    show_news "$last"
+    if (( shown )); then
+        warn "read these before updating: some need a manual step"
+        ask "Read them, continue?" || exit 0
+    else
+        ok "nothing new"
+    fi
+
+    step "2. What will change"
+    local repo aur flat
+    repo=$(repo_updates); aur=$(aur_updates); flat=$(flatpak_updates)
+    if [[ -z $repo$aur$flat ]]; then ok "everything is up to date"; nvim_update; checks; finish; return; fi
+    [[ -n $repo ]] && { echo "  Repos:"; sed 's/^/    /' <<<"$repo"; }
+    [[ -n $aur ]]  && { echo "  AUR:";   sed 's/^/    /' <<<"$aur"; }
+    [[ -n $flat ]] && { echo "  Flatpak:"; sed 's/^/    /' <<<"$flat"; }
+    local name
+    while read -r name _; do
+        [[ -n $name && -n ${CARE[$name]:-} ]] && warn "$name: ${CARE[$name]}"
+    done < <(printf '%s\n%s\n' "$repo" "$aur")
+
+    step "3. Security"
+    if have arch-audit; then
+        local sec; sec=$(security_fixes)
+        if [[ -n $sec ]]; then
+            printf '%s%s%s\n' "$red" "$sec" "$off" | sed 's/^/  /'; warn "this update fixes the ones above"
+        else
+            ok "this update fixes no known vulnerability (none is waiting for it)"
+        fi
+        # Known issues without a fixed version yet: nothing to install, but worth knowing.
+        local open high
+        open=$(arch-audit 2>/dev/null | grep -vF -f <(arch-audit -uq 2>/dev/null; echo '^$'))
+        if [[ -n $open ]]; then
+            high=$(grep -E 'High|Critical' <<<"$open")
+            warn "$(grep -c . <<<"$open") installed packages have known issues with NO fix released yet (arch-audit)"
+            [[ -n $high ]] && printf '%s%s%s\n' "$red" "$high" "$off" | sed 's/^/    /'
+            printf '    %sfull list: arch-audit; details: https://security.archlinux.org%s\n' "$dim" "$off"
+        fi
+    else
+        warn "arch-audit is not installed"
+    fi
+
+    if [[ ! -f /etc/snapper/configs/root ]]; then
+        if systemd-detect-virt -q; then
+            warn "virtual machine: no snapper snapshots (use the VM's own snapshots)"
+        else
+            warn "snapper is not set up: NO snapshot will be made (run modules/updates/setup)"
+            ask "Update anyway?" || exit 1
+        fi
+    fi
+    ask "Update now?" || exit 0
+
+    step "4. Packages"
+    if [[ -n $repo ]]; then
+        sudo pacman -Syu || { warn "pacman failed: nothing else is updated"; exit 1; }
+        snapshots
+    fi
+    if [[ -n $aur ]]; then
+        warn "AUR: read each PKGBUILD diff paru shows before saying yes"
+        paru -Sua || warn "AUR update failed"
+    fi
+    [[ -n $flat ]] && { flatpak update || warn "Flatpak update failed"; }
+
+    nvim_update
+    checks
+    date +%F >"$STATE/last-update"
+    finish
+}
+
+snapshots() {
+    have snapper && [[ -f /etc/snapper/configs/root ]] || return 0
+    echo "  Snapshots of this update (undo: sudo snapper -c root undochange PRE..POST):"
+    sudo snapper -c root list --columns number,date,description 2>/dev/null | tail -n 2 | sed 's/^/    /'
+}
+
+nvim_update() {
+    step "5. Neovim plugins and language tools"
+    have nvim || return 0
+    nvim --headless "+Lazy! sync" "+luafile $REPO/modules/updates/mason-update.lua" 2>&1 \
+        | sed 's/\x1b\[[0-9;]*m//g' | grep -Ev '^$|^\[[^]]+\] +[a-z]+ \|' | sed 's/^/  /'
+    if ! git -C "$REPO" diff --quiet -- config/nvim/lazy-lock.json 2>/dev/null; then
+        warn "plugin versions changed: review and commit config/nvim/lazy-lock.json"
+        # Changed lines of the lock file = updated plugins
+        git -C "$REPO" diff -U0 -- config/nvim/lazy-lock.json | grep '^+ ' | cut -d'"' -f2 | sed 's/^/    updated: /'
+    else
+        ok "plugins up to date"
+    fi
+}
+
+checks() {
+    step "6. Checks"
+    # Config files the update did not overwrite (your version kept, new one beside it).
+    local pn; pn=$(pacdiff -o 2>/dev/null)
+    if [[ -n $pn ]]; then
+        warn "new default config files (.pacnew) to merge: sudo DIFFPROG='nvim -d' pacdiff"
+        sed 's/^/    /' <<<"$pn"
+    else ok "no .pacnew files"; fi
+
+    if have hyprctl && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+        local ce; ce=$(hyprctl configerrors 2>/dev/null | grep -v '^$')
+        [[ -z $ce || $ce == "no errors" ]] && ok "Hyprland config: no errors" \
+            || { warn "Hyprland config errors:"; sed 's/^/    /' <<<"$ce"; }
+    fi
+
+    local f; f=$(systemctl --failed --plain --no-legend 2>/dev/null; systemctl --user --failed --plain --no-legend 2>/dev/null)
+    [[ -z $f ]] && ok "no failed services" || { warn "failed services:"; sed 's/^/    /' <<<"$f"; }
+
+    systemctl --user is-active --quiet quickshell.service 2>/dev/null \
+        && ok "Quickshell running" || warn "Quickshell is not running: qs log -n 30 (fallbacks: config/quickshell/README.md)"
+
+    local orphans; orphans=$(pacman -Qdtq 2>/dev/null)
+    [[ -n $orphans ]] && warn "no longer needed (orphans): $(tr '\n' ' ' <<<"$orphans")— remove: sudo pacman -Rns \$(pacman -Qdtq)"
+
+    # Keep the last 2 versions of each package in the cache (for downgrades).
+    have paccache && sudo -n true 2>/dev/null && sudo paccache -rk2 -q && ok "package cache trimmed (2 versions kept)"
+
+    [[ -d /usr/lib/modules/$(uname -r) ]] || warn "the kernel was updated: REBOOT to use it (modules of the running one are gone)"
+}
+
+finish() {
+    cmd_check >/dev/null
+    step "Done"
+}
+
+case "${1:-update}" in
+    update) cmd_update ;;
+    check)  cmd_check ;;
+    status) cmd_status ;;
+    news)   shown=0; show_news "" ;;
+    -h|--help|help) sed -n '2,/^[^#]/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
+    *) echo "Unknown command: $1 (sysup help)" >&2; exit 1 ;;
+esac

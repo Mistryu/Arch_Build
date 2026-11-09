@@ -12,7 +12,7 @@
   "modules-left":   ["custom/launcher", "hyprland/workspaces"],
   "modules-center": ["clock", "custom/weather", "custom/notifications", "idle_inhibitor",
                      "custom/night-light", "privacy"],
-  "modules-right":  ["group/tray-drawer", "hyprland/language", "wireplumber", "wireplumber#mic",
+  "modules-right":  ["custom/updates", "group/tray-drawer", "hyprland/language", "wireplumber", "wireplumber#mic",
                      "bluetooth", "network", "cpu", "memory", "power-profiles-daemon", "battery"],
 
   // --- Left ------------------------------------------------------------------
@@ -94,6 +94,21 @@
     "interval": 60,
     "signal": 9,
     "on-click": "~/.local/bin/night-light toggle"
+  },
+
+  // Updates (modules/updates): only visible when updates wait; red when one
+  // fixes a known vulnerability. sysup-check.timer counts them every 3 h
+  // and refreshes this item with signal 10 (RTMIN+10).
+  // Left click: run the update in kitty; right click: check again now.
+  "custom/updates": {
+    "exec": "~/.local/bin/sysup status",
+    "return-type": "json",
+    "format": "󰚰 {}",
+    "interval": 600,
+    "signal": 10,
+    "on-click": "uwsm app -- kitty --hold --class updates -e ~/.local/bin/sysup",
+    "on-click-right": "~/.local/bin/sysup check",
+    "escape": true
   },
 
   // Only visible while the mic is recording or the screen is shared.

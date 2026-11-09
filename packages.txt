@@ -230,6 +230,12 @@ adw-gtk-theme           # GTK 3 apps look like GTK 4 ones and take the theme col
 ffmpeg                  # video tools: a frame of a login video for its colours (modules/login); also used by mpv
 qt6-multimedia-ffmpeg   # video playback inside Qt / QML: the login screen's video background (modules/login)
 
+# --- Updates and snapshots (modules/updates) ---------------------------------
+snapper                 # [user] btrfs snapshots: list, compare, undo an update (snapper -c root ...)
+snap-pac                # makes a snapper snapshot before and after every pacman run
+btrfs-assistant         # [user] GUI for snapper: browse, compare, restore snapshots
+arch-audit              # [user] known vulnerabilities (CVEs) in installed packages, and which updates fix them
+
 
 # #############################################################################
 @stage lazyvim          # installed with the LazyVim config (stage 2)

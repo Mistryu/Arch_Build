@@ -99,6 +99,12 @@ LINKS=(
     "modules/login/login-theme|$HOME/.local/bin/login-theme"
     # layouts: tiling layout per workspace (SUPER+Y)
     "modules/layouts/layoutctl|$HOME/.local/bin/layoutctl"
+    # updates: the update script and its timer (counts updates for the bar)
+    "modules/updates/sysup|$HOME/.local/bin/sysup"
+    # paru settings (folder: only paru.conf; its build cache is in ~/.cache)
+    "modules/updates/paru|$HOME/.config/paru"
+    "modules/updates/sysup-check.service|$HOME/.config/systemd/user/sysup-check.service"
+    "modules/updates/sysup-check.timer|$HOME/.config/systemd/user/sysup-check.timer"
 )
 
 # =============================================================================
@@ -111,6 +117,7 @@ MODULE_SETUP=(
     modules/shell/setup             # login shell -> zsh, plocate index timer
     modules/theme/setup             # render the colour files (default: Tokyo Night)
     modules/dolphin/setup           # Dolphin settings (views, previews, right-click menu)
+    modules/updates/setup           # snapper: snapshots of / (sudo), what to keep
 )
 
 # The "@stage" blocks of packages.txt this installer installs.
@@ -127,6 +134,7 @@ USER_UNITS=(
     hyprpaper.service     # desktop wallpaper (modules/wallpaper)
     hyprsunset.service    # night light schedule (modules/night-light)
     quickshell.service    # own panels / apps (config/quickshell)
+    sysup-check.timer # counts waiting updates for the bar (modules/updates)
 )
 
 STATE_DIR="$HOME/.local/state/arch-build"
@@ -331,7 +339,11 @@ systemctl --user is-active --quiet graphical-session.target && in_session=true
 run systemctl --user daemon-reload
 
 for unit in "${USER_UNITS[@]}"; do
-    systemctl --user cat "$unit" >/dev/null 2>&1 || die "No such user unit: $unit (package missing?)"
+    if ! systemctl --user cat "$unit" >/dev/null 2>&1; then
+        #  In a dry run, units this repo links (step 2) don't exist yet.
+        $DRY_RUN && { warn "$unit: not there yet (linked in a real run)"; continue; }
+        die "No such user unit: $unit (package missing?)"
+    fi
     if systemctl --user is-enabled --quiet "$unit" 2>/dev/null; then
         ok "$unit already enabled"
     else
