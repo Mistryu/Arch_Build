@@ -28,6 +28,10 @@ Key: **SUPER+CTRL+SPACE** (`config/hypr/bindings.lua`).
   bottom right like the clipboard picker. Thumbnails are made once
   (`vipsthumbnail`, 256 px wide) into `~/.cache/wallpaper-thumbs/`.
 
+- **Theme from wallpaper:** when the active theme is `wallpaper`
+  (`themectl wallpaper`, modules/theme), every `wallpaper set` also
+  regenerates the colours from the new image. Preset themes ignore it.
+
 ## New machine
 
 `~/.local/state/wallpaper/current` doesn't exist yet: put images into

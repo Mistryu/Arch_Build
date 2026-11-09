@@ -1,0 +1,20 @@
+# matugen settings for `themectl wallpaper` (modules/theme). matugen only
+# computes the colours here (--json); themectl writes them as a palette
+# (colors.toml) and renders the same templates as for the presets.
+
+[config]
+
+# Terminal colours: matugen's own base16 output is unusable (all one hue),
+# so these fixed colours (Tokyo Night's) are "harmonized": nudged towards
+# the wallpaper's main colour and made readable on the generated background.
+[config.custom_colors]
+red     = "#f7768e"
+green   = "#9ece6a"
+yellow  = "#e0af68"
+blue    = "#7aa2f7"
+magenta = "#bb9af7"
+cyan    = "#7dcfff"
+orange  = "#ff9e64"
+
+# No matugen templates: themectl's own templates are used instead.
+[templates]

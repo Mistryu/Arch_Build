@@ -103,7 +103,8 @@ bind("SUPER + mouse_up",     "Previous workspace",       hl.dsp.focus({ workspac
 
 -- Scratchpad: a hidden workspace that slides over the current one.
 bind("SUPER + S",       "Toggle scratchpad",          hl.dsp.workspace.toggle_special("scratchpad"))
-bind("SUPER + ALT + S", "Send window to scratchpad",  hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+-- SHIFT = "move the window" (like SUPER+SHIFT+1..0); it goes there hidden.
+bind("SUPER + SHIFT + S", "Send window to scratchpad", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
 
 
 -- ---------------------------------------------------------------------------

@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# themectl: one palette recolours every app. Part of modules/theme (README.md).
+#
+#   themectl list                the preset themes
+#   themectl current             the active theme ("wallpaper" = generated)
+#   themectl set <name>          switch to a preset (e.g. tokyo-night)
+#   themectl wallpaper [image]   generate a theme from the wallpaper (default:
+#                                the current one) and switch to it; it then
+#                                follows every wallpaper change
+#   themectl preview [name]      show a palette as colour swatches here
+#   themectl reload              render the active theme again (after editing a template)
+#
+# How it works: a theme is a palette, themes/<name>/colors.toml. Each file in
+# templates/ (e.g. kitty.conf.tpl) is filled in with the palette's colours
+# and written, without ".tpl", to ~/.local/state/theme/current/. The apps'
+# configs in this repo include those generated files. A theme folder may also
+# ship a finished file (e.g. neovim.lua); it then replaces the template's.
+#
+# Template placeholders, for every palette key:
+#   {{ accent }}        #bb9af7
+#   {{ accent_strip }}  bb9af7
+#   {{ accent_rgb }}    187, 154, 247
+#   {{ mode }}          dark / light   (and {{ name }}: the theme's title)
+set -euo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+themes_dir="$here/themes"
+templates_dir="$here/templates"
+matugen_config="$here/matugen/config.toml"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+
+# Every palette must define these (README.md explains each one).
+required=(mode background darker_background lighter_background selection muted
+          border foreground dark_foreground accent accent2
+          black red green yellow blue magenta cyan white
+          bright_black bright_red bright_green bright_yellow bright_blue
+          bright_magenta bright_cyan bright_white orange)
+
+die() { echo "themectl: $*" >&2; exit 1; }
+
+# Read colors.toml ('key = "value"' lines; anything else, e.g. comments, is
+# skipped) into the associative array "pal". Values are checked: colours must be #rrggbb.
+declare -A pal
+read_palette() {
+    local file=$1 line key val
+    [[ -f $file ]] || die "no palette: $file"
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line =~ ^[[:space:]]*([a-z0-9_]+)[[:space:]]*=[[:space:]]*\"([^\"]*)\" ]] || continue
+        key=${BASH_REMATCH[1]} val=${BASH_REMATCH[2]}
+        pal[$key]=$val
+    done < "$file"
+    for key in "${required[@]}"; do
+        [[ -n ${pal[$key]:-} ]] || die "$file: missing key '$key'"
+    done
+    [[ ${pal[mode]} == dark || ${pal[mode]} == light ]] || die "$file: mode must be dark or light"
+    for key in "${!pal[@]}"; do
+        [[ $key == mode || $key == name ]] && continue
+        [[ ${pal[$key]} =~ ^#[0-9a-fA-F]{6}$ ]] || die "$file: $key = '${pal[$key]}' is not #rrggbb"
+    done
+}
+
+# Build a sed script that replaces every placeholder.
+sed_script() {
+    local key val hex
+    for key in "${!pal[@]}"; do
+        val=${pal[$key]}
+        printf 's|{{ *%s *}}|%s|g\n' "$key" "$val"
+        [[ $val == \#* ]] || continue
+        hex=${val#\#}
+        printf 's|{{ *%s_strip *}}|%s|g\n' "$key" "$hex"
+        printf 's|{{ *%s_rgb *}}|%d, %d, %d|g\n' "$key" \
+            "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
+    done
+}
+
+# Render theme folder $1 into $state/current (via $state/next, then swap, so
+# apps never read a half-written theme).
+render() {
+    local src=$1 name=$2 tpl out script
+    read_palette "$src/colors.toml"
+    rm -rf "$state/next"
+    mkdir -p "$state/next"
+    script="$state/next/.sed"
+    sed_script > "$script"
+    shopt -s nullglob
+    for tpl in "$templates_dir"/*.tpl; do
+        out=$(basename "$tpl" .tpl)
+        if [[ -f $src/$out ]]; then
+            cp "$src/$out" "$state/next/$out"        # the theme ships its own
+        else
+            sed -f "$script" "$tpl" > "$state/next/$out"
+            if grep -q '{{' "$state/next/$out"; then
+                die "$out: unknown placeholder: $(grep -o '{{[^}]*}}' "$state/next/$out" | head -1)"
+            fi
+        fi
+    done
+    rm -f "$script"
+    cp "$src/colors.toml" "$state/next/colors.toml"
+    rm -rf "$state/current"
+    mv "$state/next" "$state/current"
+    printf '%s\n' "$name" > "$state/name"
+}
+
+# Tell running apps to pick up the new files. Each line is added by the
+# phase that themes that app; a missing app is simply skipped.
+reload_apps() {
+    # Hyprland: re-reads its config (looknfeel.lua loads hyprland.lua).
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+        hyprctl reload >/dev/null || true
+    fi
+    # kitty: SIGUSR1 = reload config in every open kitty window.
+    pkill -USR1 -x kitty 2>/dev/null || true
+}
+
+# Generate a palette from an image with matugen and switch to it.
+# matugen gives Material You colours (JSON); they are mapped to our keys.
+from_wallpaper() {
+    local image=${1:-$HOME/.local/state/wallpaper/current} dir="$state/wallpaper-theme" json
+    image=$(readlink -f "$image") || die "no wallpaper set"
+    [[ -f $image ]] || die "no such image: $image"
+    # --source-color-index 0: use the image's most dominant colour (no prompt).
+    json=$(matugen image "$image" -c "$matugen_config" --mode dark \
+               --source-color-index 0 --dry-run --json hex 2>&1) \
+        || die "matugen failed: $json"
+    mkdir -p "$dir"
+    jq -r --arg img "${image##*/}" '
+        .colors as $c | def c(k): $c[k].default.color;
+        "# Generated by `themectl wallpaper` from \($img) (matugen). Not in git.",
+        "name = \"From wallpaper\"", "mode = \"dark\"", "",
+        ( [ ["background",         c("surface")],
+            ["darker_background",  c("surface_container_lowest")],
+            ["lighter_background", c("surface_container_high")],
+            ["selection",          c("secondary_container")],
+            ["muted",              c("outline")],
+            ["border",             c("outline_variant")],
+            ["foreground",         c("on_surface")],
+            ["dark_foreground",    c("on_surface_variant")],
+            ["accent",             c("primary")],
+            ["accent2",            c("tertiary")],
+            ["black",              c("surface_container_highest")],
+            ["red",     c("red")],    ["green",   c("green")],  ["yellow", c("yellow")],
+            ["blue",    c("blue")],   ["magenta", c("magenta")], ["cyan",  c("cyan")],
+            ["white",              c("on_surface_variant")],
+            ["bright_black",       c("outline")],
+            ["bright_red",     c("red")],    ["bright_green",   c("green")],
+            ["bright_yellow",  c("yellow")], ["bright_blue",    c("blue")],
+            ["bright_magenta", c("magenta")], ["bright_cyan",   c("cyan")],
+            ["bright_white",       c("on_surface")],
+            ["orange",             c("orange")]
+          ][] | "\(.[0]) = \"\(.[1])\"" )
+    ' <<< "$json" > "$dir/colors.toml.new" || die "could not read matugen's output"
+    mv "$dir/colors.toml.new" "$dir/colors.toml"
+    render "$dir" wallpaper
+    reload_apps
+    echo "themectl: from wallpaper ${image##*/} (accent ${pal[accent]})"
+}
+
+# Print a palette as swatches (needs a true-colour terminal, e.g. kitty).
+preview() {
+    local name=${1:-} file key hex r g b
+    if [[ -z $name ]]; then
+        file="$state/current/colors.toml"
+    elif [[ $name == wallpaper ]]; then
+        file="$state/wallpaper-theme/colors.toml"
+    else
+        [[ $name =~ ^[a-z0-9-]+$ ]] || die "invalid theme name: $name"
+        file="$themes_dir/$name/colors.toml"
+    fi
+    read_palette "$file"
+    local bg=${pal[background]#\#} fg=${pal[foreground]#\#} on
+    on=$(printf '\e[48;2;%d;%d;%dm' "0x${bg:0:2}" "0x${bg:2:2}" "0x${bg:4:2}")
+    printf '\n  %s (%s)\n\n' "${pal[name]:-$name}" "${pal[mode]}"
+    for key in "${required[@]}"; do
+        [[ $key == mode ]] && continue
+        hex=${pal[$key]#\#}
+        r=$((0x${hex:0:2})) g=$((0x${hex:2:2})) b=$((0x${hex:4:2}))
+        # swatch | name and value | sample text in that colour on the theme's background
+        printf '  \e[48;2;%d;%d;%dm      \e[0m  %-20s %s  %s\e[38;2;%d;%d;%dm  Sample text  \e[0m\n' \
+            "$r" "$g" "$b" "$key" "${pal[$key]}" "$on" "$r" "$g" "$b"
+    done
+    echo
+}
+
+set_theme() {
+    local name=$1
+    [[ $name =~ ^[a-z0-9-]+$ ]] || die "invalid theme name: $name"
+    [[ -d $themes_dir/$name ]] || die "no such theme: $name (see: themectl list)"
+    render "$themes_dir/$name" "$name"
+    reload_apps
+    echo "themectl: ${pal[name]:-$name} (${pal[mode]})"
+}
+
+list_themes() {
+    local d title mode
+    for d in "$themes_dir"/*/; do
+        d=${d%/}
+        title=$(sed -n 's/^name *= *"\(.*\)"/\1/p' "$d/colors.toml")
+        mode=$(sed -n 's/^mode *= *"\(.*\)"/\1/p' "$d/colors.toml")
+        printf '%-18s %s (%s)\n' "${d##*/}" "$title" "$mode"
+    done
+}
+
+reload() {
+    local name
+    name=$(cat "$state/name" 2>/dev/null || echo tokyo-night)
+    if [[ $name == wallpaper && -f $state/wallpaper-theme/colors.toml ]]; then
+        render "$state/wallpaper-theme" wallpaper; reload_apps
+        echo "themectl: from wallpaper (re-rendered)"
+    elif [[ $name == wallpaper ]]; then
+        from_wallpaper
+    else
+        set_theme "$name"
+    fi
+}
+
+case ${1:-} in
+    list)      list_themes ;;
+    current)   cat "$state/name" 2>/dev/null || die "no theme set yet" ;;
+    set)       set_theme "${2:?usage: themectl set <name>}" ;;
+    wallpaper) from_wallpaper "${2:-}" ;;
+    preview)   preview "${2:-}" ;;
+    reload)    reload ;;
+    *)         sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

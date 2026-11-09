@@ -55,7 +55,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+TAB | Back to the last workspace |
 | SUPER+scroll | Next / previous workspace |
 | SUPER+S | Show / hide the scratchpad |
-| SUPER+ALT+S | Send window to the scratchpad |
+| SUPER+SHIFT+S | Send window to the scratchpad |
 
 ### Groups (tabbed windows in one tile)
 | Keys | Action |
@@ -180,8 +180,68 @@ Keys marked **(=LazyVim)** were added so yazi matches LazyVim's explorer
 
 ---
 
+## Neovim / LazyVim (config/nvim, all LazyVim defaults)
+**Space** is the "leader" key: press it and wait, a popup shows what follows.
+`Space s k` searches every key. `:Tutor` = 30-minute basics lesson.
+
+### Vim basics
+| Keys | Action |
+|---|---|
+| i / a / o | Insert before cursor / after / on a new line |
+| Esc | Back to normal mode (also clears search highlight) |
+| Ctrl+S or `:w` | Save |
+| `:q` / Space q q | Close / quit everything |
+| u / Ctrl+R | Undo / redo |
+| h j k l | Left, down, up, right |
+| w / b, 0 / $, gg / G | Word forward / back, line start / end, file top / bottom |
+| v / V | Select characters / lines |
+| dd / yy / p | Cut line / copy line / paste |
+| / text, n / N | Search, next / previous |
+| s | Jump anywhere: type 2 letters, then the label (flash) |
+| gcc / gc (selection) | Comment line / selection |
+
+### Files and buffers
+| Keys | Action |
+|---|---|
+| Space Space | Find file (project) |
+| Space e | File explorer (sidebar) |
+| Space / | Search text in project |
+| Space , | Open buffers (files) |
+| Space f r | Recent files |
+| Shift+H / Shift+L | Previous / next buffer |
+| Space b d | Close buffer |
+
+### Windows
+| Keys | Action |
+|---|---|
+| Space - / Space \| | Split below / right |
+| Ctrl+h/j/k/l | Move to window left / down / up / right |
+| Space w d | Close window |
+| Ctrl+/ | Terminal (toggle) |
+
+### Code
+| Keys | Action |
+|---|---|
+| K | Docs for what's under the cursor |
+| gd / gr | Go to definition / list references |
+| Space c a | Code actions (fixes) |
+| Space c r | Rename everywhere |
+| Space c f | Format file |
+| ]d / [d | Next / previous problem |
+| Space x x | List of problems |
+| Ctrl+Space (insert) / Enter | Completion menu / accept |
+
+### Git and tools
+| Keys | Action |
+|---|---|
+| Space g g | lazygit |
+| Space g b | Who changed this line (blame) |
+| ]h / [h | Next / previous changed block |
+| Space l | Lazy (plugins: U = update) |
+| Space c m | Mason (language tools) |
+| Space u … | Toggles (wrap, spelling, line numbers, …) |
+
 ## To come
-- LazyVim (module 11, next)
 - Dolphin (its setup step)
 - Round 2 keys: SUPER+O pop out, SUPER+L scrolling layout, SUPER+grave
   drop-down terminal, SUPER+K this page as a cheat sheet

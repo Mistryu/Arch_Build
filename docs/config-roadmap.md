@@ -114,7 +114,11 @@ service menus (compress / extract with 7z, open in Neovim).
 with zsh-autosuggestions + zsh-syntax-highlighting from the repos, starship,
 eza (ls aliases), bat (cat alias), zoxide (replaces cd), fzf keys, tealdeer,
 plocate, git-delta, github-cli, yazi. Own aliases / functions later.
-`@stage lazyvim`: LazyVim starter. Kitty config from its own repo.
+`@stage lazyvim` → `config/nvim/` (done 2026-11-09): LazyVim starter, default
+keys, tokyonight until theming. Language tools via Mason (auto-download).
+Extras in `lazyvim.json`: json, markdown, yaml, toml, python, docker, clangd,
+git, util.dot (bash, hyprlang, rasi). `config/hypr/.luarc.json` gives the Lua
+server Hyprland's own `hl` types. Kitty config from its own repo.
 
 ## Waiting on upstream
 - **Waybar workspace clicks** (module 7): need Waybar ≥ 0.16 (Lua IPC fix,

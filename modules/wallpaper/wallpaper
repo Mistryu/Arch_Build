@@ -26,6 +26,12 @@ set_wallpaper() {
         notify-send -u normal "Wallpaper saved, not shown" \
             "hyprpaper isn't running. Check: systemctl --user status hyprpaper"
     fi
+    # Theme "from wallpaper" (modules/theme): recolour everything to match.
+    local themectl="$HOME/.local/bin/themectl"
+    if [[ -x $themectl && $("$themectl" current 2>/dev/null) == wallpaper ]]; then
+        "$themectl" wallpaper "$file" >/dev/null \
+            || notify-send -u normal "Theme not updated" "themectl wallpaper failed"
+    fi
 }
 
 picker() {

@@ -25,6 +25,9 @@ power() {
     # -p runs a command after that.
     # Lock and Sleep need no confirmation: nothing is lost. Sleep locks first
     # (hypridle's before_sleep_cmd), so it never wakes up unlocked.
+    # Leave a trace in the journal (journalctl -t power-menu), so an
+    # unexpected log out / reboot can be traced back to this menu.
+    [[ -n $choice ]] && logger -t power-menu "chosen: ${choice#* }"
     case "$choice" in
         *"Lock")      loginctl lock-session ;;
         *"Sleep")     systemctl suspend ;;

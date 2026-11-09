@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# setup: render the theme so every app finds its colour files. Run by
+# install-config.sh; safe to run again. First run: Tokyo Night; later runs:
+# the active theme again (picks up changed templates).
+set -euo pipefail
+themectl=$(dirname "$(readlink -f "$0")")/themectl
+state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+if [[ -f $state/name ]]; then
+    "$themectl" reload
+else
+    "$themectl" set tokyo-night
+fi

@@ -16,7 +16,8 @@ Arch_Build/
 │   │                         all keybindings live here (bindings.lua);
 │   │                         local.lua = per-machine overrides, not in git
 │   ├── waybar/               The bar
-│   └── rofi/                 Launcher settings
+│   ├── rofi/                 Launcher settings
+│   └── nvim/                 LazyVim (Neovim) config + plugin lock file
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps
@@ -27,6 +28,7 @@ Arch_Build/
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down
 │   ├── screenshot/           PRINT keys, satty
 │   ├── shell/                zsh, prompt, fzf / zoxide / eza, yazi, git diffs
+│   ├── theme/                Theme presets + themectl: one palette recolours every app
 │   ├── wallpaper/            Desktop wallpaper (hyprpaper) + picker
 │   └── weather/              Weather for Waybar
 ├── extras/                   VM-only tweaks, applied by hand (never on real hardware)

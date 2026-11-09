@@ -42,6 +42,10 @@ LINKS=(
     "config/waybar|$HOME/.config/waybar"
     # folder: only config.rasi (rofi keeps its history in ~/.cache)
     "config/rofi|$HOME/.config/rofi"
+    # folder: LazyVim config + lazy-lock.json (plugins live in ~/.local/share/nvim)
+    "config/nvim|$HOME/.config/nvim"
+    # folder: only config (colours are included from ~/.local/state/theme)
+    "config/kitty|$HOME/.config/kitty"
 
     # --- Modules (modules/<name>/: everything for one feature in one folder).
     # Scripts are FILE links: ~/.local/bin also holds other programs.
@@ -85,6 +89,9 @@ LINKS=(
     "modules/shell/git/config|$HOME/.config/git/config"
     # yazi: keys matching LazyVim (folder: only config)
     "modules/shell/yazi|$HOME/.config/yazi"
+    # theme: the script (palettes and templates are read from the repo;
+    # generated colour files go to ~/.local/state/theme/current)
+    "modules/theme/themectl|$HOME/.local/bin/themectl"
 )
 
 # =============================================================================
@@ -95,6 +102,7 @@ LINKS=(
 MODULE_SETUP=(
     modules/default-apps/setup      # which app opens which file type
     modules/shell/setup             # login shell -> zsh, plocate index timer
+    modules/theme/setup             # render the colour files (default: Tokyo Night)
 )
 
 # The "@stage" blocks of packages.txt this installer installs.

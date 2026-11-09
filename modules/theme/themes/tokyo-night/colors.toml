@@ -1,0 +1,39 @@
+# Tokyo Night ("night" variant), by enkia; values from folke/tokyonight.nvim.
+# Palette format: see modules/theme/README.md ("Palette keys").
+name = "Tokyo Night"
+mode = "dark"
+
+# Surfaces
+background         = "#1a1b26"
+darker_background  = "#16161e"   # bars, panels, popups behind content
+lighter_background = "#292e42"   # hovered rows, inactive tabs, input fields
+selection          = "#33467c"
+muted              = "#565f89"   # comments, hints, inactive text
+border             = "#414868"   # inactive borders, separators
+
+# Text
+foreground         = "#c0caf5"
+dark_foreground    = "#a9b1d6"
+
+# Accents: accent = active / focused things; accent2 = second gradient colour
+accent             = "#bb9af7"   # purple
+accent2            = "#7aa2f7"   # blue
+
+# Terminal colours (ANSI 0-15) + orange
+black              = "#15161e"
+red                = "#f7768e"
+green              = "#9ece6a"
+yellow             = "#e0af68"
+blue               = "#7aa2f7"
+magenta            = "#bb9af7"
+cyan               = "#7dcfff"
+white              = "#a9b1d6"
+bright_black       = "#414868"
+bright_red         = "#f7768e"
+bright_green       = "#9ece6a"
+bright_yellow      = "#e0af68"
+bright_blue        = "#7aa2f7"
+bright_magenta     = "#bb9af7"
+bright_cyan        = "#7dcfff"
+bright_white       = "#c0caf5"
+orange             = "#ff9e64"

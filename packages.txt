@@ -193,6 +193,9 @@ baobab                  # Disk Usage Analyzer: what fills the disk, as a ring ch
 @stage lazyvim          # installed with the LazyVim config (stage 2)
 # #############################################################################
 #  What LazyVim's "Requirements" page asks for. Neovim itself is in base.
+#  LazyVim itself and its plugins are NOT pacman packages: lazy.nvim downloads
+#  them from GitHub (versions pinned in config/nvim/lazy-lock.json), and Mason
+#  downloads language servers / formatters on demand (decided 2026-11-09).
 ripgrep                 # fast text search: live grep (<leader>/)
 fd                      # fast file finder: find files (<leader><space>)
 fzf                     # fuzzy picker used by fzf-lua

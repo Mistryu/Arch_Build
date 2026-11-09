@@ -20,3 +20,21 @@ module has something worth adjusting.
 | Setting | Now | Where |
 |---|---|---|
 | Where new windows open | right / bottom (`force_split = 2`) | `dwindle` block; 0 = follow mouse, 1 = left / top |
+| Gaps (between / screen edge) | 0 / 0 | `general.gaps_in` / `gaps_out` |
+| Border width | 2 px | `general.border_size` |
+| Corner rounding | 0 | `decoration.rounding` |
+| Shadow | on, range 12 | `decoration.shadow` |
+| Dim inactive windows | off | `decoration.dim_inactive` |
+| Animations on / off | on | `animations.enabled` |
+| Window open / close | slide, speed 2 | `windowsIn` / `windowsOut` |
+| Rotating border gradient | on, 6 s per turn | `borderangle` (speed 60) |
+| Scratchpad | drops from the top | `specialWorkspaceIn` / `Out` |
+
+## Theme (modules/theme)
+
+| Setting | Now | Where |
+|---|---|---|
+| Theme | Tokyo Night | `themectl set <name>` / `themectl list` |
+| Follow the wallpaper | off | `themectl wallpaper` (any `set` turns it off) |
+| Which wallpaper colour | most dominant | `--source-color-index` in `themectl` (idea: choose 0-3) |
+| kitty transparency | solid (1.0) | `config/kitty/kitty.conf` `background_opacity` |

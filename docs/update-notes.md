@@ -39,6 +39,12 @@ API **may still change between releases**. No project below has a published
 7. **Keep young parts small.** Quickshell stays limited to 1-2 non-critical
    panels; critical things (bar, notifications, lock) use more settled tools.
 
+8. **Neovim plugins are not pacman's.** LazyVim and its plugins update
+   with `:Lazy update` (Space l, then U), language tools with `:Mason`
+   (then U). Afterwards `git diff config/nvim/lazy-lock.json` shows what
+   moved; commit it so the laptop gets the same versions. If something
+   breaks: `:Lazy restore` goes back to the versions in the lock file.
+
 ## Sources (2026-10-31)
 
 - Hyprland 0.55 (Lua config): https://hypr.land/news/update55/
