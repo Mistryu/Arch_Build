@@ -121,10 +121,13 @@ end
 -- animation, looknfeel.lua). The first time it opens it starts a kitty with
 -- the class "dropdown"; that kitty keeps running (same folder, same history)
 -- until it's closed.
-hl.workspace_rule({
-    workspace = "special:dropdown",
-    on_created_empty = "uwsm app -- kitty --class dropdown",
-})
+-- (Hyprland 0.56 deprecated the workspace rule `on_created_empty` for this:
+-- an event handler does the same.)
+hl.on("workspace.created", function(ws)
+    if ws and ws.name == "special:dropdown" and ws.is_empty then
+        hl.exec_cmd("uwsm app -- kitty --class dropdown")
+    end
+end)
 hl.window_rule({
     name  = "dropdown-terminal",
     match = { class = "^dropdown$" },
