@@ -39,6 +39,7 @@ keeps its own. Exception: ALT+TAB.
 | SUPER+P | Pseudo-tile (window keeps its own size) |
 | SUPER+O | Pop out: float, pinned on every workspace, centred; again = back |
 | SUPER+Y | Layout of this workspace: tiles → scrolling columns → one window (monocle) |
+| SUPER+CTRL+P | Normal ↔ Performance mode (animations, blur, shadows off; power profile) |
 | SUPER+h/j/k/l or arrows | Focus left / down / up / right (monocle: previous / next window) |
 | SUPER+SHIFT+h/j/k/l or arrows | Swap window in that direction |
 | ALT+TAB / ALT+SHIFT+TAB | Next / previous window (raises it) |
@@ -137,6 +138,7 @@ New windows open to the right / below (`force_split = 2`).
 | Bluetooth | blueman | |
 | Network | Connection editor | |
 | CPU / RAM | btop | |
+| Gauge (orange = Performance) | Normal ↔ Performance mode | |
 | 󰚰 + number (only when updates wait; red = security fix) | Run the update (`sysup`) in kitty | Right: check again now |
 
 ---

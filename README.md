@@ -28,6 +28,7 @@ Arch_Build/
 │   ├── lock/                 Lock screen (hyprlock) + idle (hypridle)
 │   ├── login/                Login screen (SDDM theme): image or video, frosted panel
 │   ├── media-keys/           Volume, brightness, media keys + on-screen popup
+│   ├── mode/                 Normal / Performance mode: effects + power profile (SUPER+CTRL+P)
 │   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down

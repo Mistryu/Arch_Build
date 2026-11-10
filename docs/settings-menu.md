@@ -69,3 +69,11 @@ module has something worth adjusting.
 | Parallel downloads | 5 | `/etc/pacman.conf` `ParallelDownloads` |
 | paru | BottomUp, SudoLoop, review in yazi | `modules/updates/paru/paru.conf` |
 | Packages that get a warning | hyprland, linux, hyprlock, hypridle, quickshell, waybar, sddm... | `CARE=( ... )` in `sysup` |
+
+## Mode (modules/mode)
+
+| Setting | Now | Where |
+|---|---|---|
+| What Performance turns off | animations, blur, shadows | `PERF_LUA` in `modules/mode/modectl` |
+| Power profile per mode | Normal: balanced, Performance: performance | `power ...` calls in `modectl` |
+| Mode at login | always Normal | `$XDG_RUNTIME_DIR/hypr-mode.lua` (gone at log out) |

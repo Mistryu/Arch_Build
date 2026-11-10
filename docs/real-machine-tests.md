@@ -67,7 +67,11 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] Battery: % and icon, charging icon, warning colour at 20 %, critical at 10 %.
 - [ ] Bluetooth icon (on/off/connected); click opens blueman.
 - [ ] Wi-Fi icon and tooltip; tray drawer shows nm-applet and blueman.
-- [ ] Power profile cycles (Normal / Performance / Power saver).
+- [ ] Mode (modules/mode): SUPER+CTRL+P / the gauge sets the power profile
+      to performance and back to balanced (`powerprofilesctl get`); the VM
+      has no performance profile. Feel the difference in a game / video call.
+- [ ] Mode ideas to decide: Battery saver as a third mode; switch
+      automatically when unplugged / plugged in.
 - [ ] Mic icon goes yellow (privacy module) during a call or recording.
 - [ ] Fullscreen (SUPER+F) covers the bar.
 

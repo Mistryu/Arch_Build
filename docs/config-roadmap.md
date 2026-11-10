@@ -134,8 +134,7 @@ server Hyprland's own `hl` types. Kitty config from its own repo.
 
 ## 12. Later
 Open: monitor hotplug + projector menu, Quickshell panels (network,
-Bluetooth, audio, health menu; each with a fallback), Normal/Performance
-mode, yazi as file picker
+Bluetooth, audio, health menu; each with a fallback), yazi as file picker
 (AUR, later), a spare laptop key (e.g. Copilot) for SUPER+ALT combos.
 
 Done 2026-11-09: SUPER+/ cheat sheet with a Packages tab (Quickshell),
@@ -146,6 +145,8 @@ terminal; split moved to SUPER+V, cheat sheet to SUPER+/.
 Update script (`modules/updates/`, `sysup`): Arch news, warnings for
 young software, arch-audit, snapper + snap-pac snapshots, AUR, Flatpak,
 LazyVim + Mason, post-update checks; timer + bar count.
+Done 2026-11-10: Normal / Performance mode (`modules/mode/`, SUPER+CTRL+P,
+bar gauge): animations, blur, shadows off + power profile.
 
 ---
 
