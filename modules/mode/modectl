@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# modectl: Normal / Performance mode. Part of modules/mode (README.md).
+#
+#   modectl toggle        Normal <-> Performance (SUPER+CTRL+P, bar click)
+#   modectl normal        animations, blur, shadows on; power profile balanced
+#   modectl performance   all of them off; power profile performance
+#   modectl get           print the current mode
+#   modectl status        JSON for Waybar's custom/mode
+#
+# Performance mode is kept in $XDG_RUNTIME_DIR/hypr-mode.lua, which
+# config/hypr/looknfeel.lua runs on every (re)load, so a theme switch or a
+# config edit doesn't turn the effects back on. The file is gone after log
+# out: every session starts in Normal.
+set -euo pipefail
+
+file="${XDG_RUNTIME_DIR:?}/hypr-mode.lua"
+SIGNAL=11            # Waybar's custom/mode refreshes on RTMIN+11
+
+# What Performance changes (Lua for Hyprland). Normal = the config as written.
+PERF_LUA='hl.config({
+    animations = { enabled = false },               -- windows appear instantly
+    decoration = {
+        blur   = { enabled = false },
+        shadow = { enabled = false },
+    },
+})'
+
+get() { [[ -f $file ]] && echo performance || echo normal; }
+
+# Power profile, if this machine offers it (the VM has no "performance").
+power() {
+    command -v powerprofilesctl >/dev/null || return 0
+    if powerprofilesctl list 2>/dev/null | grep -q "^[* ] $1:"; then
+        powerprofilesctl set "$1"
+    else
+        echo "modectl: no '$1' power profile on this machine, left as it is" >&2
+    fi
+}
+
+set_mode() {
+    case $1 in
+        performance)
+            { echo "-- Written by modectl (modules/mode): Performance mode is on."
+              echo "$PERF_LUA"; } > "$file.new" && mv "$file.new" "$file"
+            hyprctl eval "$PERF_LUA" >/dev/null
+            power performance
+            msg="animations, blur and shadows off" ;;
+        normal)
+            rm -f "$file"
+            hyprctl reload >/dev/null          # back to the config as written
+            power balanced
+            msg="animations, blur and shadows on" ;;
+        *) echo "modectl: unknown mode: $1 (normal, performance)" >&2; exit 1 ;;
+    esac
+    pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+    notify-send -t 1500 -h string:x-canonical-private-synchronous:mode \
+        "${1^} mode" "$msg"
+}
+
+status() {
+    local mode profile
+    mode=$(get)
+    profile=$(powerprofilesctl get 2>/dev/null || echo "unknown")
+    jq -cn --arg m "$mode" --arg p "$profile" '{
+        text: (if $m == "performance" then "󰓅" else "󰾅" end),
+        class: $m,
+        alt: $m,
+        tooltip: "Mode: \(($m[0:1] | ascii_upcase) + $m[1:])\nPower profile: \($p)\nClick: switch (SUPER+CTRL+P)"
+    }'
+}
+
+case ${1:-} in
+    toggle)            [[ $(get) == normal ]] && set_mode performance || set_mode normal ;;
+    normal|performance) set_mode "$1" ;;
+    get)               get ;;
+    status)            status ;;
+    *)                 sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

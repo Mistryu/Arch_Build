@@ -40,6 +40,7 @@ window#waybar {
 #wireplumber.muted,
 #battery.warning           { color: @warning; }
 #battery.critical          { color: @critical; }
+#custom-mode.performance   { color: @on; }       /* "something is switched on" */
 #custom-updates.security   { color: @critical; }   /* an update fixes a known vulnerability */
 
 tooltip { background: @bg; border: 1px solid @border; }

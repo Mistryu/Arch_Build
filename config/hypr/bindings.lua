@@ -107,6 +107,8 @@ end)
 -- scrolling (columns, the view scrolls) -> monocle (one window fills the
 -- screen; switching focus switches apps). Other workspaces keep theirs.
 bind("SUPER + Y", "Next layout for this workspace", hl.dsp.exec_cmd("$HOME/.local/bin/layoutctl cycle"))
+-- Normal <-> Performance: animations, blur, shadows, power profile (modules/mode)
+bind("SUPER + CTRL + P", "Normal / Performance mode", hl.dsp.exec_cmd("$HOME/.local/bin/modectl toggle"))
 
 -- ALT+TAB: focus the next window and raise it (useful for floating windows).
 bind("ALT + TAB",         "Next window",     hl.dsp.window.cycle_next())

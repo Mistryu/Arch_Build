@@ -99,6 +99,8 @@ LINKS=(
     "modules/login/login-theme|$HOME/.local/bin/login-theme"
     # layouts: tiling layout per workspace (SUPER+Y)
     "modules/layouts/layoutctl|$HOME/.local/bin/layoutctl"
+    # mode: Normal / Performance (SUPER+CTRL+P, bar)
+    "modules/mode/modectl|$HOME/.local/bin/modectl"
     # updates: the update script and its timer (counts updates for the bar)
     "modules/updates/sysup|$HOME/.local/bin/sysup"
     # paru settings (folder: only paru.conf; its build cache is in ~/.cache)

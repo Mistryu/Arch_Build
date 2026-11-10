@@ -13,7 +13,7 @@
   "modules-center": ["clock", "custom/weather", "custom/notifications", "idle_inhibitor",
                      "custom/night-light", "privacy"],
   "modules-right":  ["custom/updates", "group/tray-drawer", "hyprland/language", "wireplumber", "wireplumber#mic",
-                     "bluetooth", "network", "cpu", "memory", "power-profiles-daemon", "battery"],
+                     "bluetooth", "network", "cpu", "memory", "custom/mode", "battery"],
 
   // --- Left ------------------------------------------------------------------
   "custom/launcher": {
@@ -195,11 +195,15 @@
     "on-click": "uwsm app -- kitty -e btop"
   },
 
-  // Normal / Performance (power-profiles-daemon). Click cycles the profile.
-  "power-profiles-daemon": {
-    "format": "{icon}",
-    "tooltip-format": "Power profile: {profile}",
-    "format-icons": { "performance": "󰓅", "balanced": "󰾅", "power-saver": "󰾆", "default": "󰾅" }
+  // Normal / Performance mode (modules/mode): click switches (also
+  // SUPER+CTRL+P). Performance = no animations / blur / shadows, power
+  // profile "performance". modectl refreshes it with signal 11 (RTMIN+11).
+  "custom/mode": {
+    "exec": "~/.local/bin/modectl status",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 11,
+    "on-click": "~/.local/bin/modectl toggle"
   },
 
   // Hidden on machines without a battery.
