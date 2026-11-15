@@ -32,6 +32,20 @@ When moving to the real machine: skip everything on this page, and start
   data, so a password copied on the host *is* stored in the VM's clipboard
   history (cliphist). The "sensitive" mark only exists inside one machine.
 
+## VM very slow, wallpaper missing (virgl failed at boot)
+
+Seen 2026-11-12. Everything is sluggish, Hyprland uses most of a CPU core,
+and `hyprpaper.service` keeps crashing (segfault in libhyprtoolkit while
+creating a buffer). Cause: the VM's 3D acceleration (virgl) did not come up:
+
+    journalctl -b -k | grep capset      # "timed out waiting for cap set 0"
+    grep "Renderer:" "$XDG_RUNTIME_DIR"/hypr/*/hyprland.log
+                                        # llvmpipe = software rendering (bad), virgl = good
+
+Fix: shut the VM down completely and start it again (a reboot from inside
+may not reset the virtual GPU). A host-side problem, not this config.
+Real hardware: does not apply.
+
 ## Rules for adding a tweak
 
 - It goes on this page, with what it fixes and where it lives.

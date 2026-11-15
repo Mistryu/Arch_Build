@@ -2,7 +2,8 @@
 # layoutctl: tiling layout per workspace. Part of modules/layouts (README.md).
 #
 #   layoutctl cycle          current workspace: dwindle -> scrolling -> monocle -> dwindle
-#   layoutctl set <layout>   current workspace: dwindle | scrolling | monocle
+#   layoutctl set <layout> [workspace]   dwindle | scrolling | monocle, for the
+#                            current workspace or the one named (settings app)
 #   layoutctl show           the layouts set so far
 #
 # Hyprland forgets runtime rules on every reload (themectl reloads it), so
@@ -44,7 +45,11 @@ case ${1:-} in
     cycle)
         i=0; for j in "${!layouts[@]}"; do [[ ${layouts[$j]} == "$cur" ]] && i=$j; done
         apply "${layouts[$(( (i + 1) % ${#layouts[@]} ))]}" ;;
-    set)  apply "${2:?usage: layoutctl set dwindle|scrolling|monocle}" ;;
+    set)  if [[ -n ${3:-} ]]; then
+              [[ $3 =~ ^[0-9]+$ ]] || die "workspace must be a number: $3"
+              ws=$3
+          fi
+          apply "${2:?usage: layoutctl set dwindle|scrolling|monocle [workspace]}" ;;
     show) cat "$file" 2>/dev/null || echo "every workspace: dwindle (default)" ;;
-    *)    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    *)    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

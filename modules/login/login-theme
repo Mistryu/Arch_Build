@@ -128,7 +128,7 @@ EOF
 }
 
 test_theme() {
-    local dir="${XDG_RUNTIME_DIR:-/tmp}/login-theme-test" k s=""
+    local dir="${XDG_RUNTIME_DIR:-/run/user/$UID}/login-theme-test" k s=""   # private; never /tmp (rm -rf below)
     build "$1" "$dir"
     for k in style shift zoom shade colors; do s+=" $k=${opt[$k]}"; done
     echo "Testing ${1##*/}:$s  (close the window to end)"

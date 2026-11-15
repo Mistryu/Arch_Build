@@ -8,7 +8,7 @@
 #   modectl status        JSON for Waybar's custom/mode
 #
 # Performance mode is kept in $XDG_RUNTIME_DIR/hypr-mode.lua, which
-# config/hypr/looknfeel.lua runs on every (re)load, so a theme switch or a
+# config/hypr/hyprland.lua runs last on every (re)load, so a theme switch or a
 # config edit doesn't turn the effects back on. The file is gone after log
 # out: every session starts in Normal.
 set -euo pipefail
@@ -70,7 +70,9 @@ status() {
 }
 
 case ${1:-} in
-    toggle)            [[ $(get) == normal ]] && set_mode performance || set_mode normal ;;
+    # if/else, not `a && b || c`: there, a failing step inside "performance"
+    # (e.g. no notification daemon) would also run "normal" and undo it.
+    toggle)            if [[ $(get) == normal ]]; then set_mode performance; else set_mode normal; fi ;;
     normal|performance) set_mode "$1" ;;
     get)               get ;;
     status)            status ;;

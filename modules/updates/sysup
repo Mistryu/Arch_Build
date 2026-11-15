@@ -86,8 +86,19 @@ security_fixes()  { have arch-audit && arch-audit -u 2>/dev/null; }  # fixed by 
 # ---- check / status (bar) -----------------------------------------------------------
 cmd_check() {
     mkdir -p "$CACHE"
-    local repo aur flat sec n tip class
-    repo=$(repo_updates); aur=$(aur_updates); flat=$(flatpak_updates); sec=$(security_fixes)
+    local repo aur flat sec n tip class rc
+    # checkupdates: exit 0 = updates found, 2 = none, anything else = it could
+    # not check (no network, mirror down). Then say so instead of "Up to date".
+    repo=$(checkupdates 2>/dev/null); rc=$?
+    if (( rc != 0 && rc != 2 )); then
+        jq -cn '{text: "?", class: "error",
+                 tooltip: "Could not check for updates (no network? mirror down?)\nRight-click to try again."}' \
+            >"$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+        pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+        echo "Could not check for updates (checkupdates exit $rc)" >&2
+        return 0     # not an error of the timer's service: the bar shows "?"
+    fi
+    aur=$(aur_updates); flat=$(flatpak_updates); sec=$(security_fixes)
     n=$(( $(grep -c . <<<"$repo") + $(grep -c . <<<"$aur") + $(grep -c . <<<"$flat") ))
     class=updates; [[ -n $sec ]] && class=security
     tip="$n updates waiting (click: update)"
@@ -215,6 +226,10 @@ checks() {
         local ce; ce=$(hyprctl configerrors 2>/dev/null | grep -v '^$')
         [[ -z $ce || $ce == "no errors" ]] && ok "Hyprland config: no errors" \
             || { warn "Hyprland config errors:"; sed 's/^/    /' <<<"$ce"; }
+        # Options Hyprland still accepts but will remove (it shows a pop-up at login).
+        local dep; dep=$(hyprctl deprecated-config 2>/dev/null)
+        [[ -z $dep || $dep == "all good!" ]] && ok "Hyprland config: nothing deprecated" \
+            || { warn "Hyprland config uses deprecated options (fix before they are removed):"; sed 's/^/    /' <<<"$dep"; }
     fi
 
     local f; f=$(systemctl --failed --plain --no-legend 2>/dev/null; systemctl --user --failed --plain --no-legend 2>/dev/null)

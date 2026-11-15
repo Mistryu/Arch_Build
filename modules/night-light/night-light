@@ -3,27 +3,59 @@
 # Part of the "night-light" module (see README.md).
 #
 #   night-light toggle      on <-> off now (SUPER+CTRL+ALT+N, Waybar click)
+#   night-light on|off      switch it on / off now (settings app)
 #   night-light status      one JSON line for Waybar (sun / moon icon)
-#   night-light mark on|off internal: called by the hyprsunset profiles
 #
 # hyprsunset can't report whether it's on (after "identity" it still reports
-# the old temperature), so the state lives in a small file in RAM.
+# the old temperature), so a manual switch is noted in a small file in RAM.
+# hyprsunset 0.4 has no hook for its own scheduled switches (07:00 / 20:00),
+# so that note only counts until the next scheduled switch; after it, the
+# schedule decides again. Waybar asks every minute, so its icon follows.
 set -euo pipefail
 
-# Keep these three in sync with hyprsunset.conf.
-warm=4500                                     # evening temperature
-on_at=2000                                    # evening profile, HHMM
-off_at=700                                    # day profile, HHMM
+# Warmth and times come from hyprsunset's own files, so there is one place
+# to change them: the defaults in hyprsunset.conf next to this script, then
+# the settings app's overrides (modules/settings), which win.
+here=$(dirname "$(readlink -f "$0")")
+conf_value() {      # $1 = variable name in hyprsunset.conf, e.g. warm -> "$warm = 4500"
+    local f out=""
+    for f in "$here/hyprsunset.conf" "${XDG_CONFIG_HOME:-$HOME/.config}/arch-build/overrides/hyprsunset.conf"; do
+        [[ -r $f ]] && out+=$(sed -n 's/^[$]'"$1"' *= *\([0-9:]*\).*/\1/p' "$f")$'\n'
+    done
+    awk 'NF { v = $0 } END { print v }' <<<"$out"      # the last definition wins
+}
+warm=$(conf_value warm);         warm=${warm:-4500}        # evening temperature
+on_at=$(conf_value night_at);    on_at=${on_at:-20:00}     # evening profile, H:MM
+off_at=$(conf_value day_at);     off_at=${off_at:-7:00}    # day profile, H:MM
+on_at=$((10#${on_at/:/})) off_at=$((10#${off_at/:/}))      # 20:00 -> 2000
 
 state="$XDG_RUNTIME_DIR/night-light"          # "on" or "off"
 signal=9                                      # Waybar's custom/night-light
 
-# The state file, or (before the first switch or toggle after login: hyprsunset
-# doesn't run on-switch at start) what the schedule says for now.
+# When did the schedule last switch (seconds since 1970)? The latest of the
+# two daily switch times that is not in the future (else the one of yesterday).
+last_switch() {
+    local t hm when latest=0
+    for t in "$on_at" "$off_at"; do
+        hm=$(printf '%02d:%02d' $((t / 100)) $((t % 100)))
+        when=$(date -d "today $hm" +%s)
+        (( when > $(date +%s) )) && when=$(date -d "yesterday $hm" +%s)
+        (( when > latest )) && latest=$when
+    done
+    echo "$latest"
+}
+
+# A manual switch after the last scheduled one wins; otherwise the schedule.
 current() {
-    if [[ -r $state ]]; then cat "$state"; return; fi
+    if [[ -r $state ]] && (( $(stat -c %Y "$state") >= $(last_switch) )); then
+        cat "$state"; return
+    fi
     local now=$((10#$(date +%H%M)))
-    if (( now >= on_at || now < off_at )); then echo on; else echo off; fi
+    if (( on_at > off_at )); then                 # the usual case: on in the evening, off in the morning
+        if (( now >= on_at || now < off_at )); then echo on; else echo off; fi
+    else                                          # on and off on the same day
+        if (( now >= on_at && now < off_at )); then echo on; else echo off; fi
+    fi
 }
 
 # Remember the state and tell Waybar to refresh its icon.
@@ -39,14 +71,14 @@ case "${1:-}" in
         else
             hyprctl hyprsunset temperature "$warm" >/dev/null && mark on
         fi ;;
+    on)  hyprctl hyprsunset temperature "$warm" >/dev/null && mark on ;;
+    off) hyprctl hyprsunset identity >/dev/null && mark off ;;
     status)
         if [[ $(current) == on ]]; then
             printf '{"text": "%s", "class": "on", "tooltip": "Night light: ON (%s K)"}\n' $'\U000F0594' "$warm"
         else
             printf '{"text": "%s", "class": "off", "tooltip": "Night light: off"}\n' $'\U000F0599'
         fi ;;
-    mark)
-        mark "${2:?on|off}" ;;
     *)
-        echo "Usage: $(basename "$0") toggle|status" >&2; exit 1 ;;
+        echo "Usage: $(basename "$0") toggle|on|off|status" >&2; exit 1 ;;
 esac

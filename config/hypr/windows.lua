@@ -87,16 +87,17 @@ hl.window_rule({
 -- swaync inhibitor named "fullscreen" (popups skip the screen and go straight
 -- to the notification centre, like DND); remove it otherwise.
 -- Checked on every fullscreen change and every focus change (also covers
--- switching workspaces). Runs as an external command: never blocks Hyprland.
-local fullscreen_notifications = [[
-    if hyprctl -j activewindow | jq -e '.fullscreen > 0' >/dev/null 2>&1; then
-        swaync-client -sw --inhibitor-add fullscreen >/dev/null
-    else
-        swaync-client -sw --inhibitor-remove fullscreen >/dev/null
-    fi
-]]
-hl.on("window.fullscreen", function() hl.exec_cmd(fullscreen_notifications) end)
-hl.on("window.active",     function() hl.exec_cmd(fullscreen_notifications) end)
+-- switching workspaces). Hyprland passes the window, so the check is done
+-- here in Lua; swaync-client only runs when the answer changes.
+local fullscreen_inhibited = nil          -- nil = not known yet (after a reload)
+local function fullscreen_notifications(w)
+    local fs = (w ~= nil and (w.fullscreen or 0) > 0)
+    if fs == fullscreen_inhibited then return end
+    fullscreen_inhibited = fs
+    hl.exec_cmd("swaync-client -sw --inhibitor-" .. (fs and "add" or "remove") .. " fullscreen >/dev/null")
+end
+hl.on("window.fullscreen", function() fullscreen_notifications(hl.get_active_window()) end)
+hl.on("window.active", function(focused) fullscreen_notifications(focused) end)
 
 
 -- ---------------------------------------------------------------------------
@@ -105,7 +106,10 @@ hl.on("window.active",     function() hl.exec_cmd(fullscreen_notifications) end)
 -- layoutctl keeps the chosen layouts in a file (runtime rules are lost on
 -- every reload, e.g. a theme switch); apply them again here.
 do
-    local ok, saved = pcall(dofile, (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr-layouts.lua")
+    -- Only from $XDG_RUNTIME_DIR (private); never /tmp, where anyone can write.
+    local dir = os.getenv("XDG_RUNTIME_DIR")
+    local ok, saved = false, nil
+    if dir then ok, saved = pcall(dofile, dir .. "/hypr-layouts.lua") end
     if ok and type(saved) == "table" then
         for ws, layout in pairs(saved) do
             hl.workspace_rule({ workspace = ws, layout = layout })
@@ -128,6 +132,7 @@ hl.on("workspace.created", function(ws)
         hl.exec_cmd("uwsm app -- kitty --class dropdown")
     end
 end)
+
 hl.window_rule({
     name  = "dropdown-terminal",
     match = { class = "^dropdown$" },

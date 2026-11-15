@@ -103,10 +103,7 @@ hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 3,  bezier 
 hl.layer_rule({ name = "swaync-centre-slide", match = { namespace = "^swaync-control-center$" },     animation = "slide right" })
 hl.layer_rule({ name = "swaync-popup-slide",  match = { namespace = "^swaync-notification-window$" }, animation = "slide right" })
 
--- Normal / Performance mode (modules/mode, SUPER+CTRL+P). In Performance,
--- modectl writes this file (animations, blur, shadows off); it is run last so
--- it wins over the settings above, on every reload. No file = Normal.
-pcall(dofile, (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr-mode.lua")
+-- (Normal / Performance mode is applied at the very end of hyprland.lua.)
 
 -- Ref https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
 -- "Smart gaps" / "No gaps when only"

@@ -28,9 +28,11 @@ Key: **SUPER+CTRL+ALT+N** (`config/hypr/bindings.lua`). Waybar:
 - **Waybar icon:** sun = off, moon = on; always visible, click toggles.
 - hyprsunset can't report whether it's on (after "identity" it still reports
   the old temperature), so `night-light` keeps the state in
-  `$XDG_RUNTIME_DIR/night-light`. The profiles update it through
-  `on-switch`, the toggle updates it directly; both refresh Waybar with a
-  signal (`RTMIN+9`).
+  `$XDG_RUNTIME_DIR/night-light` when you switch by hand (refreshing Waybar
+  with `RTMIN+9`). hyprsunset 0.4 has no hook for its scheduled switches, so
+  that note only counts until the next 07:00 / 20:00 switch; after it the
+  script follows the schedule again. Waybar asks every minute, so its icon is
+  right at most a minute after a scheduled switch.
 
 ## Ideas
 
@@ -45,3 +47,12 @@ systemctl --user status hyprsunset
 hyprctl hyprsunset temperature        # last set temperature
 night-light status
 ```
+
+## Settings app
+
+Warmth and the two times are variables at the top of `hyprsunset.conf`
+(`$warm`, `$night_at`, `$day_at`); the settings app (Display > Night light;
+`settingsctl set night.warm 4000`, modules/settings) redefines them in
+`~/.config/arch-build/overrides/hyprsunset.conf`. `night-light` reads both
+files, so the script and hyprsunset always agree. `night-light on` / `off`
+switch it explicitly.

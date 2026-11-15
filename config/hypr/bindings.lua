@@ -107,6 +107,11 @@ end)
 -- scrolling (columns, the view scrolls) -> monocle (one window fills the
 -- screen; switching focus switches apps). Other workspaces keep theirs.
 bind("SUPER + Y", "Next layout for this workspace", hl.dsp.exec_cmd("$HOME/.local/bin/layoutctl cycle"))
+-- Quick panel (Quickshell): Wi-Fi, Bluetooth, sound, toggles, media, tools
+bind("SUPER + A", "Quick panel", hl.dsp.exec_cmd("qs ipc call quickpanel toggle"))
+-- Settings app (Quickshell; modules/settings): every setting in one place.
+-- Fallback without Quickshell: `settingsctl` in a terminal, or the config files.
+bind("SUPER + CTRL + S", "Settings", hl.dsp.exec_cmd("qs ipc call settings toggle"))
 -- Normal <-> Performance: animations, blur, shadows, power profile (modules/mode)
 bind("SUPER + CTRL + P", "Normal / Performance mode", hl.dsp.exec_cmd("$HOME/.local/bin/modectl toggle"))
 
@@ -194,7 +199,8 @@ bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/power-men
 
 -- Rarely used: only two layouts, so one key cycles through them.
 -- Lock now (modules/lock): goes through hypridle's lock_cmd, no grace period.
-bind("SUPER + CTRL + L", "Lock screen", hl.dsp.exec_cmd("loginctl lock-session"))
+-- lock-screen: through hypridle, or hyprlock directly if hypridle isn't running.
+bind("SUPER + CTRL + L", "Lock screen", hl.dsp.exec_cmd("$HOME/.local/bin/lock-screen"))
 
 bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 
@@ -205,7 +211,9 @@ bind("SUPER + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("$HOME/.local/bin/
 -- Night light on / off (modules/night-light); lasts until the next scheduled switch.
 bind("SUPER + CTRL + ALT + N", "Night light on / off", hl.dsp.exec_cmd("$HOME/.local/bin/night-light toggle"))
 
--- Wallpaper picker (modules/wallpaper).
+-- Wallpaper picker (modules/wallpaper + config/quickshell/apps/Wallpaper).
+-- `wallpaper` without arguments opens the Quickshell picker, or the rofi one
+-- (`wallpaper menu`) when Quickshell isn't running.
 bind("SUPER + CTRL + SPACE", "Wallpaper picker", hl.dsp.exec_cmd("$HOME/.local/bin/wallpaper"))
 
 -- Theme menu (modules/theme + config/quickshell/apps/ThemeMenu). Fallback

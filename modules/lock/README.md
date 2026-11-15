@@ -9,6 +9,8 @@ Lock screen (hyprlock) and idle handling (hypridle). Security-relevant.
 | this folder | `~/.config/lock` (folder link) | configs read from there |
 | `hyprlock.conf` | (via the folder) | the lock screen |
 | `hypridle.conf` | (via the folder) | idle timeline, lock before sleep |
+| `stay-awake` | `~/.local/bin/stay-awake` | pause the timeline: `toggle` / `on` / `off` / `status` (bar eye, quick panel) |
+| `lock-screen` | `~/.local/bin/lock-screen` | lock now (SUPER+CTRL+L, power menu): through hypridle, or hyprlock directly when hypridle isn't running; `--wait` returns once locked (used before Sleep) |
 | `hypridle.service.d/` | `~/.config/systemd/user/hypridle.service.d` | drop-in: start hypridle with `-c ~/.config/lock/hypridle.conf` |
 
 `hypridle.service` is enabled by `install-config.sh` (`USER_UNITS`).
@@ -23,7 +25,10 @@ Packages: `hyprlock`, `hypridle`, `brightnessctl` (`@stage base`).
 | 5.5 min | Screen off |
 | 30 min | **Sleep** (suspend to RAM; never shut down) |
 
-Waybar's "stay awake" button pauses all of it.
+"Stay awake" pauses all of it: the eye in the bar or the quick panel
+(SUPER+A). Both run `stay-awake`, which starts a `systemd-inhibit --what=idle`
+in a user unit; hypridle respects it. While on, the screen doesn't lock by
+itself (lid / suspend / SUPER+CTRL+L still lock). It ends at log out.
 
 **Locks without grace:** SUPER+CTRL+L, power menu → Lock, closing the lid,
 power menu → Suspend: they all run `loginctl lock-session` → hypridle's
@@ -62,3 +67,12 @@ systemctl --user status hypridle       # running, with -c ~/.config/lock/...
 loginctl lock-session                  # lock now
 journalctl --user -u hypridle -b
 ```
+
+## Settings app
+
+The timeline's times are variables at the top of `hypridle.conf`
+(`$dim_after`, `$lock_after`, `$lock_grace`, `$screen_off_after`,
+`$suspend_after`): the shared defaults. The settings app (Power & Lock;
+`settingsctl set idle.lock 600`, modules/settings) redefines them in
+`~/.config/arch-build/overrides/hypridle.conf`, which the config sources.
+The idle lock can be moved (1 to 60 min) but not switched off there.

@@ -167,8 +167,8 @@ if grep -qi 'intel' <<<"$GPU_INFO"; then
     info "Intel GPU: adding vulkan-intel, intel-media-driver"
 fi
 if grep -Eqi '\b(amd|ati|radeon)\b' <<<"$GPU_INFO"; then
-    PACKAGES+=(vulkan-radeon libva-mesa-driver)
-    info "AMD GPU: adding vulkan-radeon, libva-mesa-driver"
+    PACKAGES+=(vulkan-radeon)                        # video decoding (VA-API) is part of mesa now
+    info "AMD GPU: adding vulkan-radeon"
 fi
 if grep -qi 'nvidia' <<<"$GPU_INFO"; then
     warn "NVIDIA GPU found: its driver is NOT installed by this script."
@@ -275,12 +275,17 @@ enable_service paccache.timer              # keep only 3 old versions per packag
 #  Check it later in Hyprland with `wpctl status`.
 
 # --- Mirrors: HTTPS only, refreshed weekly -----------------------------------
-#  Countries guessed from your Europe/Warsaw timezone. Change them if needed.
+#  MIRROR_COUNTRIES: countries near you, comma-separated, e.g. "Germany,France"
+#  (names as in `reflector --list-countries`). Empty = the fastest of the
+#  most recently synced HTTPS mirrors worldwide. Set it before running:
+#      MIRROR_COUNTRIES="Germany,France" ./install-base.sh
+MIRROR_COUNTRIES="${MIRROR_COUNTRIES:-}"
 info "Mirrors (reflector)"
 REFLECTOR_CONFIG='# Written by Arch_Build/install-base.sh
 --save /etc/pacman.d/mirrorlist
---protocol https
---country Poland,Germany
+--protocol https'
+[[ -n $MIRROR_COUNTRIES ]] && REFLECTOR_CONFIG+=$'\n'"--country $MIRROR_COUNTRIES"
+REFLECTOR_CONFIG+='
 --latest 10
 --sort rate'
 write_root_file /etc/xdg/reflector/reflector.conf "$REFLECTOR_CONFIG"

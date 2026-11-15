@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# stay-awake: pause the idle timeline (dim, lock, screen off, sleep) until
+# switched off again. Part of the "lock" module (see README.md).
+# Used by the bar's eye (custom/stay-awake) and the quick panel (SUPER+A),
+# so both always show the same state.
+#
+#   stay-awake toggle   on <-> off
+#   stay-awake on|off
+#   stay-awake status   JSON for Waybar
+#
+# How: a user unit "stay-awake" runs `systemd-inhibit --what=idle`; hypridle
+# respects systemd's idle inhibitors. Ends at log out at the latest.
+# Security: while on, the screen does NOT lock by itself (lock by hand:
+# SUPER+CTRL+L). Closing the lid / suspend still lock.
+set -euo pipefail
+unit=stay-awake
+SIGNAL=12            # Waybar's custom/stay-awake refreshes on RTMIN+12
+
+is_on() { systemctl --user is-active --quiet "$unit"; }
+
+on()  { is_on || systemd-run --user --quiet --unit="$unit" --description="Stay awake (no dim / lock / sleep)" \
+            systemd-inhibit --what=idle --who="stay-awake" --why="Stay awake switched on" sleep infinity; }
+off() { systemctl --user stop "$unit" 2>/dev/null || true; }
+
+refresh() { pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true; }
+
+case ${1:-} in
+    toggle) if is_on; then off; else on; fi; refresh ;;
+    on)     on; refresh ;;
+    off)    off; refresh ;;
+    status)
+        if is_on; then echo '{"text": "󰅶", "class": "on", "tooltip": "Stay awake: ON (no dim, lock or sleep)"}'
+        else           echo '{"text": "󰾪", "class": "off", "tooltip": "Stay awake: off"}'; fi ;;
+    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac
