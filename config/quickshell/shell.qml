@@ -5,8 +5,19 @@ import QtQuick
 import Quickshell
 import qs.apps.ThemeMenu
 import qs.apps.Cheatsheet
+import qs.apps.QuickPanel
+import qs.apps.Weather
+import qs.apps.Clock
+import qs.apps.Settings
+import qs.apps.Wallpaper
 
 ShellRoot {
     ThemeMenu {}
     Cheatsheet {}
+    QuickPanel {}
+    Weather {}
+    ClockCard {}
+    Settings {}
+    Wallpaper {}      // the picker
+    WallpaperFx {}    // the effect when the wallpaper changes
 }

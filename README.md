@@ -19,7 +19,7 @@ Arch_Build/
 │   ├── rofi/                 Launcher settings
 │   ├── nvim/                 LazyVim (Neovim) config + plugin lock file
 │   ├── kitty/                Terminal (colours from the theme)
-│   └── quickshell/           Own non-critical apps (theme menu), each with a fallback
+│   └── quickshell/           Own non-critical apps (settings, quick panel, theme menu...), each with a fallback
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps
@@ -29,14 +29,17 @@ Arch_Build/
 │   ├── login/                Login screen (SDDM theme): image or video, frosted panel
 │   ├── media-keys/           Volume, brightness, media keys + on-screen popup
 │   ├── mode/                 Normal / Performance mode: effects + power profile (SUPER+CTRL+P)
+│   ├── privacy/              mic / screen share / camera in use: bar + quick panel
 │   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down
 │   ├── screenshot/           PRINT keys, satty
+│   ├── settings/             settingsctl: owner of the settings app's choices (SUPER+CTRL+S);
+│   │                         they are kept outside the repo, in ~/.config/arch-build
 │   ├── shell/                zsh, prompt, fzf / zoxide / eza, yazi, git diffs
 │   ├── theme/                Theme presets + themectl: one palette recolours every app
 │   ├── updates/              sysup: safe full update, snapshots (snapper), bar count
-│   ├── wallpaper/            Desktop wallpaper (hyprpaper) + picker
+│   ├── wallpaper/            Desktop wallpaper (hyprpaper), picker, the effect when it changes
 │   └── weather/              Weather for Waybar
 ├── extras/                   VM-only tweaks, applied by hand (never on real hardware)
 │   ├── vm-tweaks.md          List of every VM tweak and where it lives
@@ -47,11 +50,10 @@ Arch_Build/
     ├── config-roadmap.md     Order of the stage-2 configuration work
     ├── update-notes.md       Young (pre-1.0) parts of the build and how to update them
     ├── real-machine-tests.md Checks to do on the laptop (things a VM can't test)
-    ├── settings-menu.md      Settings collected for a future settings menu
+    ├── settings-menu.md      Every setting of the settings app and where it is stored
     ├── shortcuts.md          Every key and click to learn (future cheat sheet / manual)
     ├── package-guide.md      What each package I use is for, with common commands
-    ├── apps-from-debian.md   Apps from my old system, for later stages
-    └── session-prompt.md     Kick-off prompt for an AI session on the machine
+    └── apps-from-debian.md   Apps from my old system, for later stages
 ```
 
 Coming later: an `update` script. `install-config.sh` grows with each
@@ -109,7 +111,7 @@ one-line description, so it doubles as the manual of what is installed and why.
 | What | How |
 |---|---|
 | Services | NetworkManager, Bluetooth, power-profiles-daemon, timesyncd, weekly TRIM, package cache cleanup |
-| Mirrors | reflector: HTTPS only, Poland + Germany, refreshed weekly |
+| Mirrors | reflector: HTTPS only, refreshed weekly; countries from `MIRROR_COUNTRIES` (default: fastest worldwide) |
 | Login | SDDM (theme later), session "Hyprland (uwsm-managed)" |
 | GPU | Vulkan driver for Intel / AMD (NVIDIA: warning only) |
 | AUR | paru (AUR helper, built after you read its PKGBUILD), then Brave (`brave-bin`) |

@@ -31,7 +31,6 @@ Create the layout before any real config, so every later step lands in the repo:
 Arch_Build/config/
 ├── hypr/
 │   ├── hyprland.lua     loads the files below, in this order
-│   ├── env.lua          environment variables (hl.env)
 │   ├── monitors.lua
 │   ├── input.lua
 │   ├── looknfeel.lua
@@ -71,7 +70,8 @@ tap to click), mouse sensitivity. Find key names with `wev` (add to packages).
 - Bind launches through `uwsm app -- <app>`.
 
 ## 5. Session services and autostart
-Check what stage 1 enabled: `systemctl --user status hyprpolkitagent swaync`.
+The polkit agent, swaync and gnome-keyring are enabled by `install-config.sh`
+(USER_UNITS), not by stage 1.
 Add: clipboard history watcher (`wl-paste --watch cliphist store`, text and
 images), `hyprpaper`, `hypridle`, `waybar`: as systemd user units where the
 package ships one, otherwise in `autostart.lua`.
@@ -133,8 +133,9 @@ server Hyprland's own `hl` types. Kitty config from its own repo.
   workspace number. Nothing to change in the config when it works.
 
 ## 12. Later
-Open: monitor hotplug + projector menu, Quickshell panels (network,
-Bluetooth, audio, health menu; each with a fallback), yazi as file picker
+Open: monitor hotplug + projector menu, health panel (Quickshell), calendar
+app (Quickshell; the quick panel has a simple month view for now), yazi as
+file picker
 (AUR, later), a spare laptop key (e.g. Copilot) for SUPER+ALT combos.
 
 Done 2026-11-09: SUPER+/ cheat sheet with a Packages tab (Quickshell),
@@ -147,6 +148,10 @@ young software, arch-audit, snapper + snap-pac snapshots, AUR, Flatpak,
 LazyVim + Mason, post-update checks; timer + bar count.
 Done 2026-11-10: Normal / Performance mode (`modules/mode/`, SUPER+CTRL+P,
 bar gauge): animations, blur, shadows off + power profile.
+Quick panel (Quickshell, SUPER+A, sliders icon in the bar): toggles, sound,
+Wi-Fi, Bluetooth, media, latest notifications (read-only bus mirror of
+swaync), calendar, privacy indicator (mic / screen / camera, also in the
+bar: `modules/privacy/`), tools; `stay-awake` script shared with the bar.
 
 ---
 
@@ -154,3 +159,14 @@ bar gauge): animations, blur, shadows off + power profile.
 Only one so far: `wev` (find key names). Everything else above uses what
 stage 1 installed. More come with step 11 (`@stage shell`, `@stage lazyvim`)
 and step 12.
+
+Done 2026-11-12: **settings app** (Quickshell, SUPER+CTRL+S, the quick
+panel's gear, "Settings" in the launcher): 16 pages after KDE's System
+Settings (display, appearance, windows, input, shortcuts, sound, network &
+Bluetooth, power & lock, notifications, default apps, startup, login screen,
+regional, updates, accessibility, about), search, Vim keys. Storage: the
+repo stays the shared default; choices go through `settingsctl`
+(`modules/settings/`) into `~/.config/arch-build/` and every app loads its
+override file last (`docs/settings-menu.md` lists every setting and its
+place). Monitor changes are tried with a 15 s auto-revert, which covers the
+"monitor hotplug / projector" item of step 12 for the manual case.

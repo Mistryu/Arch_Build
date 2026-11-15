@@ -12,6 +12,13 @@ laptop; anything that fails becomes a fix in its module.
 
 ## Lock and idle (modules/lock), security-relevant
 
+- [ ] Lock fallback: `systemctl --user stop hypridle`, then SUPER+CTRL+L
+      still locks (hyprlock started directly; `journalctl -t lock-screen`
+      shows it). Power menu > Sleep with hypridle stopped: locks first, then
+      suspends; wakes up locked. Start hypridle again afterwards.
+- [ ] Power menu > Log out / Reboot / Shut down, answer "No": nothing
+      happens, no error.
+
 - [ ] SUPER+CTRL+L locks; wrong password turns the field red; right one
       unlocks. Clicking "US" on the lock screen switches to PL.
 - [ ] Power menu → Sleep, wake up: comes back **locked**.
@@ -76,6 +83,10 @@ laptop; anything that fails becomes a fix in its module.
 - [ ] Fullscreen (SUPER+F) covers the bar.
 
 ## Night light (modules/night-light)
+
+- [ ] Switch the night light by hand during the day, wait past 20:00 (or set
+      the times close to now in the settings app): within a minute after the
+      scheduled switch the bar icon follows the schedule again.
 
 - [ ] The screen actually turns warmer (SUPER+CTRL+ALT+N); at 20:00 it
       switches on by itself, at 07:00 off.
@@ -145,6 +156,130 @@ runs for the first time here.
 - [ ] Firmware updates (fwupd: BIOS, SSD, dock, Thunderbolt): discuss and
       decide whether `sysup` should include them.
 
+## Wallpaper picker and theme menu (SUPER+CTRL+SPACE, SUPER+CTRL+SHIFT+SPACE)
+
+In the VM they were only checked through IPC, logs and `hyprctl layers`
+(screenshots hang the VM's GPU), so nobody has LOOKED at them yet.
+- [ ] Look of the carousel: slanted cards, big middle card with the accent
+      frame, neighbours smaller / darker / half behind it, clean edges; text
+      upright; the "✓ current" mark and the theme menu's bar ends not cut by
+      the slant. Tune in `config/quickshell/common/CoverFlow.qml` (`slant`,
+      `sideScale`) and the two apps (`cardW` / `cardH`).
+- [ ] Scrolling is smooth with many (50+) wallpapers; mouse wheel, drag, click.
+- [ ] The change effect (`wallpaper set <file>`): the new picture spreads in
+      small squares from a few points, edges glow in the accent colour, no
+      flash or jump at the start or the end. `qs ipc call wallpaperfx status`
+      shows "shader" and about 60 frames per second of effect (1.8 s).
+      Tune in `apps/Wallpaper/WallpaperFx.qml` (`spreadMs`, `cellPx`, `glow`).
+- [ ] Two monitors, different sizes / scales: the effect covers both and the
+      picture sits exactly like hyprpaper's (no shift when the layer leaves).
+- [ ] Laptop on battery / integrated GPU: the effect stays smooth.
+- [ ] "Select picture…": the file dialog opens on top, a chosen picture is
+      copied into `~/Pictures/Wallpapers/` and applied.
+
+## Quick panel (SUPER+A, config/quickshell/apps/QuickPanel)
+
+The VM has no Wi-Fi, Bluetooth, backlight or battery: these parts are untested.
+
+- [ ] Wi-Fi tile on / off; the network list fills; connect to a saved
+      network; a new one asks for the password and connects; disconnect.
+- [ ] Bluetooth tile on / off; paired devices connect / disconnect; search
+      finds a new device, pairing works; headphone battery shows.
+- [ ] Brightness (own box under the toggles, heading "Brightness"): the slider
+      changes the real laptop backlight (brightnessctl); drag, click, scroll,
+      and h / l with keyboard focus all work; it never goes fully dark.
+- [ ] The slider and Fn + brightness keys agree: change one, reopen the panel,
+      the other shows the new value.
+- [ ] Brightness without a backlight (external monitor only, laptop lid
+      closed): heading says "software dimming", the screen really dims
+      (hyprsunset gamma; the VM's virtual GPU can't show it), never below 20 %.
+- [ ] Software dimming resets to 100 % at 07:00 and when the night light is
+      switched: expected; decide whether that is acceptable.
+- [ ] Laptop + external monitor together: the slider only changes the laptop
+      screen. Decide if the external one needs its own control: `ddcutil`
+      (DDC/CI, real monitor brightness, needs i2c) or per-monitor dimming.
+- [ ] hypridle's dim step (dims after idle, restores on activity) brings back
+      the brightness that was set before.
+- [ ] Battery % and time left in the header.
+- [ ] Output choice: speakers ↔ headphones ↔ HDMI.
+
+## Privacy indicator (modules/privacy)
+
+- [ ] Camera in Brave (a camera test page): red camera in the bar and in the
+      panel, tooltip names the app; gone a few seconds after closing it.
+- [ ] Screen share in Brave (a meeting test page, portal picker): screen
+      icon in the bar and "Screen shared with" in the panel.
+- [ ] Mic in a call: mic icon; pavucontrol's level bars alone do NOT show it.
+- [ ] Camera through Pipewire (Firefox with its Pipewire camera, or an app
+      using the camera portal): shows, but as the **screen-share** icon in
+      the bar and "Screen shared with" in the panel (known wrong label).
+      If that happens, decide: fix the panel label (Pipewire tells camera
+      from screen) and replace Waybar's screen-share item with
+      `privacy` so the bar tells them apart too.
+- [ ] `privacy camera` stays fast (`time privacy camera` well under 0.1 s).
+
 ## Monitors (module 12)
 
 - [ ] External monitor / projector via HDMI and Thunderbolt dock.
+
+## Settings app (config/quickshell/apps/Settings, modules/settings)
+
+Tested in the VM: every page opens, search, keys, Apply / Cancel / default
+back, the "unapplied changes" question, "Keep?" with keep / go back /
+timeout for the screen, keyboard layouts and pointer speed, the revert timer
+with Quickshell stopped, polkit prompt appears and cancelling it is handled.
+Not testable there (and never looked at: no screenshots in the VM, so the
+LOOK of every page needs one pass by eye):
+
+- [ ] **Look:** drop-down lists open under their box (above it at the bottom
+      of the window), are as wide as their longest entry, scroll, and close
+      on a click elsewhere; the yellow "changed" bar and the undo arrow; the
+      Apply / Cancel / Defaults buttons; both questions; the wallpaper
+      preview row.
+- [ ] **Keyboard layouts:** drag a layout by its handle above / below another
+      one; "Set as primary"; add a variant (e.g. "English (Dvorak)"); choose
+      "Go back" and check typing is as before. With a layout you can't
+      type on: wait 15 s, the old one returns.
+- [ ] **Pointer speed** at -1 / +1 on a real mouse, then let it time out.
+- [ ] **Keep? while Quickshell dies:** Apply a screen change, then
+      `systemctl --user stop quickshell` from a terminal: the screen goes
+      back after 15 s.
+
+- [ ] **Display, two screens:** laptop + external monitor: "Place it" left /
+      right / above / below gives the expected arrangement; mirror shows the
+      same picture; switching the external one off and on; the arrangement
+      preview matches reality. Apply, then waiting 15 s goes back by itself;
+      "Keep" survives a log out. Unplug / replug: the saved layout returns.
+- [ ] **Display, scale:** 125 % / 150 % on the laptop panel: sharp, bar and
+      panels the right size; the offered scales are all accepted (no
+      "invalid scale" popup from Hyprland).
+- [ ] **A mode the screen can't show** (pick an odd one): black screen,
+      then back after 15 s without touching anything.
+- [ ] **Brightness** slider on the Display page moves the real backlight.
+- [ ] **Wi-Fi:** list, connect to a known network, a new one with password,
+      wrong password shows "could not connect", disconnect, Wi-Fi off / on.
+- [ ] **Bluetooth:** on / off, search, pair, connect / disconnect, battery
+      level of a headset.
+- [ ] **Sound:** output switch speakers ↔ headphones ↔ HDMI, microphone
+      choice, per-app volume while something plays.
+- [ ] **Touchpad** rows (tap to click, natural scroll, off while typing,
+      scroll speed, clickfinger) take effect on Apply.
+- [ ] **Power profile** row shows three profiles and switches; battery line.
+- [ ] **Idle times:** set dim 1 min / lock 2 min: they happen at those
+      times; "never" for screen off and sleep really never; grace 0 asks for
+      the password at once. Default back with `u`.
+- [ ] **Lid and power button** (never run in the VM: it needs the password):
+      choose "Lock" for the lid, type the password in the polkit prompt, close
+      the lid: locks without sleeping. `cat /etc/systemd/logind.conf.d/50-arch-build-settings.conf`.
+      Then back to "Sleep". Same for the power button → "Sleep".
+- [ ] **Time zone / language** with the password typed: zone changes at once
+      (bar clock), language at the next login.
+- [ ] **Login screen:** Preview opens the test window and the app comes back
+      when it closes; Install (sudo in kitty), log out: the new screen.
+- [ ] **Cursor size / theme:** new windows at once, everything after the
+      next login (GTK, Qt, XWayland apps).
+- [ ] **Drop-down terminal height** with a second, scaled or rotated
+      screen: 100 % fills exactly the area under the bar.
+- [ ] **Night light:** warmth slider changes the colour while it is on;
+      new start / end times switch at those times.
+- [ ] **Updates:** snapshot line says "set up" (snapper is skipped in the VM).

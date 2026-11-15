@@ -212,6 +212,8 @@ aur:brave-bin           # [user] (decided) Brave: maintained by Brave Software, 
 #  See docs/config-roadmap.md for the order of the config work.
 wev                     # [user] shows key names / codes, for writing keybindings
 libvips                 # vipsthumbnail: wallpaper picker thumbnails (modules/wallpaper)
+qt6-shadertools         # qsb: compiles the wallpaper transition's shader for Quickshell (modules/wallpaper)
+python-gobject          # Python D-Bus / GLib: the "Select picture..." file dialog asks the desktop portal (modules/wallpaper)
 libpulse                # pactl: list / switch audio outputs (modules/media-keys)
 mpv                     # [user] default video / audio player (modules/default-apps)
 vlc                     # [user] second player for unusual files ("Open with")
@@ -251,7 +253,7 @@ lazygit                 # [user] git in a terminal window: stage, commit, push (
 tree-sitter-cli         # compiles treesitter parsers (syntax highlighting)
 nodejs                  # runs JavaScript programs: some language servers need it
 npm                     # Node's package manager: Mason installs language servers with it
-python                  # some Mason tools are Python programs
+python                  # settingsctl (modules/settings); some Mason tools are Python programs
 
 
 # #############################################################################

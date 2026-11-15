@@ -38,6 +38,9 @@ PKG_FILE="$SCRIPT_DIR/packages.txt"
 LINKS=(
     # folder: only config; local.lua (per machine) is in .gitignore
     "config/hypr|$HOME/.config/hypr"
+    # uwsm: session environment (cursor, Qt theme). File link: ~/.config/uwsm
+    # may also hold the machine-local env-hyprland (extras/vm-cursor).
+    "config/uwsm/env|$HOME/.config/uwsm/env"
     # folder: only config
     "config/waybar|$HOME/.config/waybar"
     # folder: only config.rasi (rofi keeps its history in ~/.cache)
@@ -59,14 +62,17 @@ LINKS=(
     "modules/clipboard/cliphist|$HOME/.config/cliphist"
     "modules/clipboard/cliphist.service.d|$HOME/.config/systemd/user/cliphist.service.d"
     "modules/clipboard/clipboard-menu|$HOME/.local/bin/clipboard-menu"
-    # notifications: swaync config (history lives in memory)
+    # notifications: swaync config (history lives in memory); drop-in: start
+    # with the settings app's merged config when there is one
     "modules/notifications/swaync|$HOME/.config/swaync"
+    "modules/notifications/swaync.service.d|$HOME/.config/systemd/user/swaync.service.d"
     # power-menu: the script
     "modules/power-menu/power-menu|$HOME/.local/bin/power-menu"
     # weather: the script (Waybar runs it); location file in the folder
     "modules/weather/weather|$HOME/.local/bin/weather"
     "modules/weather|$HOME/.config/weather"
-    # wallpaper: hyprpaper config (folder), its drop-in (start with -c), the script
+    # wallpaper: hyprpaper config (folder; `wallpaper` finds pick-file there too),
+    # its drop-in (start with -c), the script
     "modules/wallpaper|$HOME/.config/wallpaper"
     "modules/wallpaper/hyprpaper.service.d|$HOME/.config/systemd/user/hyprpaper.service.d"
     "modules/wallpaper/wallpaper|$HOME/.local/bin/wallpaper"
@@ -81,6 +87,9 @@ LINKS=(
     # lock: configs (folder) and the hypridle drop-in (start with -c)
     "modules/lock|$HOME/.config/lock"
     "modules/lock/hypridle.service.d|$HOME/.config/systemd/user/hypridle.service.d"
+    "modules/lock/stay-awake|$HOME/.local/bin/stay-awake"
+    "modules/lock/lock-screen|$HOME/.local/bin/lock-screen"
+    "modules/privacy/privacy|$HOME/.local/bin/privacy"
     # default-apps: which terminal runs terminal apps (xdg-terminal-exec)
     "modules/default-apps/xdg-terminals.list|$HOME/.config/xdg-terminals.list"
     # shell: zsh env (file: ~ holds much else), zsh config (folder: only
@@ -107,6 +116,10 @@ LINKS=(
     "modules/updates/paru|$HOME/.config/paru"
     "modules/updates/sysup-check.service|$HOME/.config/systemd/user/sysup-check.service"
     "modules/updates/sysup-check.timer|$HOME/.config/systemd/user/sysup-check.timer"
+    # settings: the owner script of the settings app (choices are kept outside
+    # the repo, in ~/.config/arch-build) and its launcher entry
+    "modules/settings/settingsctl|$HOME/.local/bin/settingsctl"
+    "modules/settings/arch-build-settings.desktop|$HOME/.local/share/applications/arch-build-settings.desktop"
 )
 
 # =============================================================================
@@ -120,6 +133,7 @@ MODULE_SETUP=(
     modules/theme/setup             # render the colour files (default: Tokyo Night)
     modules/dolphin/setup           # Dolphin settings (views, previews, right-click menu)
     modules/updates/setup           # snapper: snapshots of / (sudo), what to keep
+    modules/settings/setup          # settings app: (re)build its override files
 )
 
 # The "@stage" blocks of packages.txt this installer installs.
@@ -130,6 +144,9 @@ STAGES=( config shell lazyvim )
 #  the graphical session (uwsm). Each module adds its line here.
 # =============================================================================
 USER_UNITS=(
+    hyprpolkitagent.service      # asks for your password when an app needs root (polkit)
+    swaync.service               # notifications (modules/notifications)
+    gnome-keyring-daemon.socket  # saved passwords for apps (unlocked at login via PAM)
     cliphist.service      # clipboard history (modules/clipboard)
     waybar.service        # the bar (module 7); config: config/waybar/
     hypridle.service      # idle: dim, lock, screen off, sleep (modules/lock)
@@ -330,9 +347,27 @@ done
 
 
 # =============================================================================
-#  3. User services
+#  3. Module setup scripts
 # =============================================================================
-step "3/4  User services"
+step "3/4  Module setup"
+#  Before the services: theme/setup renders the colour files that Waybar,
+#  swaync and Quickshell read when they start (on a fresh machine they don't
+#  exist yet). Its app reloads simply skip what is not running.
+for script in "${MODULE_SETUP[@]}"; do
+    [[ -x "$SCRIPT_DIR/$script" ]] || die "Not executable: $script"
+    if $DRY_RUN; then
+        printf '   [dry-run] would run %s\n' "$script"
+    else
+        info "$script"
+        "$SCRIPT_DIR/$script"
+    fi
+done
+
+
+# =============================================================================
+#  4. User services
+# =============================================================================
+step "4/4  User services"
 #  Started now only inside a graphical session: these units need it.
 in_session=false
 systemctl --user is-active --quiet graphical-session.target && in_session=true
@@ -359,21 +394,6 @@ for unit in "${USER_UNITS[@]}"; do
     fi
 done
 $in_session || info "Not in a graphical session: services start at the next login."
-
-
-# =============================================================================
-#  4. Module setup scripts
-# =============================================================================
-step "4/4  Module setup"
-for script in "${MODULE_SETUP[@]}"; do
-    [[ -x "$SCRIPT_DIR/$script" ]] || die "Not executable: $script"
-    if $DRY_RUN; then
-        printf '   [dry-run] would run %s\n' "$script"
-    else
-        info "$script"
-        "$SCRIPT_DIR/$script"
-    fi
-done
 
 
 # =============================================================================

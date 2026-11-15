@@ -39,6 +39,7 @@ keeps its own. Exception: ALT+TAB.
 | SUPER+P | Pseudo-tile (window keeps its own size) |
 | SUPER+O | Pop out: float, pinned on every workspace, centred; again = back |
 | SUPER+Y | Layout of this workspace: tiles → scrolling columns → one window (monocle) |
+| SUPER+A | Quick panel: Wi-Fi, Bluetooth, sound, toggles, media, tools (also the sliders icon, right end of the bar) |
 | SUPER+CTRL+P | Normal ↔ Performance mode (animations, blur, shadows off; power profile) |
 | SUPER+h/j/k/l or arrows | Focus left / down / up / right (monocle: previous / next window) |
 | SUPER+SHIFT+h/j/k/l or arrows | Swap window in that direction |
@@ -83,8 +84,9 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+I | Next keyboard layout (US ↔ PL) |
 | SUPER+SHIFT+SPACE | Hide / show the bar |
 | SUPER+CTRL+V | Clipboard history |
-| SUPER+CTRL+SPACE | Wallpaper picker |
-| SUPER+CTRL+SHIFT+SPACE | Theme menu (← → choose, Enter apply, Esc close) |
+| SUPER+CTRL+S | Settings: every setting in one window (also the gear in the quick panel) |
+| SUPER+CTRL+SPACE | Wallpaper picker (← → / h l / j k choose, g G first / last, Enter apply, Esc / q close; first card: Select picture…) |
+| SUPER+CTRL+SHIFT+SPACE | Theme menu (same keys as the wallpaper picker) |
 | SUPER+/ | Cheat sheet: this page (h l page, j k scroll, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
 | SUPER+CTRL+ALT+N | Night light on / off |
 | SUPER+PRINT | Colour picker (copies the colour) |
@@ -97,6 +99,36 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+ALT+comma | Run newest notification's action |
 | SUPER+CTRL+comma | Notification centre (history) |
 | SUPER+CTRL+ALT+comma | Do not disturb on / off |
+
+### Quick panel (SUPER+A, inside the panel)
+| Key | Action |
+|---|---|
+| j / k (↓ ↑, Tab) | Move between tiles, sliders, rows, buttons |
+| h / l (← →) | Change the focused slider by 5 % (elsewhere: move) |
+| Enter / Space | Toggle the tile, open the list, mute (on a slider), open a notification in swaync |
+| x / Delete | Dismiss the focused notification |
+| Right-click a tile | Open the full app (nm-connection-editor, blueman) |
+| Esc / q | Close |
+
+### Settings (SUPER+CTRL+S, inside the window)
+| Key | Action |
+|---|---|
+| j / k (↓ ↑, Tab) | Move: categories, then the rows of a page |
+| l / Enter | Into the page |
+| h (←) / Backspace | Back to the categories (on a slider or choice: change it) |
+| h / l (← →) | Change the focused slider, switch or choice |
+| Enter / Space | Switch on / off, open a list, press a button, edit a text |
+| a / CTRL+S | Apply the changes of the page (rows with a yellow bar) |
+| c / CTRL+Z | Cancel all changes that were not applied yet |
+| u | Cancel the change of this row; on an unchanged row with a dot: back to the default |
+| U | The whole page back to the defaults (still needs Apply) |
+| / | Search all settings (↓ ↑ result, Enter go, Esc back) |
+| g / G, r | First / last row, reload the page |
+| In an open list | j / k move, Enter choose, / filter (long lists), Esc close |
+| "Apply the changes?" (leaving a page) | a apply, d discard, c / Esc stay; h / l + Enter |
+| "Keep these settings?" (screens, keyboard, pointer) | y keep, n / Esc go back now; no answer for 15 s = go back |
+| On a keyboard layout (Input page) | Enter / p make primary, SHIFT+J / SHIFT+K move down / up, x remove |
+| Esc / q | Close |
 
 ### Screenshots
 | Keys | Action |
@@ -129,16 +161,21 @@ New windows open to the right / below (`force_split = 2`).
 | Item | Left click | Right click / scroll |
 |---|---|---|
 | Arch logo | App launcher | |
-| Clock | | Right: time ↔ date; calendar tooltip, scroll = months |
+| Clock | Calendar card (h / l months, t today, Esc / q or click elsewhere closes) | Right: time ↔ date; calendar tooltip, scroll = months |
+| Weather | Forecast card (now, 12 hours, 7 days); click again, click elsewhere, Esc / q closes; r = refresh | Hover: tooltip forecast. Right: update now |
 | Bell | Notification centre | Do not disturb |
 | Moon / sun | Night light on / off | |
-| Eye (idle) | Stay awake on / off | |
 | Language | Next layout | |
 | Speaker / mic | pavucontrol | Mute |
 | Bluetooth | blueman | |
 | Network | Connection editor | |
 | CPU / RAM | btop | |
+| Sliders (far right) | Quick panel (SUPER+A) | |
+| Eye (stay awake) | Stay awake on / off (`stay-awake`) | |
 | Gauge (orange = Performance) | Normal ↔ Performance mode | |
+| Red mic / screen (only while in use) | pavucontrol, Recording tab (hover: which app) | |
+| Red camera (only while in use) | Quick panel (names the app) | |
+| Battery (laptop) | Quick panel (battery, time left) | |
 | 󰚰 + number (only when updates wait; red = security fix) | Run the update (`sysup`) in kitty | Right: check again now |
 
 ---
