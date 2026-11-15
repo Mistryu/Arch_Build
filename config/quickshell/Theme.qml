@@ -25,6 +25,10 @@ Singleton {
     readonly property color accent2:            c.accent2 ?? "#7aa2f7"
     readonly property color red:                c.red ?? "#f7768e"
     readonly property color green:              c.green ?? "#9ece6a"
+    readonly property color yellow:             c.yellow ?? "#e0af68"
+    readonly property color blue:               c.blue ?? "#7aa2f7"
+    readonly property color cyan:               c.cyan ?? "#7dcfff"
+    readonly property color magenta:            c.magenta ?? "#bb9af7"
 
     readonly property string font: "JetBrainsMono Nerd Font"
 

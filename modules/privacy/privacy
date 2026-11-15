@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# privacy: which apps are using the camera right now. Part of the "privacy"
+# module (see README.md). Microphone and screen sharing come from Pipewire
+# (Waybar's own `privacy` module, the quick panel); this adds cameras that
+# apps open directly (/dev/video*, most browsers and video-call apps).
+#
+#   privacy camera   JSON for Waybar (empty output = nothing, the item hides)
+#   privacy apps     app names using the camera, one per line
+#
+# How: looks for /dev/video* among the open files of your own processes
+# (/proc/<pid>/fd). Root is not needed and other users' processes are not
+# visible. Pipewire / WirePlumber are skipped: they hold the camera for an
+# app, and that app shows up in Waybar's screen-share item instead.
+set -euo pipefail
+
+apps() {
+    compgen -G '/dev/video*' >/dev/null || return 0          # no camera at all
+    local fd pid
+    find /proc/[0-9]*/fd -maxdepth 1 -lname '/dev/video*' 2>/dev/null | while read -r fd; do
+        pid=${fd#/proc/}; pid=${pid%%/*}
+        cat "/proc/$pid/comm" 2>/dev/null
+    done | grep -vxE 'pipewire|wireplumber' | sort -u || true   # find: other users' /proc is unreadable
+}
+
+case ${1:-} in
+    apps) apps ;;
+    camera)
+        list=$(apps)
+        [[ -z $list ]] && { echo; exit 0; }
+        names=$(paste -sd, - <<<"$list" | sed 's/,/, /g')
+        printf '{"text": "󰄀", "class": "on", "tooltip": "Camera in use: %s"}\n' "$names" ;;
+    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

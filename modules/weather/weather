@@ -1,38 +1,280 @@
 #!/usr/bin/env bash
-# Weather for Waybar (module custom/weather), from wttr.in.
-# Bar text: icon + temperature. Tooltip: now, then today, tomorrow and the
-# day after in 3-hour steps (wttr.in's JSON forecast, ?format=j1). Same idea
-# as the popular AUR tool wttrbar, with curl + jq only.
-# Prints one JSON line: {"text": "...", "tooltip": "..."}.
+# Weather for Waybar (module custom/weather) and the forecast card, from
+# Open-Meteo (https://open-meteo.com: free, no account, no API key).
+# Only curl + jq: curl downloads JSON, jq turns it into text.
 #
 # Part of the "weather" module (see README.md); used by Waybar.
 #
-# Location: first line of ~/.config/weather/location (a city, e.g. "Warsaw").
-# That file is in .gitignore: the repo is public. Without it, wttr.in guesses
-# the location from your IP address.
+#   weather            one JSON line for Waybar: {"text": "...", "tooltip": "..."}
+#                      text: icon + temperature; tooltip (hover): now, the
+#                      next 12 hours, 7 days, with coloured icons
+#   weather data       everything as one JSON object, for the Quickshell
+#                      forecast card (config/quickshell/apps/Weather)
+#   weather window     open / close that card (the bar's left click)
+#
+# Without Quickshell the click does nothing; hovering the bar item still shows
+# the whole forecast in the tooltip (that is the fallback).
+#
+# Location: first line of ~/.config/weather/location, either a city
+# ("Berlin") or coordinates ("52.52,13.41"). That file is in .gitignore: the
+# repo is public. There is NO guessing from your IP address: without the
+# file the bar shows a hint instead of weather.
+#
+# How it works, in three steps:
+#   1. find_place   city -> latitude/longitude (Open-Meteo's geocoding API),
+#                   asked once and remembered in ~/.cache/weather/place.json
+#   2. get_weather  one request: current weather + hourly + daily forecast
+#   3. jq           draws it: $jq_common knows every weather code (icon, text,
+#                   colour); $jq_bar (Waybar) and $jq_data (the card) use it.
 
-loc=""
-[[ -r "$HOME/.config/weather/location" ]] && loc=$(head -n1 "$HOME/.config/weather/location")
-loc=${loc// /+}   # spaces -> "+" for the URL
+umask 077   # the cache says where you live: readable by you only
 
-get() { curl -sf --max-time 10 "https://wttr.in/${loc}?format=$1"; }
+# A day's icon shows its WORST weather, but rain / snow only counts when an
+# hour has at least this chance of it. 30 % is where forecasters start saying
+# "a chance of rain" (US National Weather Service: 20 % "slight chance",
+# 30-50 % "chance", 60-70 % "likely"); below that the day shows its sky.
+rain_threshold=30
 
-unavailable() { jq -cn '{text: "", tooltip: "Weather unavailable"}'; exit 0; }
-text=$(get '%c%t') || unavailable
-data=$(get 'j1')   || unavailable
+location_file="$HOME/.config/weather/location"
+cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/weather"
+place_file="$cache_dir/place.json"
 
-tooltip=$(jq -r '
-    def pad(n): tostring | (" " * (n - length)) + .;
-    def hour: (tonumber / 100 | floor | tostring) as $h | (if ($h | length) < 2 then "0" + $h else $h end) + ":00";
-    .current_condition[0] as $c
-    | "\(.nearest_area[0].areaName[0].value): \($c.weatherDesc[0].value | rtrimstr(" "))",
-      "\($c.temp_C)°C, feels like \($c.FeelsLikeC)°C",
-      "Wind \($c.windspeedKmph) km/h, humidity \($c.humidity)%",
-      (.weather | to_entries[] |
+# -s quiet, -f fail on HTTP errors (so "|| ..." works), -G send the -d data
+# in the URL, --max-time so a dead connection can't hang the bar.
+fetch() { curl -sfG --max-time 10 --proto '=https' "$@"; }
+
+# --- Step 1: where? ----------------------------------------------------------
+# Prints {"query", "name", "lat", "lon"} or, on failure, a message for the
+# user (and returns 1).
+find_place() {
+    local query="" answer place
+    [[ -r $location_file ]] && query=$(head -n1 "$location_file")
+    if [[ -z $query ]]; then
+        echo "No location set. Write your city into ~/.config/weather/location"
+        return 1
+    fi
+
+    # Asked before? "query" in the cache is the line it was made from, so
+    # changing the location file makes the cache stale by itself.
+    if [[ -r $place_file ]] && jq -e --arg q "$query" '.query == $q' "$place_file" >/dev/null 2>&1; then
+        cat "$place_file"
+        return 0
+    fi
+
+    if [[ $query =~ ^[[:space:]]*(-?[0-9]+(\.[0-9]+)?)[[:space:]]*,[[:space:]]*(-?[0-9]+(\.[0-9]+)?)[[:space:]]*$ ]]; then
+        # Already coordinates ("52.52,13.41"): nothing to look up.
+        place=$(jq -cn --arg q "$query" --arg lat "${BASH_REMATCH[1]}" --arg lon "${BASH_REMATCH[3]}" \
+            '{query: $q, name: "\($lat), \($lon)", lat: ($lat | tonumber), lon: ($lon | tonumber)}')
+    else
+        # --data-urlencode makes spaces and letters like "ü" safe for a URL.
+        answer=$(fetch "https://geocoding-api.open-meteo.com/v1/search" \
+            --data-urlencode "name=$query" -d count=1 -d language=en -d format=json) || {
+            echo "Weather unavailable (no connection?)"
+            return 1
+        }
+        # "// empty": no result -> jq prints nothing, and -e turns that into
+        # a failure.
+        place=$(jq -ce --arg q "$query" '.results[0] // empty
+            | {query: $q, name: ([.name, .country] | map(select(. != null)) | join(", ")),
+               lat: .latitude, lon: .longitude}' <<<"$answer" 2>/dev/null) || {
+            echo "Location not found. Check ~/.config/weather/location (a city or \"latitude,longitude\")"
+            return 1
+        }
+    fi
+
+    mkdir -p "$cache_dir" && printf '%s\n' "$place" >"$place_file"
+    printf '%s\n' "$place"
+}
+
+# --- Step 2: the weather -----------------------------------------------------
+# One request for everything. timezone=auto: all times in the place's own
+# local time. Units are Open-Meteo's defaults: °C, km/h, mm.
+# Prints the JSON (with the place name added as .place) or a message.
+get_weather() {
+    local place lat lon name data
+    place=$(find_place) || { echo "$place"; return 1; }
+    lat=$(jq -r .lat <<<"$place"); lon=$(jq -r .lon <<<"$place"); name=$(jq -r .name <<<"$place")
+
+    data=$(fetch "https://api.open-meteo.com/v1/forecast" \
+        -d "latitude=$lat" -d "longitude=$lon" -d timezone=auto -d forecast_days=7 \
+        -d "current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m" \
+        -d "hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day" \
+        -d "daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,sunrise,sunset") || {
+        echo "Weather unavailable (no connection?)"
+        return 1
+    }
+    # -e: fail if the answer isn't the JSON we expect (no .current in it).
+    jq -ce --arg place "$name" 'select(.current and .hourly and .daily) | .place = $place' <<<"$data" 2>/dev/null || {
+        echo "Weather unavailable (unexpected answer from Open-Meteo)"
+        return 1
+    }
+}
+
+# --- Step 3: drawing (jq) ----------------------------------------------------
+# Shared by both layouts. The icons are Nerd Font "weather" glyphs, written as
+# \uXXXX codes (search the name on https://www.nerdfonts.com/cheat-sheet).
+# In a terminal such a glyph is drawn wider than the one cell it counts as,
+# so ALWAYS leave a space after an icon, or the next letter covers its half.
+jq_common='
+# Every WMO weather code Open-Meteo can send:
+#   code: [text, icon by day, icon by night, colour]
+def codes: {
+    "0":  ["Clear sky",                "\ue30d", "\ue32b", "sun"],     # day_sunny / night_clear
+    "1":  ["Mainly clear",             "\ue30c", "\ue379", "sun"],     # day_sunny_overcast / night_alt_partly_cloudy
+    "2":  ["Partly cloudy",            "\ue302", "\ue37e", "cloud"],   # day_cloudy / night_alt_cloudy
+    "3":  ["Overcast",                 "\ue312", "\ue312", "cloud"],   # cloudy
+    "45": ["Fog",                      "\ue303", "\ue346", "fog"],     # day_fog / night_fog
+    "48": ["Freezing fog",             "\ue313", "\ue313", "fog"],     # fog
+    "51": ["Light drizzle",            "\ue31b", "\ue31b", "drizzle"], # sprinkle
+    "53": ["Drizzle",                  "\ue31b", "\ue31b", "drizzle"],
+    "55": ["Heavy drizzle",            "\ue31b", "\ue31b", "rain"],
+    "56": ["Light freezing drizzle",   "\ue316", "\ue316", "ice"],     # rain_mix
+    "57": ["Heavy freezing drizzle",   "\ue316", "\ue316", "ice"],
+    "61": ["Light rain",               "\ue319", "\ue319", "rain"],    # showers (short drops)
+    "63": ["Rain",                     "\ue318", "\ue318", "rain"],    # rain
+    "65": ["Heavy rain",               "\ue317", "\ue317", "heavy"],   # rain_wind
+    "66": ["Light freezing rain",      "\ue3ad", "\ue3ad", "ice"],     # sleet
+    "67": ["Heavy freezing rain",      "\ue3ad", "\ue3ad", "ice"],
+    "71": ["Light snow",               "\ue31a", "\ue31a", "snow"],    # snow
+    "73": ["Snow",                     "\ue31a", "\ue31a", "snow"],
+    "75": ["Heavy snow",               "\ue35e", "\ue35e", "snow"],    # snow_wind
+    "77": ["Snow grains",              "\ue31a", "\ue31a", "snow"],
+    "80": ["Light showers",            "\ue309", "\ue326", "rain"],    # day_showers / night_alt_showers
+    "81": ["Showers",                  "\ue308", "\ue325", "rain"],    # day_rain / night_alt_rain
+    "82": ["Violent showers",          "\ue307", "\ue324", "heavy"],   # day_rain_wind / night_alt_rain_wind
+    "85": ["Light snow showers",       "\ue30a", "\ue327", "snow"],    # day_snow / night_alt_snow
+    "86": ["Heavy snow showers",       "\ue35f", "\ue361", "snow"],    # day_snow_wind / night_alt_snow_wind
+    "95": ["Thunderstorm",             "\ue31d", "\ue31d", "storm"],   # thunderstorm
+    "96": ["Thunderstorm, hail",       "\ue31d", "\ue31d", "storm"],
+    "99": ["Thunderstorm, heavy hail", "\ue31d", "\ue31d", "storm"]
+};
+
+# {text, icon, colour} for a weather code; $day is the is_day value from Open-Meteo (1 or 0).
+def wmo($code; $day):
+    (codes[$code | tostring] // ["Unknown (code \($code))", "\ue374", "\ue374", "fog"])
+    | {text: .[0],
+       icon: (if $day == 1 then .[1] else .[2] end),
+       colour: (if .[3] == "sun" and $day != 1 then "moon" else .[3] end)};
+
+# Padding to a fixed width. jq counts characters, which is right here: every
+# character we print (icons included) counts as one terminal cell.
+def lpad($n):   tostring | (" " * ($n - length)) + .;                 # text to the right
+def rpad($n):   tostring | . + (" " * ($n - length));                 # text to the left
+def centre($n): tostring | ($n - length) as $free | (" " * ($free / 2 | floor)) + . | rpad($n);
+
+def deg:    round | if . == 0 then 0 else . end | "\(.)°";            # -0.2 -> "0°", not "-0°"
+def chance: if . > 0 then "\(.)%" else "" end;                        # 0 % shows nothing
+# 0.24 -> "0.2 mm", 1 -> "1.0 mm" (jq itself would print "1"); a dry hour or day shows nothing.
+def mm:         (. * 10 | round) as $tenths | "\($tenths / 10 | floor).\($tenths % 10) mm";
+def mm_or_none: if (. * 10 | round) > 0 then mm else "" end;
+def clock:  .[11:16];                                                 # "2026-01-31T07:20" -> "07:20"
+def compass: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][((. + 22.5) / 45 | floor) % 8];
+def dayname($i): if $i == 0 then "Today" elif $i == 1 then "Tomorrow"
+                 else strptime("%Y-%m-%d") | mktime | strftime("%a %d %b") end;
+
+# The hourly data is a set of parallel lists starting at today 00:00. Make it
+# a list of the next $n hours (after the current one), one object per hour.
+def next_hours($n):
+    (.current.time[0:13] + ":00") as $this_hour
+    | .hourly as $h
+    | [range(0; $h.time | length) | select($h.time[.] > $this_hour)][0:$n]
+    | map({time: $h.time[.] | clock, temp: $h.temperature_2m[.] | deg,
+           chance: ($h.precipitation_probability[.] // 0), mm: ($h.precipitation[.] // 0),
+           w: wmo($h.weather_code[.]; $h.is_day[.])});
+
+# The weather code of a day: the worst rain / snow / storm of an hour with at least
+# $threshold % chance (WMO codes 51 and up grow with severity), else the
+# worst sky of the day (clear 0 ... overcast 3, fog 45 / 48).
+def day_code($day; $fallback):
+    .hourly as $h
+    | [range(0; $h.time | length) | select($h.time[.] | startswith($day))] as $idx
+    | ([$idx[] | select($h.weather_code[.] >= 51 and ($h.precipitation_probability[.] // 0) >= $threshold)
+        | $h.weather_code[.]] | max) as $wet
+    | ([$idx[] | select($h.weather_code[.] < 51) | $h.weather_code[.]] | max) as $dry
+    | $wet // $dry // $fallback;
+
+# The same for the days.
+def days:
+    .daily as $d
+    | [range(0; $d.time | length) as $i
+       | {name: ($d.time[$i] | dayname($i)),
+          min: $d.temperature_2m_min[$i] | deg, max: $d.temperature_2m_max[$i] | deg,
+          chance: ($d.precipitation_probability_max[$i] // 0), mm: ($d.precipitation_sum[$i] // 0),
+          wind: ($d.wind_speed_10m_max[$i] // 0 | round),
+          w: wmo(day_code($d.time[$i]; $d.weather_code[$i]); 1)}];   # a whole day: always the day icon
+'
+
+# Waybar: text = icon + temperature. The tooltip uses Pango markup (Waybar's
+# text format: <b>, <span foreground="#...">): the same colours as the theme,
+# read from the palette themectl writes for Quickshell ($pal; empty = defaults).
+jq_bar='
+def hex($key; $default): ($pal[$key] // $default);
+# Pango colour for a weather colour name (the card maps the same names in QML).
+def span($colour):
+    {sun: hex("yellow"; "#e0af68"), moon: hex("foreground"; "#c0caf5"),
+     cloud: hex("dark_foreground"; "#a9b1d6"), fog: hex("muted"; "#565f89"),
+     drizzle: hex("cyan"; "#7dcfff"), rain: hex("blue"; "#7aa2f7"), heavy: hex("blue"; "#7aa2f7"),
+     snow: hex("foreground"; "#c0caf5"), ice: hex("cyan"; "#7dcfff"), storm: hex("magenta"; "#bb9af7"),
+     dim: hex("muted"; "#565f89")}[$colour] as $c
+    | "<span foreground=\"\($c)\"\(if $colour == "heavy" then " weight=\"bold\"" else "" end)>\(.)</span>";
+def coloured($w): $w.icon | span($w.colour);
+
+.current as $c | .daily as $d | wmo($c.weather_code; $c.is_day) as $now
+| {
+    text: "\($now.icon)  \($c.temperature_2m | deg)C",
+    tooltip: ([
+        "<span size=\"x-large\">\(coloured($now))</span>  <b>\($c.temperature_2m | deg)C</b>  \($now.text)",
+        ("feels like \($c.apparent_temperature | deg)C · wind \($c.wind_speed_10m | round) km/h \($c.wind_direction_10m | compass) · humidity \($c.relative_humidity_2m)%" | span("dim")),
         "",
-        "\(["Today", "Tomorrow", "Day after"][.key]) (\(.value.date))   \(.value.mintempC)° … \(.value.maxtempC)°",
-        (.value.hourly[] |
-          "  \(.time | hour)  \(.tempC | pad(3))°  rain \(.chanceofrain | pad(3))%  \(.weatherDesc[0].value | rtrimstr(" "))"))
-' <<<"$data") || unavailable
+        "<b>Next 12 hours</b>",
+        (next_hours(12)[] | "\(.time)  \(coloured(.w))  \(.temp | lpad(4))  \((.chance | chance) | lpad(4) | span("rain"))  \(.w.text)"),
+        "",
+        "<b>Next 7 days</b>",
+        (days[] | "\(.name | rpad(10))  \(coloured(.w))  \(.min | lpad(4)) … \(.max | lpad(4))  \((.chance | chance) | lpad(4) | span("rain"))  \(.w.text)")
+    ] | join("\n"))
+}'
 
-jq -cn --arg t "$(tr -s ' ' <<<"$text")" --arg tt "$tooltip" '{text: $t, tooltip: $tt}'
+# Quickshell: everything as one object; the window draws it (colours by name).
+jq_data='
+.current as $c | .daily as $d | wmo($c.weather_code; $c.is_day) as $now
+| {
+    updated: $c.time,
+    now: {icon: $now.icon, colour: $now.colour, text: $now.text,
+          temp: ($c.temperature_2m | deg), feels: ($c.apparent_temperature | deg),
+          wind: ($c.wind_speed_10m | round), gusts: ($c.wind_gusts_10m | round),
+          dir: ($c.wind_direction_10m | compass), humidity: $c.relative_humidity_2m,
+          rain: ($c.precipitation | mm), sunrise: ($d.sunrise[0] | clock), sunset: ($d.sunset[0] | clock),
+          min: ($d.temperature_2m_min[0] | deg), max: ($d.temperature_2m_max[0] | deg)},
+    hours: [next_hours(12)[] | {time, temp, chance: (.chance | chance), mm: (.mm | mm_or_none),
+                                icon: .w.icon, colour: .w.colour, text: .w.text}],
+    days: [days[] | {name, min, max, chance: (.chance | chance), mm: (.mm | mm_or_none), wind,
+                     icon: .w.icon, colour: .w.colour, text: .w.text}]
+}'
+
+# --- main --------------------------------------------------------------------
+case ${1:-} in
+    window)
+        qs ipc call weather toggle >/dev/null 2>&1 || true
+        ;;
+    data)
+        if data=$(get_weather); then
+            jq -c --argjson threshold "$rain_threshold" "$jq_common $jq_data" <<<"$data"
+        else
+            jq -cn --arg why "$data" '{error: $why}'
+        fi
+        ;;
+    "")
+        if data=$(get_weather); then
+            # The theme's colours for the tooltip ({} when there is no theme yet).
+            pal=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/theme/current/quickshell.json" 2>/dev/null) || pal='{}'
+            jq -c --argjson pal "$pal" --argjson threshold "$rain_threshold" "$jq_common $jq_bar" <<<"$data"
+        else
+            # $data is the message. \ue374 = the "not available" icon.
+            jq -cn --arg why "$data" '{text: "\ue374", tooltip: $why}'
+        fi
+        ;;
+    *)
+        echo "Usage: weather [data | window]" >&2
+        exit 1
+        ;;
+esac
