@@ -60,3 +60,14 @@ systemctl --user status swaync
 journalctl --user -u swaync -b      # "Parse error" = broken config.json
 notify-send "Test" "Hello"
 ```
+
+## Settings app
+
+Position, timeouts and widths can be changed in the settings app
+(Notifications page). swaync's JSON has no include, so `settingsctl`
+(modules/settings) writes a full copy of `config.json` with the changes
+merged in to `~/.config/arch-build/overrides/swaync.json`, and the drop-in
+`swaync.service.d/settings-override.conf` (linked to
+`~/.config/systemd/user/swaync.service.d`) starts swaync with that file
+while it exists. Nothing changed there = this folder's `config.json`.
+After editing `config.json` by hand while overrides exist: `settingsctl apply`.

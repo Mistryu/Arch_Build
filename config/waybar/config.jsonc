@@ -4,16 +4,20 @@
 // Apps opened from the bar start through uwsm, like the keybindings.
 {
   "layer": "top",            // fullscreen windows cover it
-  "position": "top",
-  "height": 30,              // tried 26 and 30 (2026-11-09)
+  // Position and height are in defaults.jsonc. Waybar keeps the FIRST value
+  // it finds for an option (this file, then the includes in order), so the
+  // settings app's file (generated outside the repo by settingsctl,
+  // modules/settings; fine when missing) wins over the defaults.
+  "include": ["~/.config/arch-build/overrides/waybar.jsonc",
+              "~/.config/waybar/defaults.jsonc"],
   "spacing": 0,
   "reload_style_on_change": true,
 
   "modules-left":   ["custom/launcher", "hyprland/workspaces"],
-  "modules-center": ["clock", "custom/weather", "custom/notifications", "idle_inhibitor",
-                     "custom/night-light", "privacy"],
+  "modules-center": ["clock", "custom/weather", "custom/notifications", "custom/stay-awake",
+                     "custom/night-light", "privacy", "custom/camera"],
   "modules-right":  ["custom/updates", "group/tray-drawer", "hyprland/language", "wireplumber", "wireplumber#mic",
-                     "bluetooth", "network", "cpu", "memory", "custom/mode", "battery"],
+                     "bluetooth", "network", "cpu", "memory", "custom/mode", "battery", "custom/quickpanel"],
 
   // --- Left ------------------------------------------------------------------
   "custom/launcher": {
@@ -22,9 +26,8 @@
     "on-click": "uwsm app -- rofi -show drun"
   },
 
-  // Clicking/scrolling the numbers needs Waybar >= 0.16: 0.15 sends the old
-  // `dispatch workspace N`, which Hyprland's Lua config rejects. Fixed upstream
-  // (PR #5013, merged 2026-05-04), not released yet. Use SUPER+1..0 until then.
+  // Clicking/scrolling the numbers needs Waybar >= 0.16 (0.15 sent the old
+  // `dispatch workspace N`, which Hyprland's Lua config rejects).
   "hyprland/workspaces": {
     "on-click": "activate",
     "format": "{name}",
@@ -37,6 +40,7 @@
     "format": "{:%A %H:%M}",
     "format-alt": "{:%d %B, week %V %Y}",
     "format-alt-click": "click-right",                     // right click: time <-> date
+    "on-click": "qs ipc call calendar toggle",             // left: calendar card (Quickshell)
     "tooltip-format": "<tt>{calendar}</tt>",               // hover: month calendar
     "calendar": {
       "mode": "month",
@@ -51,12 +55,16 @@
     }
   },
 
-  // wttr.in, every 30 minutes (modules/weather); city in ~/.config/weather/location.
+  // Open-Meteo, every 30 minutes (modules/weather); city in ~/.config/weather/location.
+  // Left click: forecast window (now, 24 hours, 7 days; floating kitty); right click: update now.
   "custom/weather": {
     "exec": "~/.local/bin/weather",
     "return-type": "json",
     "interval": 1800,
-    "escape": true                                         // treat its text as plain text
+    "signal": 13,
+    "on-click": "~/.local/bin/weather window",             // opens, or closes if open
+    "on-click-right": "pkill -RTMIN+13 waybar",
+    "escape": false                                        // the tooltip uses Pango markup (colours)
   },
 
   // swaync: bell with unread count; left click = notification centre,
@@ -77,12 +85,15 @@
     "escape": true
   },
 
-  // Stay awake: while on, the screen doesn't dim/lock (hypridle, module 8).
-  "idle_inhibitor": {
-    "format": "{icon}",
-    "format-icons": { "activated": "󰅶", "deactivated": "󰾪" },
-    "tooltip-format-activated": "Stay awake: ON",
-    "tooltip-format-deactivated": "Stay awake: off"
+  // Stay awake (modules/lock/stay-awake): while on, the screen doesn't
+  // dim / lock / sleep (hypridle). Same switch as in the quick panel (SUPER+A);
+  // the script refreshes this item with signal 12 (RTMIN+12).
+  "custom/stay-awake": {
+    "exec": "~/.local/bin/stay-awake status",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 12,
+    "on-click": "~/.local/bin/stay-awake toggle"
   },
 
   // Night light (modules/night-light): sun = off, moon = on; click toggles.
@@ -112,12 +123,24 @@
   },
 
   // Only visible while the mic is recording or the screen is shared.
+  // Click: pavucontrol's Recording tab (which app records; mute it there).
   "privacy": {
     "icon-size": 14,
+    "on-click": "uwsm app -- pavucontrol --tab=2",
     "modules": [
       { "type": "screenshare",  "tooltip": true },
       { "type": "audio-in",     "tooltip": true }
     ]
+  },
+
+  // Camera in use (apps that open /dev/video* themselves; Pipewire cameras
+  // show as screen share above). Hidden when no app uses it.
+  "custom/camera": {
+    "exec": "~/.local/bin/privacy camera",
+    "return-type": "json",
+    "interval": 3,
+    "hide-empty-text": true,
+    "on-click": "qs ipc call quickpanel open"              // the panel names the app
   },
 
   // --- Right -----------------------------------------------------------------
@@ -195,6 +218,15 @@
     "on-click": "uwsm app -- kitty -e btop"
   },
 
+  // Quick panel (config/quickshell/apps/QuickPanel): Wi-Fi, Bluetooth, sound,
+  // toggles, media, tools. Also SUPER+A. Without Quickshell the click does
+  // nothing; the items to its left still work (fallback).
+  "custom/quickpanel": {
+    "format": "\uf1de",                                   // sliders (Nerd Font)
+    "tooltip-format": "Quick panel (SUPER+A)",
+    "on-click": "qs ipc call quickpanel toggle"
+  },
+
   // Normal / Performance mode (modules/mode): click switches (also
   // SUPER+CTRL+P). Performance = no animations / blur / shadows, power
   // profile "performance". modectl refreshes it with signal 11 (RTMIN+11).
@@ -213,6 +245,7 @@
     "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰂂", "󰁹"],
     "states": { "warning": 20, "critical": 10 },
     "tooltip-format": "{timeTo}",
-    "interval": 10
+    "interval": 10,
+    "on-click": "qs ipc call quickpanel open"              // battery and time left in its header
   }
 }

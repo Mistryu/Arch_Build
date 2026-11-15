@@ -1,0 +1,195 @@
+"""Make a change show right now, without logging out.
+
+Each key family has its own way: Hyprland takes single options with
+`hyprctl eval`; the other apps re-read their (override) file.
+"""
+import json
+import subprocess
+import time
+
+from . import generate, monitors
+from .store import BIN, KEYS, OVERRIDES, RUNTIME, HYPR_KEY, MONITOR_KEY, APPS_KEY, run
+
+
+def sh(*cmd, timeout=10):
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def hypr_eval(code):
+    sh("hyprctl", "eval", code)
+
+
+def hypr_reload():
+    sh("hyprctl", "reload")
+
+
+def idle():
+    sh("systemctl", "--user", "try-restart", "hypridle.service")
+
+
+def night():
+    """Restart hyprsunset with the new schedule, then put back what the screen
+    showed (on / off): a restart alone would follow the schedule."""
+    was_on = '"class": "on"' in run([str(BIN / "night-light"), "status"])
+    sh("systemctl", "--user", "try-restart", "hyprsunset.service")
+    time.sleep(0.6)                                  # wait for its socket
+    (RUNTIME / "night-light").unlink(missing_ok=True)
+    sh(str(BIN / "night-light"), "on" if was_on else "off")
+
+
+def notifications():
+    """swaync reads overrides/swaync.json only when started with it (see the
+    unit drop-in in modules/notifications): restart when the file it runs with
+    is not the one it should use, else just reload."""
+    want = (OVERRIDES / "swaync.json").exists()
+    pid = run(["systemctl", "--user", "show", "-P", "MainPID", "swaync.service"]).strip()
+    try:
+        has = "overrides/swaync.json" in open(f"/proc/{pid}/cmdline").read()
+    except OSError:
+        has = None
+    if has is None:
+        return                                       # not running: nothing to reload
+    if has != want:
+        sh("systemctl", "--user", "restart", "swaync.service")
+    else:
+        sh("swaync-client", "-R", "-sw")
+
+
+def look(key=""):
+    themectl = str(BIN / "themectl")
+    if key in ("look.icons_dark", "look.icons_light"):
+        sh(themectl, "reload", timeout=30)
+    elif key in ("look.wallpaper_mode", "look.wallpaper_color"):
+        if run([themectl, "current"]).strip() == "wallpaper":
+            sh(themectl, "wallpaper", timeout=30)
+    else:
+        sh(themectl, "look", timeout=30)             # cursor, fonts, text scale
+
+
+def kitty():
+    sh("pkill", "-USR1", "-x", "kitty")
+
+
+def bar(data):
+    sh("pkill", "-USR2", "-x", "waybar")
+    dropdown(data)
+
+
+def dropdown(data):
+    """The rule decides the size of the NEXT drop-down terminal; one that is
+    already running (it keeps running, hidden) is resized and moved here."""
+    rule = generate.dropdown_rule(data)
+    if rule:
+        hypr_eval(rule)
+        share = data.get("dropdown.height", KEYS["dropdown.height"]["default"]) / 100
+        bar = data.get("bar.height", KEYS["bar.height"]["default"])
+        top = bar if data.get("bar.position", "top") == "top" else 0
+    else:
+        hypr_reload()                                # the rule of config/hypr/windows.lua again
+        share, bar, top = 0.45, 0, 30
+    try:
+        clients = json.loads(run(["hyprctl", "-j", "clients"]) or "[]")
+        screens = {m["id"]: m for m in json.loads(run(["hyprctl", "-j", "monitors"]) or "[]")}
+    except json.JSONDecodeError:
+        return
+    for c in clients:
+        m = screens.get(c.get("monitor"))
+        if c.get("class") != "dropdown" or not m:
+            continue
+        w, h = m["width"] / m["scale"], m["height"] / m["scale"]
+        if m.get("transform", 0) % 2:
+            w, h = h, w
+        win = f'window = "address:{c["address"]}"'
+        sh("hyprctl", "dispatch", f"hl.dsp.window.resize({{ x = {round(w)}, y = {round((h - bar) * share)}, {win} }})")
+        sh("hyprctl", "dispatch", f"hl.dsp.window.move({{ x = {m['x']}, y = {m['y'] + top}, {win} }})")
+
+
+def timer():
+    sh("systemctl", "--user", "daemon-reload")
+    sh("systemctl", "--user", "try-restart", "sysup-check.timer")
+
+
+def apply(key, data):
+    """After `set` / `unset` of one key. data = the store after the change."""
+    if HYPR_KEY.match(key):
+        if key in data:
+            hypr_eval("hl.config(" + generate.lua(generate.hypr_table({key: data[key]})) + ")")
+        else:
+            hypr_reload()                            # back to the config as written
+    elif MONITOR_KEY.match(key):
+        if key in data:
+            hypr_eval(monitors.rule(key[8:], data[key]))
+        else:
+            hypr_reload()
+    elif APPS_KEY.match(key):
+        from . import defapps
+        defapps.apply_one(key[5:], data.get(key))
+    elif key.startswith("anim."):
+        lines = generate.animations(data)
+        if key in data and lines:
+            hypr_eval("\n".join(lines))
+        else:
+            hypr_reload()
+    elif key.startswith("idle."):
+        idle()
+    elif key.startswith("night."):
+        night()
+    elif key.startswith("notify."):
+        notifications()
+    elif key.startswith("look."):
+        look(key)
+    elif key.startswith("kitty."):
+        kitty()
+    elif key.startswith("bar."):
+        bar(data)
+    elif key == "dropdown.height":
+        dropdown(data)
+    elif key == "updates.interval":
+        timer()
+    # powermenu.*: read by power-menu the next time it opens
+
+
+def apply_many(keys, data):
+    """After several keys changed at once (the app's Apply button): each
+    kind of reload runs once, however many of its keys changed."""
+    hypr = [k for k in keys if HYPR_KEY.match(k) or MONITOR_KEY.match(k) or k.startswith("anim.")]
+    if any(k not in data for k in hypr):
+        hypr_reload()                                # something went back to the default
+    else:
+        table = generate.hypr_table({k: data[k] for k in hypr})
+        if table:
+            hypr_eval("hl.config(" + generate.lua(table) + ")")
+        for k in hypr:
+            if MONITOR_KEY.match(k):
+                hypr_eval(monitors.rule(k[8:], data[k]))
+        if any(k.startswith("anim.") for k in hypr) and generate.animations(data):
+            hypr_eval("\n".join(generate.animations(data)))
+    done = set()
+    for key in keys:
+        if key in hypr:
+            continue
+        # One run per kind: "look" has three (icons, wallpaper colours, the rest).
+        kind = key if APPS_KEY.match(key) else key.split(".")[0]
+        if kind == "look":
+            kind = "look-icons" if "icons" in key else "look-wallpaper" if "wallpaper" in key else "look"
+        if kind in ("bar", "dropdown"):
+            kind = "bar" if any(k.startswith("bar.") for k in keys) else "dropdown"   # bar() does both
+        if kind not in done:
+            done.add(kind)
+            apply(key, data)
+
+
+def apply_all(data, quiet=False):
+    """`settingsctl apply`: everything re-read (after an install or a restore)."""
+    hypr_reload()
+    idle()
+    notifications()
+    look()
+    kitty()
+    sh("pkill", "-USR2", "-x", "waybar")
+    timer()
+    from . import defapps
+    defapps.apply_saved(data)

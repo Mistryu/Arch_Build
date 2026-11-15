@@ -32,16 +32,20 @@ window#waybar {
 #workspaces button.empty  { color: @border; }
 
 #custom-launcher           { color: @accent; font-size: 15px; }
-#idle_inhibitor.activated,
+#custom-quickpanel         { color: @accent; font-size: 15px; padding: 0 12px; }
+#custom-stay-awake.on,
 #custom-notifications.dnd-notification,
 #custom-notifications.dnd-none,
-#privacy,
 #custom-night-light.on     { color: @on; }   /* "something is switched on" */
 #wireplumber.muted,
 #battery.warning           { color: @warning; }
 #battery.critical          { color: @critical; }
 #custom-mode.performance   { color: @on; }       /* "something is switched on" */
 #custom-updates.security   { color: @critical; }   /* an update fixes a known vulnerability */
+#custom-updates.error      { color: @warning; }    /* the check failed (offline): "?" */
+#privacy,
+#privacy-item,
+#custom-camera             { color: @critical; }   /* mic / screen share / camera in use */
 
 tooltip { background: @bg; border: 1px solid @border; }
 tooltip label { font-size: 15px; }   /* bigger calendar and weather details */

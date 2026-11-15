@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# setup: (re)build the settings app's override files, so every app finds the
+# file it loads last (hypridle and hyprsunset log an error for a missing one).
+# Part of modules/settings (README.md). Run by install-config.sh; safe to
+# run again. Changes nothing when nothing was changed in the app.
+set -euo pipefail
+"$(dirname "$(readlink -f "$0")")/settingsctl" apply --files-only
+echo "settings: override files are in ${XDG_CONFIG_HOME:-$HOME/.config}/arch-build/overrides"

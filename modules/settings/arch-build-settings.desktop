@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=System Settings
+Comment=Display, appearance, input, sound, network, power and more (SUPER+CTRL+S)
+Exec=qs ipc call settings open
+Icon=preferences-system
+Categories=Settings;
+Keywords=settings;preferences;config;display;monitor;theme;wallpaper;keyboard;mouse;sound;wifi;bluetooth;power;
+StartupNotify=false

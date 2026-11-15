@@ -1,0 +1,7 @@
+// Bar options the settings app may change (Appearance > Bar). config.jsonc
+// includes the app's override file first and this file second; Waybar keeps
+// the first value it finds, so these are the defaults.
+{
+  "position": "top",
+  "height": 30               // tried 26 and 30 (2026-11-09)
+}

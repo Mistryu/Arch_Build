@@ -43,39 +43,6 @@ for v in 3 4; do
     fi
 done
 
-# Cursor: the same for every app, whatever the theme (Hyprland's is set in
-# config/hypr/env.lua). GTK (gsettings), KDE / Qt (kcminputrc), and apps
-# that only read the "default" cursor theme (~/.icons/default).
-cursor=Breeze_Light size=25
-if command -v gsettings >/dev/null && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
-    gsettings set org.gnome.desktop.interface cursor-theme "$cursor"
-    gsettings set org.gnome.desktop.interface cursor-size  "$size"
-fi
-if command -v kwriteconfig6 >/dev/null; then
-    kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "$cursor"
-    kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize  "$size"
-fi
-mkdir -p "$HOME/.icons/default"
-printf '[Icon Theme]\nInherits=%s\n' "$cursor" > "$HOME/.icons/default/index.theme"
-
-# Interface font (decided 2026-11-09): JetBrains Mono everywhere, like the
-# terminal, bar and menus. GTK (gsettings), KDE (kdeglobals), other Qt apps
-# (qt6ct). Qt stores a font as "family,size,..." (QFont format); qt6ct needs
-# it quoted because of the commas.
-font_family="JetBrainsMono Nerd Font" font_size=10
-qfont="$font_family,$font_size,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
-if command -v gsettings >/dev/null && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
-    gsettings set org.gnome.desktop.interface font-name           "$font_family $font_size"
-    gsettings set org.gnome.desktop.interface document-font-name  "$font_family $font_size"
-    gsettings set org.gnome.desktop.interface monospace-font-name "$font_family $font_size"
-fi
-if command -v kwriteconfig6 >/dev/null; then
-    for key in font fixed menuFont toolBarFont; do
-        kwriteconfig6 --file kdeglobals --group General --key "$key" "$qfont"
-    done
-    kwriteconfig6 --file kdeglobals --group WM --key activeFont "$qfont"
-    qc="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
-    mkdir -p "${qc%/*}"
-    kwriteconfig6 --file "$qc" --group Fonts --key general "\"$qfont\""
-    kwriteconfig6 --file "$qc" --group Fonts --key fixed   "\"$qfont\""
-fi
+# Cursor, interface font, text size: the same for every app, whatever the
+# theme. The values (and the settings app's overrides) are in themectl.
+"$themectl" look

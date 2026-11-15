@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""settingsctl: the one owner of settings changed in the settings app.
+Part of modules/settings (README.md). The app (config/quickshell/apps/Settings)
+only calls this script; without Quickshell you can type the same commands.
+
+  settingsctl get <key>            the value now in effect
+  settingsctl set <key> <value>    change it: saved, override file rebuilt, applied live
+  settingsctl unset <key>          forget the change: the repo default is back
+  settingsctl list                 everything changed on this machine
+  settingsctl keys                 every key with its allowed values
+  settingsctl apply                rebuild all override files and reload the apps
+  settingsctl reset                forget every change (asks first)
+  settingsctl page <name>          JSON for one page of the app (current values + lists)
+  settingsctl change <json>        several keys at once: {"key": value, "key2": null}; null = default.
+                                   Screens, keyboard layout and pointer keys are only TRIED:
+  settingsctl keep | revert        ... keep them (within 15 s) or go back now; no answer = back
+  settingsctl pending              what is on trial and for how long
+  settingsctl system <what> <value>   root-only settings, through polkit (lid, power-key)
+  settingsctl apps <category|mime> <app.desktop>   default app for a file type
+  settingsctl autostart <file.desktop> on|off      an autostart entry (~/.config/autostart)
+
+Where things live (nothing is written into the repo):
+  ~/.config/arch-build/settings.json    only what you changed, one "key": value each
+  ~/.config/arch-build/overrides/       files generated from it; every app loads
+                                        its file LAST, after the repo's defaults
+"""
+import os
+import sys
+
+sys.dont_write_bytecode = True      # no __pycache__ folders inside the repo
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from sctl import cli                # noqa: E402  (after the path line above)
+
+if __name__ == "__main__":
+    sys.exit(cli.main(sys.argv[1:]))

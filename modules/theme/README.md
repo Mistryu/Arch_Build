@@ -97,3 +97,12 @@ change the colours, `themectl set <new-name>`. For Neovim: add the scheme's
 plugin to `config/nvim/lua/plugins/theme.lua` (lazy = true) and put its
 name in the theme's `neovim.lua`; without one, delete that file and the
 theme gets a scheme generated from its palette (mini.base16).
+
+## Cursor, fonts, text size: `themectl look`
+
+Cursor theme and size, the interface font and GTK's text scaling are applied
+by `themectl look` (GTK: gsettings; KDE / Qt: kcminputrc, kdeglobals, qt6ct;
+Hyprland: `hyprctl setcursor`). The defaults are at the top of `themectl`;
+the settings app's choices (`~/.config/arch-build/overrides/look.env`,
+modules/settings) win over them, also for the icon sets and for the
+"from wallpaper" theme (dark / light, which colour).
