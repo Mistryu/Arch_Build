@@ -1,40 +1,187 @@
 #!/usr/bin/env bash
 # wallpaper: pick and set the desktop wallpaper (hyprpaper).
 # Part of the "wallpaper" module (see README.md). Key: SUPER+CTRL+SPACE.
+# This script is the only place that sets the wallpaper: the Quickshell picker
+# (config/quickshell/apps/Wallpaper), the rofi menu and the settings app all
+# end up in `wallpaper set`.
 #
-#   wallpaper              open the picker (rofi, thumbnails)
-#   wallpaper set <file>   set this image now and remember it
+#   wallpaper              open the picker: Quickshell, or rofi without it
+#   wallpaper menu         the rofi picker (the fallback), thumbnails
+#   wallpaper set <file>   set this image now (with the transition) and remember it
+#   wallpaper add <file>   copy an image into ~/Pictures/Wallpapers and set it
+#   wallpaper choose       file dialog ("Select picture..."), then `add`
+#   wallpaper current      path of the current wallpaper
+#   wallpaper list         JSON for the Quickshell picker: [{file, name, thumb}]
+#   wallpaper thumbs       make missing thumbnails, drop the ones of deleted images
+#   wallpaper shader       compile the transition shader if needed, print its path
 #   wallpaper rows         internal: called by rofi (script mode)
 #
 # Wallpapers: ~/Pictures/Wallpapers (not in the repo). The current one is a
-# link at ~/.local/state/wallpaper/current, read by hyprpaper at start.
+# link at ~/.local/state/wallpaper/current, read by hyprpaper at start (and by
+# hyprlock and themectl).
 set -euo pipefail
 
 dir="$(xdg-user-dir PICTURES)/Wallpapers"
 state="$HOME/.local/state/wallpaper"
-thumbs="$HOME/.cache/wallpaper-thumbs"   # small previews, made once per image
+thumbs="$HOME/.cache/wallpaper-thumbs"   # previews for the pickers, made once per image
+fx_cache="$HOME/.cache/wallpaper-fx"     # the compiled transition shader
+# Source of the shader, next to the Quickshell app that draws with it.
+shader_src="$HOME/.config/quickshell/apps/Wallpaper/transition.frag"
 mkdir -p "$state" "$thumbs"
 
+die() { echo "wallpaper: $*" >&2; exit 1; }
+notify() { notify-send -u normal -a Wallpaper "$1" "${2:-}" 2>/dev/null || true; }
+
+# Every image of the wallpaper folder, NUL-separated, sorted by name.
+images() {
+    [[ -d $dir ]] || return 0
+    find -L "$dir" -maxdepth 1 -type f \
+        \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
+        -print0 | sort -z
+}
+
+# ---- Thumbnails ---------------------------------------------------------------
+# One JPEG per image, named "<image file name>.jpg" (the folder is flat, so the
+# name is unique). 960x540, cropped to fill: the size of the picker's big card.
+thumb_of() { printf '%s/%s.jpg' "$thumbs" "${1##*/}"; }
+
+make_thumbs() {
+    local img out pending=()
+    while IFS= read -r -d '' img; do
+        out=$(thumb_of "$img")
+        # Missing, or the image changed after its thumbnail was made.
+        [[ -s $out && ! $img -nt $out ]] || pending+=("$img")
+    done < <(images)
+    if (( ${#pending[@]} )); then
+        # Four at a time. Written to a temporary name and renamed, so a picker
+        # that is open never reads a half-written file.
+        printf '%s\0' "${pending[@]}" | xargs -0 -P 4 -I{} sh -c '
+            out="$1/$(basename "$2").jpg"
+            vipsthumbnail "$2" --size 960x540 --smartcrop centre -o "$out.tmp.jpg[Q=85,strip]" 2>/dev/null \
+                && mv -f "$out.tmp.jpg" "$out" || rm -f "$out.tmp.jpg"' _ "$thumbs" {}
+    fi
+    # Thumbnails of images that are gone (deleted, renamed).
+    local t
+    for t in "$thumbs"/*; do
+        [[ -f $t ]] || continue
+        [[ $t == *.jpg && -f $dir/$(basename "${t%.jpg}") ]] || rm -f -- "$t"
+    done
+}
+
+# JSON for the Quickshell picker.
+list() {
+    make_thumbs
+    local img
+    while IFS= read -r -d '' img; do
+        printf '%s\t%s\n' "$img" "$(thumb_of "$img")"
+    done < <(images) | jq -Rn --arg current "$(readlink -f "$state/current" 2>/dev/null || true)" '
+        { current: $current,
+          images: [ inputs | split("\t")
+                    | { file: .[0], thumb: .[1],
+                        name: (.[0] | split("/") | last | sub("\\.[^.]*$"; "")) } ] }'
+}
+
+# ---- Transition (config/quickshell/apps/Wallpaper/WallpaperFx.qml) ---------------
+# Quickshell draws the change from the old image to the new one on a layer just
+# above hyprpaper. A shader needs to be compiled once (qsb, qt6-shadertools);
+# the result is kept in ~/.cache, never in the repo.
+shader() {
+    local out="$fx_cache/transition.frag.qsb" qsb=/usr/lib/qt6/bin/qsb
+    [[ -f $shader_src ]] || die "no shader source at $shader_src"
+    if [[ ! -s $out || $shader_src -nt $out ]]; then
+        [[ -x $qsb ]] || die "qsb not found (package qt6-shadertools): the wallpaper changes with a plain fade"
+        mkdir -p "$fx_cache"
+        "$qsb" --qt6 -o "$out.tmp" "$shader_src" >&2 || { rm -f "$out.tmp"; die "the shader did not compile"; }
+        mv -f "$out.tmp" "$out"
+    fi
+    echo "$out"
+}
+
+# Ask the transition layer something; empty when Quickshell isn't running.
+fx() { timeout 2 qs ipc call wallpaperfx "$@" 2>/dev/null || true; }
+
 set_wallpaper() {
-    local file
-    file=$(realpath "$1")
-    [[ -f $file ]] || { echo "No such file: $1" >&2; exit 1; }
+    local file old
+    file=$(realpath -- "$1")
+    [[ -f $file ]] || die "no such file: $1"
+
+    # One change at a time: a second `set` waits for the first to finish.
+    # Private runtime folder only: in /tmp a planted link could make this
+    # open (and empty) another of your files.
+    exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/wallpaper-set.lock" && flock 9
+
+    old=$(readlink -f "$state/current" 2>/dev/null || true)
     ln -sfn "$file" "$state/current"
-    # Live switch; empty monitor = all monitors. If hyprpaper isn't running,
+
+    # Start the transition: the layer loads both images and covers the screen
+    # with the OLD one, so hyprpaper can switch underneath without being seen.
+    # Wait (3 s at most) until it says the screen is covered.
+    local with_fx=0 i
+    if [[ -n $old && -f $old && $old != "$file" && $(fx play "$old" "$file") == ok ]]; then
+        with_fx=1
+        for (( i = 0; i < 60; i++ )); do
+            case "$(fx state)" in
+                covered) break ;;
+                loading) sleep 0.05 ;;
+                *) with_fx=0; break ;;    # gave up (image didn't load) or Quickshell went away
+            esac
+        done
+    fi
+
+    # Switch hyprpaper; empty monitor = all monitors. If it isn't running,
     # say so: the choice is still saved for its next start.
     if ! hyprctl hyprpaper wallpaper ",$file,cover" >/dev/null 2>&1; then
-        notify-send -u normal "Wallpaper saved, not shown" \
+        notify "Wallpaper saved, not shown" \
             "hyprpaper isn't running. Check: systemctl --user status hyprpaper"
     fi
-    # Theme "from wallpaper" (modules/theme): recolour everything to match.
+    # Tell the layer the new image is underneath: it leaves when its animation ends.
+    (( with_fx )) && fx swapped >/dev/null
+
+    # Theme "from wallpaper" (modules/theme): recolour everything to match,
+    # while the transition is still running.
     local themectl="$HOME/.local/bin/themectl"
     if [[ -x $themectl && $("$themectl" current 2>/dev/null) == wallpaper ]]; then
-        "$themectl" wallpaper "$file" >/dev/null \
-            || notify-send -u normal "Theme not updated" "themectl wallpaper failed"
+        "$themectl" wallpaper "$file" >/dev/null 9>&- \
+            || notify "Theme not updated" "themectl wallpaper failed"
     fi
 }
 
+# Copy an image from anywhere into the wallpaper folder, then set it.
+add() {
+    local src dest name stem ext n=1
+    src=$(realpath -- "$1")
+    [[ -f $src ]] || die "no such file: $1"
+    # A real image, whatever its name says (vipsheader reads the file's header).
+    vipsheader "$src" >/dev/null 2>&1 || { notify "Not a picture" "${src##*/} can't be read as an image"; die "not an image: $src"; }
+    mkdir -p "$dir"
+    name=${src##*/}
+    dest="$dir/$name"
+    if [[ $(dirname "$src") != "$(realpath "$dir")" ]]; then
+        # Same name already there with other content: keep both (name-2.jpg, ...).
+        stem=${name%.*}; ext=${name##*.}
+        while [[ -e $dest ]] && ! cmp -s "$src" "$dest"; do
+            n=$(( n + 1 )); dest="$dir/$stem-$n.$ext"
+        done
+        [[ -e $dest ]] || cp -- "$src" "$dest"
+    fi
+    set_wallpaper "$dest"
+}
+
+# "Select picture...": the desktop's file dialog, then add + set.
+choose() {
+    local file
+    # pick-file prints the chosen path; nothing (exit 1) when cancelled.
+    file=$("$(dirname "$(realpath "$0")")/pick-file" "Select a wallpaper") || exit 0
+    [[ -n $file ]] && add "$file"
+}
+
+# The picker: the Quickshell one when Quickshell answers, else rofi.
 picker() {
+    timeout 2 qs ipc call wallpaper toggle >/dev/null 2>&1 || menu
+}
+
+menu() {
+    make_thumbs
     rofi -show wallpaper -modes "wallpaper:$0 rows" -show-icons \
         -theme-str 'window { location: southeast; anchor: southeast; width: 480px;
                              x-offset: -12px; y-offset: -12px; }
@@ -49,20 +196,23 @@ rows() {
         exit 0                                 # no output = rofi closes
     fi
     printf '\0prompt\x1fWallpaper\n\0no-custom\x1ftrue\n'
-    local img name thumb
+    local img name
     while IFS= read -r -d '' img; do
-        name=$(basename "$img")
-        thumb="$thumbs/$(sha1sum <<<"$img" | cut -c1-16).png"
-        [[ -s $thumb ]] || vipsthumbnail "$img" --size 256x -o "$thumb" 2>/dev/null || thumb=""
-        printf '%s\0info\x1f%s\x1ficon\x1f%s\n' "${name%.*}" "$img" "$thumb"
-    done < <(find -L "$dir" -maxdepth 1 -type f \
-                \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
-                -print0 | sort -z)
+        name=${img##*/}
+        printf '%s\0info\x1f%s\x1ficon\x1f%s\n' "${name%.*}" "$img" "$(thumb_of "$img")"
+    done < <(images)
 }
 
 case "${1:-}" in
-    "")   picker ;;
-    set)  set_wallpaper "${2:?usage: wallpaper set <file>}" ;;
-    rows) rows ;;
-    *)    echo "Usage: $(basename "$0") [set <file>]" >&2; exit 1 ;;
+    "")      picker ;;
+    menu)    menu ;;
+    set)     set_wallpaper "${2:?usage: wallpaper set <file>}" ;;
+    add)     add "${2:?usage: wallpaper add <file>}" ;;
+    choose)  choose ;;
+    current) readlink -f "$state/current" ;;
+    list)    list ;;
+    thumbs)  make_thumbs ;;
+    shader)  shader ;;
+    rows)    rows ;;
+    *)       echo "Usage: $(basename "$0") [menu | set <file> | add <file> | choose | current | list | thumbs | shader]" >&2; exit 1 ;;
 esac

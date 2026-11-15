@@ -12,6 +12,9 @@ Item {
     property string wallpaper: "" // image path
     property string themeName: ""
     property string fontFamily: "JetBrainsMono Nerd Font"
+    // The theme menu shows this in a slanted frame that cuts the top left and
+    // bottom right corners: how far (in the 1920-wide drawing) to stay away.
+    property real cornerCut: 0
 
     function col(key) { return root.c[key] || "#808080" }
     // One coloured piece of a line (rich text).
@@ -44,7 +47,7 @@ Item {
             color: root.col("darker_background")
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: root.col("border") }
             Row {
-                x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 22
+                x: 14 + root.cornerCut; anchors.verticalCenter: parent.verticalCenter; spacing: 22
                 Text { text: ""; color: root.col("accent"); font.family: root.fontFamily; font.pixelSize: 17 }
                 Repeater {
                     model: 5
@@ -151,7 +154,7 @@ Item {
 
         // ---- Notification ----------------------------------------------------
         Rectangle {
-            x: 1920 - 520; y: 1080 - 150; width: 500; height: 120
+            x: 1920 - 520 - root.cornerCut; y: 1080 - 150; width: 500; height: 120
             color: root.col("background")
             border.width: 2; border.color: root.col("border")
             Column {
