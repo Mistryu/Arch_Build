@@ -6,7 +6,7 @@ using the **camera**, in red, in two places:
 | Where | What |
 |---|---|
 | Bar, centre | Waybar's own `privacy` module (mic, screen share; from Pipewire) and `custom/camera` (this script). Hover: which app. Hidden while nothing is in use. |
-| Quick panel (SUPER+A) | a red bar under the clock: "Microphone: <app>", "Screen shared with: <app>", "Camera: <app>". Click: pavucontrol's Recording tab (which app, which mic; mute it there). |
+| Quick panel (SUPER+A) | a red bar under the clock: "Microphone: <app>", "Screen shared with: <app>", "Camera: <app>". Click: the settings app's Sound page, "Apps using the microphone" (which app, mic; mute it there). |
 
 | File | Linked to | What |
 |---|---|---|

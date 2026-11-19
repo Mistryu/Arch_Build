@@ -20,7 +20,7 @@ hyprpolkitagent, cliphist, matugen, Brave (the browser itself).
 |---|---|---|---|
 | Notifications | `swaync` (for now) | `mako`, Quickshell | Revisit with the Quickshell sidebar |
 | Launcher / menus | `hyprlauncher` + `rofi` (comparing) | `fuzzel` | Before the launcher button on the bar |
-| Audio mixer | `pavucontrol` | `hyprpwcenter`, own Quickshell panel | Any time |
+| Audio mixer | own Quickshell panel: Settings > Sound (2026-11-15); `pavucontrol` = fallback without Quickshell | `hyprpwcenter` | Any time |
 | Network UI | `nm-applet` + `nm-connection-editor` (for now) | own Quickshell panel | Later, with Quickshell |
 | Bluetooth UI | `blueman` (for now) | own Quickshell panel | Later, with Quickshell |
 | Screenshot editor | `satty` | `swappy` | Any time |
