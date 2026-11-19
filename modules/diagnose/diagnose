@@ -1,0 +1,322 @@
+#!/usr/bin/env bash
+# diagnose: "what is missing / what won't start?" A read-only report on this
+# build. Part of modules/diagnose (README.md). Idea from pocket-dots.
+#
+#   diagnose             problems and warnings, one summary line per section
+#   diagnose -v          also every check that passed
+#   diagnose <section>   only: session units services quickshell packages
+#                        links portals disk    (several can be named)
+#
+# It changes NOTHING: it only asks (systemctl, hyprctl, pacman -Q, readlink,
+# df), never uses sudo, and never goes online.
+# Exit code: 0 = no problems (warnings allowed), 1 = at least one problem (✗).
+set -uo pipefail          # no -e: a failing check is a result, not a crash
+
+# The repo: this script is linked into ~/.local/bin from modules/diagnose/.
+REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+INSTALLER="$REPO/install-config.sh"
+PKG_FILE="$REPO/packages.txt"
+
+VERBOSE=false
+SECTIONS=()
+for arg in "$@"; do
+    case $arg in
+        -v|--verbose) VERBOSE=true ;;
+        -h|--help)    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        session|units|services|quickshell|packages|links|portals|disk) SECTIONS+=("$arg") ;;
+        *) echo "diagnose: unknown argument: $arg (see diagnose --help)" >&2; exit 2 ;;
+    esac
+done
+wanted() { (( ${#SECTIONS[@]} == 0 )) || [[ " ${SECTIONS[*]} " == *" $1 "* ]]; }
+
+# Colours only on a terminal (and not with NO_COLOR, https://no-color.org).
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+    R=$'\e[1;31m' G=$'\e[1;32m' Y=$'\e[1;33m' M=$'\e[1;35m' D=$'\e[2m' N=$'\e[0m'
+else
+    R="" G="" Y="" M="" D="" N=""
+fi
+
+problems=0 warnings=0 passed=0      # totals
+sec_bad=0 sec_ok=0                  # this section
+
+section() { end_section; current=$1; sec_bad=0; sec_ok=0; printf '\n%s==> %s%s\n' "$M" "$1" "$N"; }
+# One green line when a whole section passed and -v is off.
+end_section() {
+    [[ -n ${current:-} ]] || return 0
+    if (( sec_bad == 0 )) && ! $VERBOSE; then
+        printf ' %s✓%s %s\n' "$G" "$N" "all $sec_ok checks passed"
+    fi
+}
+ok()   { passed=$((passed + 1)); sec_ok=$((sec_ok + 1)); if $VERBOSE; then printf ' %s✓%s %s\n' "$G" "$N" "$*"; fi; }
+warn() { warnings=$((warnings + 1)); sec_bad=$((sec_bad + 1)); printf ' %s!%s %s\n' "$Y" "$N" "$*"; }
+bad()  { problems=$((problems + 1)); sec_bad=$((sec_bad + 1)); printf ' %s✗%s %s\n' "$R" "$N" "$*"; }
+hint() { printf '   %s%s%s\n' "$D" "$*" "$N"; }      # how to look closer / fix
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# The entries of a bash array in install-config.sh, e.g. LINKS or USER_UNITS,
+# without comments. The installer is only READ as text, never run.
+installer_array() {
+    awk -v name="$1" '
+        $0 ~ "^" name "=\\(" { inside = 1; sub(/^[^(]*\(/, "") }
+        inside {
+            line = $0
+            sub(/#.*/, "", line)                    # comments may hold brackets
+            done = (line ~ /\)[ \t]*$/)             # the closing bracket
+            gsub(/[()"]/, "", line)
+            n = split(line, words, /[ \t]+/)
+            for (i = 1; i <= n; i++) if (words[i] != "") print words[i]
+            if (done) exit
+        }' "$INSTALLER"
+}
+
+
+# =============================================================================
+#  Session: Hyprland, its config, the GPU
+# =============================================================================
+check_session() {
+    section "Session"
+    if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || ! hyprctl version >/dev/null 2>&1; then
+        warn "not inside a running Hyprland session: Hyprland checks skipped"
+        return
+    fi
+    ok "Hyprland answers ($(hyprctl version | sed -n '1s/ built.*//p'))"
+
+    # `hyprctl configerrors` prints nothing when the config is clean.
+    local errors
+    errors=$(hyprctl configerrors 2>/dev/null | sed '/^[[:space:]]*$/d')
+    if [[ -z $errors ]]; then ok "Hyprland config: no errors"
+    else
+        bad "Hyprland config has errors (hyprctl configerrors):"
+        sed 's/^/     /' <<<"$errors" | head -n 8
+    fi
+
+    # Software rendering (llvmpipe) makes everything slow; in the VM it means
+    # 3D acceleration did not come up (extras/vm-tweaks.md).
+    local log="${XDG_RUNTIME_DIR:-}/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log" renderer=""
+    [[ -r $log ]] && renderer=$(grep -m1 'Renderer:' "$log" | sed 's/.*Renderer: *//')
+    case ${renderer,,} in
+        "")          warn "GPU renderer unknown (no 'Renderer:' line in the Hyprland log)" ;;
+        *llvmpipe*|*softpipe*|*swrast*)
+                     warn "software rendering ($renderer): the desktop will be slow"
+                     hint "VM: shut it down completely and start it again (extras/vm-tweaks.md)" ;;
+        *)           ok "GPU renderer: $renderer" ;;
+    esac
+
+    if [[ ${XDG_SESSION_TYPE:-} == wayland ]]; then ok "session type: wayland"
+    else warn "XDG_SESSION_TYPE is '${XDG_SESSION_TYPE:-unset}', expected wayland"; fi
+    if systemctl --user is-active --quiet graphical-session.target; then ok "graphical-session.target is active (uwsm)"
+    else bad "graphical-session.target is not active: the session was not started through uwsm, user services won't start"; fi
+}
+
+
+# =============================================================================
+#  Failed units (system and user)
+# =============================================================================
+check_units() {
+    section "Failed units"
+    local scope failed
+    for scope in --system --user; do
+        failed=$(systemctl "$scope" --failed --no-legend --plain 2>/dev/null | awk '{print $1}')
+        if [[ -z $failed ]]; then ok "no failed ${scope#--} units"; continue; fi
+        while read -r unit; do
+            bad "failed ${scope#--} unit: $unit"
+            hint "systemctl $scope status $unit    journalctl $scope -b -u $unit"
+        done <<<"$failed"
+    done
+}
+
+
+# =============================================================================
+#  The desktop's own services (USER_UNITS of install-config.sh)
+# =============================================================================
+check_services() {
+    section "Desktop services"
+    local unit state
+    while read -r unit; do
+        if ! systemctl --user cat "$unit" >/dev/null 2>&1; then
+            bad "$unit: no such user unit (package or link missing)"
+            continue
+        fi
+        systemctl --user is-enabled --quiet "$unit" 2>/dev/null \
+            || warn "$unit is not enabled: it won't start at the next login (./install-config.sh)"
+        state=$(systemctl --user is-active "$unit" 2>/dev/null)
+        if [[ $state == active ]]; then ok "$unit is running"
+        else
+            bad "$unit is $state"
+            hint "journalctl --user -b -u $unit | tail"
+        fi
+    done < <(installer_array USER_UNITS)
+
+    # The polkit agent asks for the password when an app needs root; without
+    # it such apps fail silently.
+    if pgrep -u "$UID" -f 'hyprpolkitagent|polkit-.*agent' >/dev/null; then ok "a polkit agent is running"
+    else bad "no polkit agent is running (hyprpolkitagent.service)"; fi
+}
+
+
+# =============================================================================
+#  Quickshell (own panels and apps; non-critical, each has a fallback)
+# =============================================================================
+check_quickshell() {
+    section "Quickshell"
+    if ! have qs; then bad "quickshell is not installed"; return; fi
+    if ! systemctl --user is-active --quiet quickshell.service; then
+        bad "quickshell.service is not running (its apps fall back: config/quickshell/README.md)"
+        hint "journalctl --user -b -u quickshell | tail"
+        return
+    fi
+    ok "quickshell.service is running"
+    if timeout 5 qs ipc show >/dev/null 2>&1; then ok "answers IPC calls (qs ipc show)"
+    else bad "does not answer IPC calls: keys that open its apps do nothing"; fi
+
+    # Errors of this instance's log. A QML error usually means one app did
+    # not load. (Colour codes removed before matching.)
+    local log errors
+    log=$(timeout 5 qs log 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+    errors=$(grep -E '^\s*(ERROR|CRITICAL|FATAL)\b|\.qml[:[][0-9]+.*(Error|is not a type|is not defined|Cannot assign|Unable to assign)' <<<"$log" | sort -u)
+    if [[ -z $errors ]]; then ok "no errors in its log (qs log)"
+    else
+        bad "$(wc -l <<<"$errors") different error(s) in its log (qs log); the last:"
+        tail -n 5 <<<"$errors" | cut -c1-200 | sed 's/^ */     /'
+    fi
+}
+
+
+# =============================================================================
+#  Packages: packages.txt against what is installed
+# =============================================================================
+# Entries of one stage, as "name" / "aur:name" / "flatpak:id".
+stage_entries() {
+    awk -v want="$1" '
+        { sub(/#.*/, "") }
+        $1 == "@stage" { stage = $2; next }
+        stage == want { for (i = 1; i <= NF; i++) print $i }' "$PKG_FILE"
+}
+check_packages() {
+    section "Packages (packages.txt)"
+    # Stages that should be installed by now: the Arch installer's, stage 1's,
+    # and install-config.sh's STAGES. Later stages are only counted.
+    local installed_stages=" system base $(installer_array STAGES | tr '\n' ' ')"
+    local stage entry name missing total
+    while read -r stage; do
+        missing=() total=0
+        while read -r entry; do
+            total=$((total + 1))
+            case $entry in
+                flatpak:*) name=${entry#flatpak:}
+                           have flatpak && flatpak info "$name" >/dev/null 2>&1 || missing+=("$entry") ;;
+                *)         name=${entry#aur:}       # pacman -Q knows AUR packages too
+                           pacman -Q "$name" >/dev/null 2>&1 || missing+=("$name") ;;
+            esac
+        done < <(stage_entries "$stage")
+        if (( ${#missing[@]} == 0 )); then
+            ok "stage $stage: all $total installed"
+        elif [[ $installed_stages == *" $stage "* ]]; then
+            bad "stage $stage: ${#missing[@]} of $total not installed: ${missing[*]}"
+            hint "install them with ./install-base.sh (base) or ./install-config.sh"
+        else
+            ok "stage $stage: no installer yet, $(( total - ${#missing[@]} )) of $total installed"
+        fi
+    done < <(awk '$1 == "@stage" { print $2 }' "$PKG_FILE")
+}
+
+
+# =============================================================================
+#  Links: LINKS of install-config.sh, and dead links in ~/.local/bin
+# =============================================================================
+check_links() {
+    section "Config links"
+    local entry src dest target
+    while read -r entry; do
+        src="$REPO/${entry%%|*}"
+        dest="${entry#*|}"; dest="${dest//\$HOME/$HOME}"
+        if [[ ! -e $src ]]; then
+            bad "missing in the repo: ${entry%%|*}"
+        elif [[ -L $dest && $(readlink "$dest") == "$src" ]]; then
+            ok "${dest/#$HOME/\~} -> ${entry%%|*}"
+        elif [[ -L $dest ]]; then
+            target=$(readlink "$dest")
+            if [[ -e $dest ]]; then warn "${dest/#$HOME/\~} links somewhere else: $target"
+            else bad "${dest/#$HOME/\~} is a dead link (to $target)"; fi
+        elif [[ -e $dest ]]; then
+            warn "${dest/#$HOME/\~} is a real file / folder, not a link to the repo"
+        else
+            bad "${dest/#$HOME/\~} is missing (run ./install-config.sh)"
+        fi
+    done < <(installer_array LINKS)
+
+    # Scripts are linked into ~/.local/bin: a dead link there is a key that does nothing.
+    while read -r dest; do
+        bad "${dest/#$HOME/\~} is a dead link (to $(readlink "$dest"))"
+    done < <(find "$HOME/.local/bin" "$HOME/.config/systemd/user" -maxdepth 1 -xtype l 2>/dev/null)
+}
+
+
+# =============================================================================
+#  Portals (file dialogs, screen sharing)
+# =============================================================================
+check_portals() {
+    section "Portals"
+    local pkg
+    for pkg in xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk; do
+        if pacman -Q "$pkg" >/dev/null 2>&1; then ok "$pkg is installed"
+        else bad "$pkg is not installed"; fi
+    done
+    # The portal starts on first use (D-Bus activation), so "not running yet"
+    # is normal; a FAILED portal unit is caught under "Failed units".
+    if busctl --user status org.freedesktop.portal.Desktop >/dev/null 2>&1; then
+        ok "the portal service is on the session bus"
+    else
+        warn "the portal service is not running yet (it starts when an app first needs it)"
+    fi
+    case ${XDG_CURRENT_DESKTOP:-} in
+        *Hyprland*) ok "XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP (portals pick the Hyprland backend)" ;;
+        *)          warn "XDG_CURRENT_DESKTOP is '${XDG_CURRENT_DESKTOP:-unset}': portals may pick the wrong backend" ;;
+    esac
+}
+
+
+# =============================================================================
+#  Disk space
+# =============================================================================
+check_disk() {
+    section "Disk space"
+    local mount fs used avail seen=" "
+    for mount in / /home /boot "${XDG_RUNTIME_DIR:-/run/user/$UID}"; do
+        [[ -d $mount ]] || continue
+        read -r fs used avail < <(df --output=source,pcent,avail -h "$mount" 2>/dev/null | tail -n 1)
+        # / and /home are often the same file system (btrfs subvolumes): once is enough.
+        [[ $seen == *" $fs "* ]] && continue
+        seen+="$fs "
+        used=${used%\%}
+        [[ $used =~ ^[0-9]+$ ]] || continue
+        if   (( used >= 95 )); then bad  "$mount is $used % full ($avail free)"
+        elif (( used >= 85 )); then warn "$mount is $used % full ($avail free)"
+        else ok "$mount: $used % used, $avail free"; fi
+    done
+}
+
+
+# =============================================================================
+[[ -r $INSTALLER && -r $PKG_FILE ]] || { echo "diagnose: can't find the repo (looked in $REPO)" >&2; exit 2; }
+wanted session    && check_session
+wanted units      && check_units
+wanted services   && check_services
+wanted quickshell && check_quickshell
+wanted packages   && check_packages
+wanted links      && check_links
+wanted portals    && check_portals
+wanted disk       && check_disk
+end_section
+
+printf '\n'
+if (( problems > 0 )); then
+    printf '%s✗ %d problem(s)%s, %d warning(s), %d checks passed\n' "$R" "$problems" "$N" "$warnings" "$passed"
+    exit 1
+fi
+if (( warnings > 0 )); then
+    printf '%s! no problems, %d warning(s)%s, %d checks passed\n' "$Y" "$warnings" "$N" "$passed"
+else
+    printf '%s✓ everything fine%s: %d checks passed\n' "$G" "$N" "$passed"
+fi
+exit 0
