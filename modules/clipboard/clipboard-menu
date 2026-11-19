@@ -3,6 +3,7 @@
 # Part of the "clipboard" module (see README.md). Key: SUPER+CTRL+V.
 #
 #   clipboard-menu         open the picker
+#   clipboard-menu filter TEXT   open it with TEXT already typed (launcher prefix "#")
 #   clipboard-menu rows    internal: called by rofi (script mode)
 set -euo pipefail
 
@@ -10,7 +11,7 @@ set -euo pipefail
 # Uses rofi's script mode: rofi stays open and calls this script again after
 # each action, so deleting an entry just refreshes the list in place.
 clipboard() {
-    rofi -show clipboard -modes "clipboard:$0 rows" -show-icons \
+    rofi -show clipboard -modes "clipboard:$0 rows" -show-icons -filter "${1:-}" \
         -kb-remove-char-forward 'Control+d' -kb-delete-entry 'Delete' -kb-custom-1 'Alt+Delete' \
         -theme-str 'window { location: southeast; anchor: southeast; width: 480px;
                              x-offset: -12px; y-offset: -12px; }
@@ -62,7 +63,8 @@ clipboard_rows() {
 }
 
 case "${1:-}" in
-    "")   clipboard ;;
+    "")     clipboard ;;
+    filter) clipboard "${2:-}" ;;
     rows) clipboard_rows ;;
-    *)    echo "Usage: $(basename "$0") [rows]" >&2; exit 1 ;;
+    *)    echo "Usage: $(basename "$0") [filter TEXT|rows]" >&2; exit 1 ;;
 esac

@@ -5,6 +5,7 @@
 #   screenshot region   freeze the screen, crop in satty (adjustable)  (PRINT)
 #   screenshot screen   whole focused monitor -> clipboard            (SHIFT+PRINT)
 #   screenshot window   click a window -> clipboard                   (CTRL+PRINT)
+#   screenshot ocr      drag an area, read its text -> clipboard      (CTRL+SHIFT+PRINT)
 #
 # Nothing is saved by default. The last shot is kept in RAM only
 # ($XDG_RUNTIME_DIR, gone at logout) so the notification's "Edit" button can
@@ -53,6 +54,30 @@ case "${1:-}" in
         area=$(pick_window) || exit 0
         grim -g "$area" "$last"
         copy_and_notify ;;
+    ocr)
+        # Text recognition (OCR) stays on this computer: tesseract is a local
+        # program, nothing is uploaded. The picture goes through a pipe (never
+        # written to disk); only the text ends up in the clipboard.
+        # Languages: tesseract language codes joined with "+", e.g. "eng+pol".
+        # Each needs its package (tesseract-data-pol, ...); see README.md.
+        langs=${SCREENSHOT_OCR_LANGS:-eng}
+        area=$(slurp) || exit 0                       # Esc cancels
+        # --psm 6: treat the area as one block of text (works well for the
+        # short snippets people select).
+        if ! text=$(grim -g "$area" - | tesseract stdin stdout -l "$langs" --psm 6 2>/dev/null); then
+            notify-send -a Screenshot -u critical "OCR failed" \
+                "Is tesseract and its language data installed? (languages: $langs)"
+            exit 1
+        fi
+        # $(...) already dropped trailing newlines; drop blank lines at the top.
+        # Nothing found = say so and leave the clipboard alone.
+        text=$(printf '%s\n' "$text" | sed '/./,$!d')
+        if [[ -z ${text//[[:space:]]/} ]]; then
+            notify-send -a Screenshot "No text found" "Try a bigger area, or larger text."
+            exit 0
+        fi
+        printf '%s' "$text" | wl-copy
+        notify-send -a Screenshot "Text copied ($(wc -w <<<"$text") words)" "${text:0:200}" ;;
     *)
-        echo "Usage: $(basename "$0") region|screen|window" >&2; exit 1 ;;
+        echo "Usage: $(basename "$0") region|screen|window|ocr" >&2; exit 1 ;;
 esac

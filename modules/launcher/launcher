@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# launcher: the app launcher and its extra menus (rofi). Part of the
+# "launcher" module (see README.md next to this file).
+#
+#   launcher               app launcher (SUPER+SPACE); prefixes switch menus
+#   launcher calc [expr]   calculator: Enter copies the result (SUPER+CTRL+C)
+#   launcher windows [t]   window switcher, all workspaces (SUPER+CTRL+W)
+#   launcher clipboard [t] clipboard history (same as SUPER+CTRL+V)
+#   launcher actions [t]   system actions: lock, settings, themes, ...
+#   launcher run CMD...    internal: rofi calls this for what you launch
+#
+# Prefixes (type one first in the app launcher, then Enter):
+#   =  calculator    @  windows    #  clipboard    >  actions
+# Rofi cannot switch modes by itself while you type. The trick: the launcher
+# tells rofi to start every command through "launcher run". A prefix text
+# matches no app, so Enter "runs" it as a command; `run` sees the prefix and
+# opens the right menu with the rest of the text as its search. Everything
+# else is passed on unchanged to `uwsm app --`, so plain app search is the
+# same as before.
+#
+# Menu keys (Ctrl+j/k, arrows, Enter, Esc) come from config/rofi/config.rasi.
+set -euo pipefail
+
+self=$(readlink -f "$0")
+bin="$HOME/.local/bin"
+
+# --- App launcher ----------------------------------------------------------
+apps() {
+    exec rofi -show drun -run-command "$self run {cmd}" \
+        -theme-str 'entry { placeholder: "Search   (= calc   @ windows   # clipboard   > actions)"; }'
+}
+
+# --- Prefix dispatcher ------------------------------------------------------
+# Called by rofi with the typed command (or the chosen app's Exec line).
+run() {
+    local text="$*" mode=""
+    case $text in
+        =*)   mode=calc ;;
+        @*)   mode=windows ;;
+        '#'*) mode=clipboard ;;
+        '>'*) mode=actions ;;
+        *)    exec uwsm app -- "$@" ;;          # a normal app: as before
+    esac
+    local rest=${text:1}
+    rest=${rest# }                              # "= 2+2" and "=2+2" both work
+    # Open the menu a moment later, detached: the launcher's own rofi window
+    # must be gone first. A new rofi started at once can lose the keyboard.
+    setsid -f bash -c 'sleep 0.2; exec "$@"' _ "$self" "$mode" "$rest" >/dev/null 2>&1
+}
+
+# --- Calculator (rofi-calc + libqalculate) ----------------------------------
+# Type a sum ("2+2", "15% of 80", "5 km in miles", "sqrt(2)"). Enter copies
+# the result to the clipboard (wl-copy). Results never leave the computer
+# (currency rates are the one exception: qalc may refresh them on its own).
+calc() {
+    exec rofi -show calc -modi calc -no-show-match -no-sort -filter "${1:-}" \
+        -calc-command "echo -n '{result}' | wl-copy" \
+        -theme-str 'entry { placeholder: "Calculate, Enter copies the result"; } listview { lines: 6; }'
+}
+
+# --- Window switcher ---------------------------------------------------------
+# Own small menu on top of `hyprctl clients` (rofi's window mode needs X11
+# window lists). Shows every window of every workspace, most recent first,
+# with its app icon; Enter focuses it (and goes to its workspace).
+windows() {
+    local json idx addr
+    json=$(hyprctl -j clients | jq -c '[.[] | select(.mapped)] | sort_by(.focusHistoryID)')
+    [[ $json == "[]" ]] && exit 0
+    # One row per window: "class - title   [workspace]", then \0icon\x1f<class>
+    # (rofi row option: the icon comes from the icon theme by app class).
+    idx=$(jq -j '.[] | "\(.class)  -  \(.title | gsub("\n"; " "))   [\(.workspace.name)]\u0000icon\u001f\(.class | ascii_downcase)\n"' <<<"$json" \
+        | rofi -dmenu -i -show-icons -no-custom -format i -p Windows -filter "${1:-}" \
+              -theme-str 'entry { placeholder: "Switch to a window"; }') || exit 0
+    [[ -n $idx ]] || exit 0
+    addr=$(jq -r ".[$idx].address" <<<"$json")
+    hyprctl dispatch "hl.dsp.focus({ window = 'address:$addr' })" >/dev/null
+}
+
+# --- System actions ---------------------------------------------------------
+# label|command. Commands are fixed here (never built from typed text).
+actions() {
+    local items=(
+        "Lock screen|$bin/lock-screen"
+        "Power menu|$bin/power-menu"
+        "Settings|qs ipc call settings open"
+        "Theme menu|qs ipc call themes toggle"
+        "Wallpaper picker|$bin/wallpaper"
+        "Quick panel|qs ipc call quickpanel toggle"
+        "Cheat sheet (shortcuts)|qs ipc call cheatsheet toggle"
+        "Night light on / off|$bin/night-light toggle"
+        "Read text from the screen (OCR)|$bin/screenshot ocr"
+        "Screenshot: area|$bin/screenshot region"
+    )
+    local choice item
+    choice=$(printf '%s\n' "${items[@]%%|*}" \
+        | rofi -dmenu -i -no-custom -format i -p Actions -filter "${1:-}" \
+              -theme-str 'entry { placeholder: "Do something"; } listview { lines: 10; }') || exit 0
+    [[ -n $choice ]] || exit 0
+    item=${items[$choice]}
+    setsid -f sh -c "${item#*|}" >/dev/null 2>&1
+}
+
+case "${1:-}" in
+    "")        apps ;;
+    run)       shift; run "$@" ;;
+    calc)      calc "${2:-}" ;;
+    windows)   windows "${2:-}" ;;
+    clipboard) exec "$bin/clipboard-menu" filter "${2:-}" ;;
+    actions)   actions "${2:-}" ;;
+    *)         sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

@@ -15,7 +15,8 @@ Links are made by `install-config.sh`; keys are in `config/hypr/bindings.lua`.
 ## Packages
 
 `grim` (takes the shot), `slurp` (pick an area), `satty` (annotate),
-`wl-clipboard` (copy), `libnotify` (notification), `jq`; all in
+`wl-clipboard` (copy), `libnotify` (notification), `jq`, `tesseract` +
+`tesseract-data-eng` (OCR); all in
 `packages.txt` (`@stage base`).
 
 ## Keys and flow
@@ -25,6 +26,21 @@ Links are made by `install-config.sh`; keys are in `config/hypr/bindings.lua`.
 | PRINT | `screenshot region` | The screen freezes and opens in satty with the **crop** tool: drag a frame, then **move it or pull its handles** (like KDE Spectacle). Enter = copy, Ctrl+S = save, Esc = cancel. |
 | SHIFT+PRINT | `screenshot screen` | The whole focused monitor. Copied; notification with **Edit**. |
 | CTRL+PRINT | `screenshot window` | Click a window. Copied; notification with **Edit**. |
+| CTRL+SHIFT+PRINT | `screenshot ocr` | Drag an area: the text in it is read (OCR) and copied; the notification shows a preview. |
+
+### OCR (`screenshot ocr`)
+
+Runs **locally** with `tesseract`: the picture goes through a pipe, never to
+disk, nothing leaves the computer. Only the text lands in the clipboard (so
+also in the clipboard history, which is wiped at login; the notification
+preview stays in swaync's in-memory history).
+
+Languages: English is installed (`tesseract-data-eng`). To add one, install its
+package (`pacman -S tesseract-data-pol`, list: `pacman -Ss tesseract-data`) and
+set the codes joined with `+`, e.g. `SCREENSHOT_OCR_LANGS=eng+pol` in
+`config/uwsm/env` (`export SCREENSHOT_OCR_LANGS=eng+pol`), then log in again.
+More languages = slower and a bit less exact, so list only what you use.
+Best results: dark text on a light background (or the reverse), text not tiny.
 
 **Nothing is saved by default.** The last shot is kept at
 `$XDG_RUNTIME_DIR/screenshot/last.png` (RAM, only readable by you, gone at
@@ -52,4 +68,4 @@ journalctl --user -b | grep -i -E 'satty|slurp|grim'
 ## Decided against (for now)
 
 - Saving every screenshot: rarely needed; Ctrl+S in satty when wanted.
-- Screen recording: may join later as `screenshot record`.
+- Screen recording: done with OBS instead (not part of this repo).

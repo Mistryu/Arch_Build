@@ -9,6 +9,14 @@ configuration {
     run-command:         "uwsm app -- {cmd}";
     drun-display-format: "{name}";
     font:                "JetBrainsMono Nerd Font 12";
+
+    /* Vim keys next to the arrows in every menu: Ctrl+j / Ctrl+k = down / up.
+       rofi's defaults use Ctrl+j to accept and Ctrl+k to delete to the end of
+       the line, so those two are moved out of the way (Enter still accepts). */
+    kb-accept-entry:     "Control+m,Return,KP_Enter";
+    kb-row-down:         "Down,Control+n,Control+j";
+    kb-row-up:           "Up,Control+p,Control+k";
+    kb-remove-to-eol:    "Control+Shift+k";
 }
 
 @theme "~/.config/rofi/theme.rasi"
