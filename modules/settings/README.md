@@ -12,6 +12,7 @@ script, so everything also works from a terminal when Quickshell is down.
 | `sctl/live.py` | | applies a change right now (`hyprctl eval`, reloads) |
 | `sctl/trial.py` | | risky changes: tried first, `keep`, auto-revert |
 | `sctl/monitors.py` | | screen settings: checks, Hyprland rules |
+| `sctl/projector.py` | | whole layouts for a second screen (laptop only / extend / mirror / external only), monitor hotplug |
 | `sctl/system.py` | | lid / power button, through polkit |
 | `sctl/defapps.py`, `sctl/autostart.py` | | default apps (xdg-mime), autostart entries |
 | `sctl/pages.py` | | JSON for the app's pages (`settingsctl page <name>`) |
@@ -115,6 +116,45 @@ so the app knows to ask; `settingsctl pending` tells a reopened app that a
 trial is running. A layout that would switch every screen off is refused.
 `settingsctl set` in a terminal saves at once, without a trial (you are at
 a keyboard that works).
+
+## Projector menu and monitor hotplug (`sctl/projector.py`)
+
+```bash
+settingsctl projector                 # the menu: Quickshell (apps/Projector), else a rofi list
+settingsctl projector status          # JSON: the screens, the layout now, what can be chosen
+settingsctl projector extend          # or: internal | mirror | external; then `keep` within 15 s
+```
+
+Key: **SUPER+SHIFT+P** (SUPER+P is pseudo-tile) or the laptop's display key.
+"internal" is the laptop panel (eDP / LVDS / DSI), or the first screen on a
+machine without one. A layout is only a set of `monitor.<output>` values for
+the screens that have to change, so it goes through the same trial as the
+Display page: "Keep this layout?" for 15 s, then back by itself. A kept
+layout is saved per output name, like every screen setting. Screens that
+come back on are applied before the ones that go off, and a screen that was
+only "switched off by a saved setting" is put back by forgetting that
+setting (so `monitors.lua` / `local.lua` decide its mode again).
+
+Hotplug: `config/hypr/monitors.lua` listens to Hyprland's `monitor.added` /
+`monitor.removed` and calls `settingsctl hotplug added|removed <output>`
+(the name is checked on both sides; the monitor's own description is only
+ever shown, escaped). It
+
+- shows a notification (plugged in: size and the menu's key; unplugged);
+- moves the workspaces that were on a screen back to it when it returns
+  (the Lua side notes their numbers in `$XDG_RUNTIME_DIR/hypr-workspaces-<output>`
+  at the moment they are taken off; only Hyprland knows them then);
+- **never leaves you without a picture:** if the only screen in use is
+  unplugged while the others are switched off ("External screen only", then
+  the cable is pulled), one of them is switched on, live and unsaved. When
+  the external screen returns, `hyprctl reload` brings the kept layout back.
+
+Saved per-screen settings need no code here: they are `hl.monitor` rules in
+`overrides/hyprland.lua`, so Hyprland applies them the moment a known
+screen is connected.
+
+Fallback without Quickshell: the rofi list on the same key, the CLI above,
+or `nwg-displays`.
 
 Test hooks of the app (no screen needed): `qs ipc call settings status`
 (page, focus, staged changes, open question), `pending`, `rows`,

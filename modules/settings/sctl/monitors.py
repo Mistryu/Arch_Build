@@ -49,8 +49,10 @@ def rule(name, v):
     if v.get("disabled"):
         return f'hl.monitor({{ output = "{name}", disabled = true }})'
     pos = f'{v["x"]}x{v["y"]}' if "x" in v else "auto"
+    # "disabled = false" is said out loud: sent live (hyprctl eval), a rule
+    # without it leaves a screen that was switched off dark.
     parts = [f'output = "{name}"', f'mode = "{v["mode"]}"', f'position = "{pos}"',
-             f'scale = {v["scale"]:g}', f'transform = {v["transform"]}']
+             f'scale = {v["scale"]:g}', f'transform = {v["transform"]}', 'disabled = false']
     if v.get("mirror"):
         parts.append(f'mirror = "{v["mirror"]}"')
     return "hl.monitor({ " + ", ".join(parts) + " })"

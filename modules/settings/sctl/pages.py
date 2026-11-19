@@ -13,7 +13,7 @@ import os
 import re
 import shutil
 
-from . import defapps, system
+from . import defapps, projector, system
 from .store import (BIN, HOME, KEYS, OVERRIDES, REPO, RUNTIME, HYPR_KEY, hypr_option, hypr_read, load, run)
 
 
@@ -45,7 +45,7 @@ def lines(cmd):
 def display(data):
     out = values(data, ["night.warm", "night.start", "night.end"])
     mons = []
-    for m in jrun(["hyprctl", "-j", "monitors", "all"], []):
+    for m in projector.screens():                    # "mirrorOf" as a screen name
         mons.append({k: m.get(k) for k in ("name", "description", "width", "height", "refreshRate", "x", "y",
                                            "scale", "transform", "disabled", "mirrorOf", "availableModes", "focused")})
     out["monitors"] = mons
@@ -206,7 +206,9 @@ def shortcuts(data):
 
 # ---- Power and lock ---------------------------------------------------------------------
 def power(data):
-    out = values(data, ["idle.dim", "idle.lock", "idle.screen_off", "idle.suspend", "idle.grace", "powermenu.hide"])
+    out = values(data, ["idle.dim", "idle.lock", "idle.screen_off", "idle.suspend", "idle.grace", "powermenu.hide",
+                        "idle.battery_dim", "idle.battery_screen_off", "idle.battery_suspend"]
+                 + [k for k in KEYS if k.startswith("power.")])
     profiles, active = [], ""
     for line in run(["powerprofilesctl", "list"]).splitlines():
         m = re.match(r"^([* ]) (\S+):$", line)
@@ -219,8 +221,13 @@ def power(data):
     out["logindChoices"] = {k: v[1] for k, v in system.OPTIONS.items()}
     out["stayAwake"] = '"class": "on"' in run([str(BIN / "stay-awake"), "status"])
     out["lid"] = bool(glob.glob("/proc/acpi/button/lid/*"))
-    out["battery"] = bool(glob.glob("/sys/class/power_supply/BAT*"))
+    out["battery"] = bool(run([str(BIN / "powerctl"), "percent"]).strip()) \
+        or bool(glob.glob("/sys/class/power_supply/BAT*"))
+    out["source"] = run([str(BIN / "powerctl"), "source"]).strip() or "ac"
     out["mode"] = run([str(BIN / "modectl"), "get"]).strip()
+    # Hibernate only works with swap + a resume setup: logind knows.
+    out["hibernate"] = '"yes"' in run(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                                       "org.freedesktop.login1.Manager", "CanHibernate"])
     return out
 
 

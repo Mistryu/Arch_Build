@@ -2,7 +2,7 @@
 import json
 import sys
 
-from . import autostart, defapps, generate, live, monitors, pages, store, system, trial
+from . import autostart, defapps, generate, live, monitors, pages, projector, store, system, trial
 from .store import Bad
 
 
@@ -109,6 +109,41 @@ def cmd_monitor(args):
         raise Bad("usage: settingsctl monitor try '<json>' | keep | revert | forget <output>")
 
 
+def saved_screens(data):
+    return {k[8:]: v for k, v in data.items() if store.MONITOR_KEY.match(k)}
+
+
+def cmd_projector(args):
+    """The projector menu's choices (projector.py). A layout is tried like
+    any screen change: prints {"confirm": seconds, "keys": [...]}."""
+    what = args[0] if args else "menu"
+    if what == "status":
+        print(json.dumps(projector.status(), ensure_ascii=False))
+    elif what == "menu":
+        if projector.open_menu():                  # Quickshell shows it
+            return
+        choice = projector.rofi_choice()
+        if choice == "settings":
+            import subprocess
+            subprocess.Popen(["uwsm", "app", "--", "nwg-displays"], start_new_session=True)
+        elif choice:
+            changes = projector.layout(choice, projector.screens(), saved_screens(store.load()))
+            if changes:
+                cmd_change(json.dumps({"monitor." + n: v for n, v in changes.items()}))
+                if projector.rofi_keep(trial.REVERT_AFTER):
+                    cmd_keep()
+                else:
+                    cmd_revert([])
+    elif what in projector.MODES and len(args) == 1:
+        changes = projector.layout(what, projector.screens(), saved_screens(store.load()))
+        if changes:
+            cmd_change(json.dumps({"monitor." + n: v for n, v in changes.items()}))
+        else:
+            print(json.dumps({"confirm": 0, "keys": []}))      # the screens are like that already
+    else:
+        raise Bad("usage: settingsctl projector [status | " + " | ".join(projector.MODES) + "]")
+
+
 def cmd_apps(args):
     data = store.load()
     if len(args) == 2 and args[0] == "unset":
@@ -155,6 +190,10 @@ def main(args):
             print(json.dumps({"left": p["left"], "keys": sorted(p["changes"])} if p else {"left": 0, "keys": []}))
         elif cmd == "monitor":
             cmd_monitor(rest)
+        elif cmd == "projector":
+            cmd_projector(rest)
+        elif cmd == "hotplug" and len(rest) == 2:
+            projector.hotplug(rest[0], rest[1], saved_screens(store.load()))
         elif cmd == "system" and len(rest) == 2:
             system.set_option(*rest)
         elif cmd == "autostart" and len(rest) == 2 and rest[1] in ("on", "off"):

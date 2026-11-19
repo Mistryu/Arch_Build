@@ -15,6 +15,9 @@ only calls this script; without Quickshell you can type the same commands.
                                    Screens, keyboard layout and pointer keys are only TRIED:
   settingsctl keep | revert        ... keep them (within 15 s) or go back now; no answer = back
   settingsctl pending              what is on trial and for how long
+  settingsctl projector [status | internal | extend | mirror | external]
+                                   whole-screen layouts (SUPER+SHIFT+P); no word = the menu. Tried like every screen change
+  settingsctl hotplug added|removed <output>   a screen was plugged in / unplugged (Hyprland calls this)
   settingsctl system <what> <value>   root-only settings, through polkit (lid, power-key)
   settingsctl apps <category|mime> <app.desktop>   default app for a file type
   settingsctl autostart <file.desktop> on|off      an autostart entry (~/.config/autostart)
