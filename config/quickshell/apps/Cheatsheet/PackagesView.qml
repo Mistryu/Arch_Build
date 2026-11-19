@@ -10,6 +10,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.common
+import "Search.js" as Search
 
 Item {
     id: view
@@ -51,14 +53,13 @@ Item {
 
     function rebuild() {
         if (!pkgData) { rows = []; return }
-        const f = filters[filter], q = query.toLowerCase()
+        const f = filters[filter], q = query.trim()
         const out = []
         let lastSection = null
         for (const n of pkgData[f]) {
             const p = pkgData.packages[n]
             if (!p) continue
-            if (q && !(n.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q)
-                       || (p.comment || "").toLowerCase().includes(q))) continue
+            if (q && !Search.matches(q, [n, p.desc, p.comment])) continue
             if (f !== "all" && !q && p.section !== lastSection) {
                 out.push({ header: p.section })
                 lastSection = p.section
@@ -117,8 +118,10 @@ Item {
         if (searching) {
             if (e.key === Qt.Key_Escape) { searching = false; query = ""; rebuild() }
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) searching = false
-            else if (e.key === Qt.Key_Backspace) { query = query.slice(0, -1); rebuild() }
-            else if (e.text && e.text.length === 1 && e.text >= " ") { query += e.text; rebuild() }
+            else {
+                const typed = Search.typed(query, e)
+                if (typed !== null) { query = typed; rebuild() }
+            }
             return true
         }
         switch (e.key) {
@@ -235,6 +238,8 @@ Item {
             }
         }
     }
+
+    ScrollFade { target: list; color: Theme.darkerBackground }
 
     // ---- Right: details of one package ----------------------------------------------
     Flickable {
@@ -399,4 +404,5 @@ Item {
             }
         }
     }
+    ScrollFade { target: details; color: Theme.darkerBackground }
 }

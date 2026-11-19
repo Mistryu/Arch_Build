@@ -5,13 +5,15 @@
 // Dolphin, Neovim, ...), each "### " heading a box, each table row a key and
 // its short explanation. shortcuts.md here is a link to docs/shortcuts.md.
 // Keys: h / l (← →) page, j / k (↓ ↑) scroll, g / G top / bottom,
-// 1-9 page by number, Esc / q close. Fallback: read docs/shortcuts.md.
+// 1-9 page by number, Esc / q close. "/" searches every page (KeySearch.qml).
+// Fallback: read docs/shortcuts.md.
 // Last tab "Packages": what is installed and why (PackagesView.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs
+import qs.common
 
 Scope {
     id: sheet
@@ -24,6 +26,10 @@ Scope {
     property bool open: false
     property var pages: []          // [{ title, sections: [{ title, rows: [{ keys, text }] }] }]
     property int page: 0
+    // The shortcut a search result pointed at: its box scrolls into view and
+    // the row is marked, until the page changes (ids are given in parse()).
+    property int markSection: -1
+    property int markRow: -1
 
     // ---- Read docs/shortcuts.md ---------------------------------------------
     function clean(t) {
@@ -38,6 +44,7 @@ Scope {
         const lines = md.split("\n")
         const out = []
         let pg = null, sec = null
+        let nextId = 0                  // every box and row gets a number (search results point at them)
         for (let i = 0; i < lines.length; i++) {
             const l = lines[i]
             if (l.startsWith("## ")) {
@@ -46,7 +53,7 @@ Scope {
                 if (pg) out.push(pg)
                 sec = null
             } else if (l.startsWith("### ") && pg) {
-                sec = { title: shortTitle(l.slice(4)), rows: [] }
+                sec = { id: nextId++, title: shortTitle(l.slice(4)), rows: [] }
                 pg.sections.push(sec)
             } else if (l.startsWith("|") && pg) {
                 const next = lines[i + 1] || ""
@@ -54,8 +61,8 @@ Scope {
                 const cells = l.replace(/\\\|/g, "\u0001").split("|").slice(1, -1)
                                 .map(c => clean(c).replace(/\u0001/g, "|"))
                 if (cells.length < 2 || !cells[0]) continue
-                if (!sec) { sec = { title: "", rows: [] }; pg.sections.push(sec) }
-                sec.rows.push({ keys: cells[0], text: cells.slice(1).filter(c => c).join("  ·  ") })
+                if (!sec) { sec = { id: nextId++, title: "", rows: [] }; pg.sections.push(sec) }
+                sec.rows.push({ id: nextId++, keys: cells[0], text: cells.slice(1).filter(c => c).join("  ·  ") })
             }
         }
         const shown = out.filter(p => p.sections.some(s => s.rows.length) && !hiddenPages.includes(p.title))
@@ -82,12 +89,20 @@ Scope {
         open = true
         if (onPackages) pkgView.load()
     }
-    function hide() { open = false }
+    function hide() { open = false; keySearch.clear(); markSection = markRow = -1 }
     function goPage(i) {
         if (i < 0 || i >= pages.length) return
+        keySearch.clear()
+        markSection = markRow = -1
         page = i
         scroller.contentY = 0
         if (onPackages) pkgView.load()
+    }
+    // A search result was chosen: open its page with the shortcut marked.
+    function reveal(r) {
+        goPage(r.page)
+        markRow = r.rid
+        markSection = r.sid         // last: the box scrolls itself into view when this is set
     }
 
     IpcHandler {
@@ -97,6 +112,30 @@ Scope {
         function close(): void { sheet.hide() }
         // Open on page n (1 = first), e.g. `qs ipc call cheatsheet page 5`.
         function page(n: int): void { sheet.show(); sheet.goPage(n - 1) }
+        // Search every page, e.g. `qs ipc call cheatsheet find "group"`.
+        function find(text: string): void {
+            sheet.show()
+            if (sheet.onPackages) sheet.goPage(0)
+            keySearch.typing = false
+            keySearch.search(text)
+        }
+        // For checking without looking: page, search, selected result.
+        function status(): string {
+            const p = sheet.pages[sheet.page], r = keySearch.results[keySearch.sel]
+            return (sheet.open ? "open" : "closed") + " | page: " + (p ? p.title : "-")
+                 + " | search: \"" + keySearch.query + "\"" + (keySearch.typing ? " (typing)" : "")
+                 + " | " + keySearch.results.length + " results"
+                 + (r ? " | selected: " + r.keys + " = " + r.text + " [" + r.pageTitle + " › " + r.section + "]" : "")
+                 + (sheet.markRow >= 0 ? " | marked row " + sheet.markRow + ", scroll " + Math.round(scroller.contentY) : "")
+        }
+        // A key, as if typed (for checking): j k g G enter esc slash, or one character.
+        function press(key: string): void {
+            const keys = { j: Qt.Key_J, k: Qt.Key_K, g: Qt.Key_G, G: Qt.Key_G, enter: Qt.Key_Return, esc: Qt.Key_Escape,
+                           slash: Qt.Key_Slash, up: Qt.Key_Up, down: Qt.Key_Down, backspace: Qt.Key_Backspace }
+            const special = keys[key] !== undefined && (key.length > 1 || !keySearch.typing)
+            keySearch.handleKey({ key: special ? keys[key] : 0, text: special ? "" : key,
+                                  modifiers: key === "G" ? Qt.ShiftModifier : 0 })
+        }
     }
 
     // ---- Window --------------------------------------------------------------------
@@ -127,6 +166,8 @@ Scope {
             Keys.onPressed: event => {
                 // The Packages tab uses most keys itself (j / k, Tab, /, Enter, Esc).
                 if (sheet.onPackages && pkgView.handleKey(event)) { event.accepted = true; return }
+                // Key pages: "/" search (uses every key while typing).
+                if (!sheet.onPackages && keySearch.handleKey(event)) { event.accepted = true; return }
                 const step = 90
                 switch (event.key) {
                 case Qt.Key_H: case Qt.Key_Left:  sheet.goPage(sheet.page - 1); break
@@ -177,8 +218,9 @@ Scope {
                 anchors.right: parent.right; anchors.rightMargin: 24
                 anchors.verticalCenter: tabs.verticalCenter
                 visible: !sheet.onPackages
-                text: "h l  page    j k  scroll    g G  top / end    Esc  close"
-                color: Theme.muted
+                text: keySearch.active ? "/ " + keySearch.query + (keySearch.typing ? "▏" : "")
+                                       : "/  search    h l  page    j k  scroll    g G  top / end    Esc  close"
+                color: keySearch.typing ? Theme.foreground : Theme.muted
                 font.family: Theme.font; font.pixelSize: 13
             }
             Rectangle {
@@ -197,9 +239,20 @@ Scope {
                 anchors.topMargin: 18
             }
 
+            // Search results over all pages (shown instead of the page while searching).
+            KeySearch {
+                id: keySearch
+                visible: !sheet.onPackages && active
+                pages: sheet.pages
+                anchors { top: rule.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors.margins: 24
+                anchors.topMargin: 18
+                onChosen: result => sheet.reveal(result)
+            }
+
             Flickable {
                 id: scroller
-                visible: !sheet.onPackages
+                visible: !sheet.onPackages && !keySearch.active
                 anchors { top: rule.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
                 anchors.margins: 24
                 anchors.topMargin: 18
@@ -209,6 +262,11 @@ Scope {
                 boundsBehavior: Flickable.StopAtBounds
                 function scrollBy(d) {
                     contentY = Math.max(0, Math.min(contentHeight - height, contentY + d))
+                }
+                // Scroll so that `item` (a box) starts a little below the top.
+                function showItem(item) {
+                    const y = item.mapToItem(lanesRow, 0, 0).y
+                    contentY = Math.max(0, Math.min(contentHeight - height, y - 24))
                 }
 
                 readonly property int laneCount: Math.max(2, Math.floor(width / 440))
@@ -240,9 +298,14 @@ Scope {
                                 model: modelData
                                 // One box: title + rows of "keys  explanation".
                                 Column {
+                                    id: box
                                     required property var modelData
                                     width: parent.width
                                     spacing: 6
+                                    // Chosen in the search: scroll here (after the layout is done).
+                                    readonly property bool marked: sheet.markSection === modelData.id
+                                    onMarkedChanged: if (marked) Qt.callLater(scroller.showItem, box)
+                                    Component.onCompleted: if (marked) Qt.callLater(scroller.showItem, box)
                                     Text {
                                         visible: modelData.title !== ""
                                         text: modelData.title
@@ -253,6 +316,7 @@ Scope {
                                         model: modelData.rows
                                         Item {
                                             required property var modelData
+                                            readonly property bool marked: sheet.markRow === modelData.id
                                             // Fixed key column (40 % of the lane): explanations line up;
                                             // long key combinations wrap instead of being cut.
                                             readonly property real keyCol: scroller.laneWidth * 0.4
@@ -262,14 +326,14 @@ Scope {
                                                 id: keyBox
                                                 width: Math.min(keyText.implicitWidth, parent.keyCol - 14) + 14
                                                 height: keyText.height + 6
-                                                color: Theme.lighterBackground
+                                                color: parent.marked ? Theme.accent : Theme.lighterBackground
                                                 Text {
                                                     id: keyText
                                                     x: 7; y: 3
                                                     width: Math.min(implicitWidth, parent.parent.keyCol - 14)
                                                     text: modelData.keys
                                                     wrapMode: Text.Wrap
-                                                    color: Theme.foreground
+                                                    color: parent.parent.marked ? Theme.background : Theme.foreground
                                                     font.family: Theme.font; font.pixelSize: 13
                                                 }
                                             }
@@ -280,7 +344,7 @@ Scope {
                                                 width: parent.width - x
                                                 text: modelData.text
                                                 wrapMode: Text.WordWrap
-                                                color: Theme.darkForeground
+                                                color: parent.marked ? Theme.foreground : Theme.darkForeground
                                                 font.family: Theme.font; font.pixelSize: 13
                                             }
                                         }
@@ -291,6 +355,7 @@ Scope {
                     }
                 }
             }
+            ScrollFade { target: scroller; visible: scroller.visible; color: Theme.darkerBackground }
         }
 
         onVisibleChanged: if (visible) card.forceActiveFocus()
