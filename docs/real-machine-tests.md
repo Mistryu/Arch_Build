@@ -201,7 +201,23 @@ The VM has no Wi-Fi, Bluetooth, backlight or battery: these parts are untested.
 - [ ] hypridle's dim step (dims after idle, restores on activity) brings back
       the brightness that was set before.
 - [ ] Battery % and time left in the header.
-- [ ] Output choice: speakers ↔ headphones ↔ HDMI.
+- [ ] Output choice: speakers ↔ headphones ↔ HDMI (the VM has one output;
+      tested there with a temporary null sink only).
+- [ ] Notifications with the mouse (the VM tests used the keyboard / IPC):
+      click a card, the × on hover, "Clear all"; after dismissing, the box
+      keeps its height and nothing moves under the pointer.
+- [ ] Click a notification of a real app (browser, chat, mail): its window
+      gets the focus, also on another workspace, and the notification is
+      gone in swaync. An app that sets neither a desktop entry nor a matching
+      name is found by its process id: check one (sandboxed / Flatpak apps
+      may not be found; then swaync's centre opens).
+- [ ] Media box with a real player (browser, a music app): cover picture,
+      title, previous / play / next. (VM: tested with a stand-in MPRIS
+      player; mpv has no MPRIS without a plugin.)
+- [ ] Privacy bar click: opens Settings > Sound > "Apps using the
+      microphone" (mouse only).
+- [ ] Power menu button, screenshot, colour picker and clipboard tools
+      from the panel (not run in the VM tests).
 
 ## Privacy indicator (modules/privacy)
 
@@ -221,6 +237,71 @@ The VM has no Wi-Fi, Bluetooth, backlight or battery: these parts are untested.
 ## Monitors (module 12)
 
 - [ ] External monitor / projector via HDMI and Thunderbolt dock.
+- [ ] **Hotplug** (config/hypr/monitors.lua, `settingsctl hotplug`): plug a
+      monitor in: it comes up (preferred mode, right of the laptop), a
+      notification names it. Move workspace 3 onto it, pull the cable: the
+      notification says so, workspace 3 is on the laptop. Plug in again:
+      workspace 3 is back on the monitor. (VM: tested with
+      `hyprctl output create headless`.)
+- [ ] **Projector menu** (SUPER+SHIFT+P, and the laptop's display key
+      `XF86Display` if it has one: check with `wev`): each of Laptop only /
+      Extend / Mirror / External only with a real monitor; "Keep this
+      layout?" shows on every screen that is on; no answer goes back after
+      15 s; `y` keeps it and it survives a re-login.
+- [ ] **External only, then pull the cable:** the laptop panel comes back
+      on by itself (notification "... was switched on again"). Plug in again:
+      external only again (the kept layout).
+- [ ] Mirror with two different resolutions (laptop 16:10, projector 16:9):
+      what the picture looks like; if it is wrong, set the projector's mode
+      in Settings > Display.
+- [ ] The same menu with Quickshell stopped (`systemctl --user stop
+      quickshell`): the rofi list, then "Go back / Keep".
+- [ ] A dock with two monitors: Extend puts both next to the laptop; the
+      order may need Settings > Display.
+
+## Laptop power (modules/power, modules/mode, modules/lock): needs a battery
+
+- [ ] `systemctl --user status power-watch`: active (running) on the laptop.
+      `powerctl status` shows the right source and charge.
+- [ ] Pull the charger: within a second or two the bar's gauge tooltip says
+      "power-saver"; plug in: "balanced". In Performance mode
+      (SUPER+CTRL+P) it stays "performance" both ways.
+- [ ] Settings > Power & Lock: "Switch the profile with the charger" off:
+      the profile no longer changes on unplug.
+- [ ] Low warning: set "Warn at" just above the current charge
+      (`settingsctl set power.low 50`), unplug: one "Battery low"
+      notification, not repeated every minute. Reset: `settingsctl unset power.low`.
+- [ ] Critical: `settingsctl set power.critical 25` with the charge below
+      it (and "When critical" = Sleep), unplug: critical notification, 30 s
+      later the screen locks and the laptop sleeps; it wakes up locked.
+      Repeat and plug in within the 30 s: nothing happens. Reset the key.
+- [ ] Critical with Quickshell and Waybar stopped: same result (the service
+      needs neither). `journalctl -t powerctl` shows every step.
+- [ ] Hibernate as the critical action, if swap + resume are set up
+      (otherwise the journal says "sleeping instead").
+- [ ] Battery saver: right click the gauge: leaf icon, effects off,
+      profile power-saver; again: Normal. "Battery saver by itself at 30 %":
+      switches on when the charge passes it, off with the charger.
+- [ ] Idle on battery: dims after 1.5 min (2.5 min plugged in), sleeps
+      after 15 min (30 min plugged in). Brightness comes back to what it
+      was after a key press, also when the charger was plugged in while dimmed.
+- [ ] "Sleep after: never" (plugged in) with the battery value kept: the
+      laptop sleeps only on battery.
+- [ ] Does the battery report changes by itself (udev)? `udevadm monitor
+      --udev --subsystem-match=power_supply` while unplugged; if not, the
+      once-a-minute look still catches it.
+- [ ] Two batteries (some ThinkPads): `powerctl percent` matches the bar.
+
+## Health panel (config/quickshell/apps/Health)
+
+- [ ] Click CPU or RAM in the bar: the panel opens under the bar at the
+      right; right click: btop. Everything fits on the laptop's screen.
+- [ ] Real sensors: CPU temperature and frequency per the laptop's CPU
+      (compare with btop), GPU line (AMD shows load and VRAM; Intel only the
+      name), battery health and cycles (compare with `upower -i`).
+- [ ] Many cores (16+): the core bars wrap into rows.
+- [ ] `x` on an own process asks, `y` ends it; on a root process it says so.
+- [ ] Close the panel: `pgrep -f health-data` finds nothing.
 
 ## Settings app (config/quickshell/apps/Settings, modules/settings)
 
@@ -283,3 +364,45 @@ LOOK of every page needs one pass by eye):
 - [ ] **Night light:** warmth slider changes the colour while it is on;
       new start / end times switch at those times.
 - [ ] **Updates:** snapshot line says "set up" (snapper is skipped in the VM).
+
+## Overview, calendar, floating (config/quickshell/apps/Overview, apps/Clock)
+
+- [ ] **Overview with the mouse** (SUPER+E; the VM tests used the keyboard /
+      IPC): click a window, click an empty workspace, drag a window onto
+      another workspace and onto the scratchpad; the box under the pointer
+      and the highlighted target follow the drag.
+- [ ] **Overview: live window pictures.** Never run in the VM (screen capture
+      hangs its virtual GPU). Open the overview, then
+      `qs ipc call overview previews on`: every box shows its window, live;
+      watch CPU / GPU (`btop`) and `qs log`. Closing the overview must stop
+      the capturing. If it works well: `previews: true` in `Overview.qml`.
+      If not: leave it off (icons).
+- [ ] Overview with two monitors: windows of the second screen sit in the
+      right place in their miniature; a rotated or scaled screen too.
+- [ ] Overview with real apps (browser, Flatpak apps): the right icon, not
+      the generic one.
+- [ ] **Calendar** (click the clock, Enter): month, week and agenda with a
+      real, full calendar (the VM had a handful of test events): long
+      titles, many events on one day, the fade at the list edges.
+- [ ] Calendar "New event" form with the real keyboard: typing, Tab between
+      the fields, Polish letters, Enter saves, the event shows at once.
+- [ ] Calendar sync: set up vdirsyncer for one CalDAV calendar
+      (config/quickshell/README.md, "Calendar"); its events show after `r`.
+      Time zones and repeating events match the phone's calendar.
+- [ ] **SUPER+T** on a second, scaled or rotated screen: the window floats
+      at 60 % of *that* screen, centred.
+- [ ] `diagnose` on the laptop right after `install-config.sh`: no false
+      alarms (GPU renderer line, portals, disk), exit code 0.
+
+## Launcher and screen tools (modules/launcher, modules/screenshot)
+
+- [ ] **OCR** (CTRL+SHIFT+PRINT): drag over a paragraph in a browser and in a
+      terminal; the clipboard holds the text, the notification a preview.
+      Check quality at 1x and on a scaled screen; try `SCREENSHOT_OCR_LANGS=eng+pol`.
+- [ ] **Launcher prefixes:** SUPER+SPACE, type `=2+2` Enter: the calculator opens
+      with 4 (Enter copies). Same for `:smile`, `@kitty`, `#`, `>lock`.
+      A normal app search still launches apps as before.
+- [ ] **Calculator** (SUPER+CTRL+C): `15% of 80` = 12; Enter, then paste.
+- [ ] **Window switcher** (SUPER+CTRL+W): lists windows of other workspaces with
+      icons; Enter jumps there. Also windows in the scratchpad.
+- [ ] Recording with OBS: the bar's privacy indicator (screen share) shows while it records.

@@ -10,9 +10,13 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Theme menu (`apps/ThemeMenu/`) | SUPER+CTRL+SHIFT+SPACE (`qs ipc call themes toggle`) | `themectl list` / `themectl set <name>` |
 | Wallpaper picker + change effect (`apps/Wallpaper/`) | SUPER+CTRL+SPACE (`wallpaper`, which calls `qs ipc call wallpaper toggle`) | the rofi list (`wallpaper menu`, same key); without the effect the wallpaper switches at once |
 | Cheat sheet (`apps/Cheatsheet/`) | SUPER+/ (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
-| Quick panel (`apps/QuickPanel/`) | SUPER+A or the sliders icon at the right end of the bar (`qs ipc call quickpanel toggle`) | the bar items: speaker → pavucontrol, network → nm-connection-editor, Bluetooth → blueman, eye / moon / gauge / bell toggles; tool keys |
+| Quick panel (`apps/QuickPanel/`) | SUPER+A or the sliders icon at the right end of the bar (`qs ipc call quickpanel toggle`) | the bar items: speaker → pavucontrol (when Quickshell is down; normally the settings app's Sound page), network → nm-connection-editor, Bluetooth → blueman, eye / moon / gauge / bell toggles; tool keys |
 | Settings (`apps/Settings/`) | SUPER+CTRL+S, the gear in the quick panel, "Settings" in the launcher (`qs ipc call settings toggle`) | `settingsctl list / get / set` in a terminal (modules/settings), the config files, the existing scripts and keys |
 | Packages: last cheat sheet tab (`apps/Cheatsheet/PackagesView.qml` + `packages-data`) | SUPER+/, then the last tab | `pacman -Qi <name>`, `pacman -Qe`, `pacman -Qdt` |
+| Calendar: card + app (`apps/Clock/`) | click the clock in the bar (`qs ipc call calendar toggle`), then Enter or a day for the app (`qs ipc call calendar app`) | Waybar's calendar tooltip (hover the clock); the `.ics` files are plain text, `khal` reads the same folders |
+| Projector menu (`apps/Projector/`) | SUPER+SHIFT+P or the display key (`settingsctl projector`, which calls `qs ipc call projector toggle`) | a rofi list on the same key; `settingsctl projector extend` + `settingsctl keep`; `nwg-displays` |
+| Health panel (`apps/Health/`) | click CPU or RAM in the bar (`qs ipc call health toggle`) | btop (the same click without Quickshell, right click, SUPER+SHIFT+T) |
+| Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
 
 ## Layout
 
@@ -20,7 +24,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 |---|---|
 | `shell.qml` | entry point: loads every app |
 | `Theme.qml` | colours of the active theme (`Theme.accent`, ...), from `~/.local/state/theme/current/quickshell.json` (modules/theme); `themectl` tells it to reload on every switch (`qs ipc call theme reload`) |
-| `common/` | pieces shared by several apps: the carousel of slanted cards (`CoverFlow`, `CoverSlot`, `CoverStage`) |
+| `common/` | pieces shared by several apps: the carousel of slanted cards (`CoverFlow`, `CoverSlot`, `CoverStage`); `ScrollFade` (a list fades at its top / bottom edge where more can be scrolled to: `ScrollFade { target: list; color: <colour behind the list> }`) |
 | `apps/<Name>/` | one folder per app; each has an `IpcHandler` so a Hyprland key can open it |
 | `systemd/quickshell.service` | runs one Quickshell in the background (linked into `~/.config/systemd/user/`, enabled by `install-config.sh`) |
 
@@ -88,29 +92,89 @@ of `docs/package-guide.md` with examples, pacman's description,
 "Needs" and "Needed by"). Enter goes into those chips; j / k + Enter follows
 one, Esc goes back.
 
+## Cheat sheet search
+
+On a keys page `/` searches **every page** (`KeySearch.qml`): each word typed
+must be in the keys, the explanation or the box title ("move group" finds
+"Move window into the group..."). ↓ ↑ move while typing; Enter ends typing,
+then j / k and g / G move too; Enter on a result opens its page, scrolled to
+the box, with the shortcut marked; Esc clears. The filter and the typing are
+shared with the Packages tab (`Search.js`). Check without looking:
+`qs ipc call cheatsheet find "group"`, `... status`, `... press j`.
+
+## Workspace overview
+
+`apps/Overview/` (SUPER+E): workspaces 1-10 (and the scratchpad / drop-down
+when they hold windows) as small copies of the screen, each window a box in
+its real place and size with the app's icon and title; on the right the
+selected workspace's windows as a list. Keys and mouse: `docs/shortcuts.md`
+("Overview"). Moving = `hl.dsp.window.move` with the window's address, so it
+works for windows that are not focused.
+
+| File | What |
+|---|---|
+| `Overview.qml` | data (`hyprctl -j`), selection, keys, drag, actions, IPC, the window |
+| `WorkspaceCell.qml` | one workspace miniature |
+| `WindowBox.qml` | one window in it: icon, title, click / drag |
+| `WindowList.qml` | the side list (fades at its edges) |
+| `WindowPreview.qml` | live picture of a window (off, see below) |
+
+Cost: nothing while closed; while open it reads `hyprctl` every 1.5 s.
+**Live window pictures** (Quickshell's `ScreencopyView`) are written but
+**off**: screen capture hangs the virtual GPU of the VM this was built in,
+so they were never run. On real hardware: `qs ipc call overview previews on`
+(lasts until Quickshell restarts), then `previews: true` in `Overview.qml`
+if it works (`docs/real-machine-tests.md`). With it off, `WindowPreview.qml`
+is not even loaded.
+
+IPC: `overview` (`toggle`, `open`, `close`, `status`, `press <key>`,
+`at <x> <y>` = the workspace at a screen point, `layout <workspace>` = where
+its miniature and window boxes are, `previews on|off`).
+
 ## Quick panel
 
 Quick access in a floating card at the top right, as tall as its content
 (scrolls when the screen is too small); the gear opens the
 settings app (below). Top to bottom: time + battery with calendar / lock / power menu /
-settings buttons (the time, the date or the calendar button opens a month calendar; a
-fuller calendar app comes later);
+settings buttons (the time, the date or the calendar button opens a month calendar; the
+full calendar app opens from the bar's clock: see "Calendar");
 a red privacy bar while an app uses the mic, screen or camera
 (`modules/privacy/`); toggles (Wi-Fi, Bluetooth, Do not disturb, Night light,
-Performance, Stay awake); brightness (the backlight, or software dimming
+Performance, Battery saver on laptops, Stay awake); brightness (the backlight, or software dimming
 through hyprsunset when there is none); sound (volume, output choice, mic: its
 icon mutes it, per-app volume); Wi-Fi networks (click to connect,
 password field); Bluetooth devices (connect, pair, search); what's playing
 (MPRIS); the latest notifications; tools (screenshot, colour picker,
-clipboard, theme menu, cheat sheet).
+clipboard, theme menu, cheat sheet, health panel, screens / projector).
 
 **Notifications:** swaync stays the only notification daemon.
 `NotifyWatch.qml` only *listens* on your session bus (`busctl --user
 monitor`, no root) for new notifications, the id swaync gives them and
-"closed" signals, and keeps them in memory (never on disk). So the panel
-shows the newest 3 to 6 (more on a taller screen), × dismisses one in swaync
-too, "Clear all" clears swaync, and the rest are one click away in swaync's
-centre. Notifications from before Quickshell started are only in swaync.
+"closed" signals, and keeps them in memory (never on disk).
+
+- The panel shows the **newest four**, newest on top. × (x / Delete)
+  dismisses one in swaync too, and the next older one moves in at the bottom.
+  "Clear all" clears swaync; "N more in the notification centre" opens
+  swaync's own list.
+- **The section does not shrink while the panel is open:** after dismissing,
+  the freed room stays empty so nothing jumps under the mouse. It gets its
+  real size the next time the panel opens.
+- **Click / Enter = go on with it:** the window of the app that sent it is
+  focused (found by the notification's desktop entry or app name = window
+  class, or by the sender's process id) and the notification is dismissed, as
+  swaync does after an action. When no window is found (a script's
+  notification, an app without a window), swaync's centre opens instead and
+  nothing is dismissed.
+- **Why not the notification's real action?** swaync 0.12 has no way to run
+  the action of one chosen notification from outside: its only call
+  (`LatestInvokeAction`, `swaync-client -a`) presses a *button* of the newest
+  *popup*, never the default action and never an older one, and the
+  `ActionInvoked` signal an app waits for may only come from the daemon. So
+  an "open this chat / this file" action still needs a click in swaync
+  (popup or centre); the panel brings you to the app.
+- **Notifications from before Quickshell started** are only in swaync: it
+  has no D-Bus call that lists what it holds, only the count. They show as
+  "N more in the notification centre".
 
 Data comes from Quickshell's own services (Networking = NetworkManager,
 Bluetooth = BlueZ, Pipewire, Mpris, UPower) and from our scripts for the
@@ -119,12 +183,62 @@ script-owned toggles (`swaync-client`, `night-light`, `modectl`,
 
 | File | What |
 |---|---|
-| `QuickPanel.qml` | the window, all sections, keys, IPC |
-| `Tile.qml` / `PSlider.qml` / `ListRow.qml` / `IconButton.qml` / `Block.qml` | building blocks |
-| `NoteCard.qml` | one notification |
+| `QuickPanel.qml` | the window, most sections, keys, IPC |
+| `MediaSection.qml` | what's playing (MPRIS) |
+| `NotesSection.qml` / `NoteCard.qml` | the notifications box / one notification |
+| `Tile.qml` / `PSlider.qml` / `ListRow.qml` / `IconButton.qml` / `Block.qml` / `Heading.qml` | building blocks |
 | `Calendar.qml` | month calendar (Monday first) |
-| `NotifyWatch.qml` | read-only mirror of swaync's notifications (bus monitor) |
+| `NotifyWatch.qml` | read-only mirror of swaync's notifications (bus monitor); finds the sender's window |
 | `PanelFocus.qml` | keyboard focus (j / k through everything, in screen order) |
+
+```bash
+qs ipc call quickpanel status     # what is shown / focused, as JSON (for checking)
+qs ipc call quickpanel press j    # a key, as if typed (for checking): j k h l x q enter space esc tab delete, arrows
+```
+
+## Projector menu
+
+`apps/Projector/Projector.qml`: five cards in the middle of the screen:
+Laptop only, Extend, Mirror, External only, Display settings (opens the
+settings app's Display page). The layout in use is marked "now"; with one
+screen only "Laptop only" and the settings can be chosen.
+
+The app decides nothing. `settingsctl projector <layout>`
+(`modules/settings/sctl/projector.py`) works out what each screen has to
+change and **tries** it; the menu then asks "Keep this layout?" and counts
+down settingsctl's own 15 s timer, which goes back by itself, also when
+Quickshell died or no screen shows a picture. The menu is drawn on every
+screen, so the question is visible whichever screens the new layout uses.
+
+Keys: h / l (← →, j / k, Tab) choose, 1-5 pick directly, Enter apply,
+Esc / q close; while asking: y / Enter keep, n / Esc go back. IPC:
+`projector` (`toggle`, `open`, `close`, `status`, `press <key>`).
+
+## Health panel
+
+`apps/Health/`: a card under the bar at the right. Left: CPU (all cores
+together, one small bar per core, frequency, temperature), RAM and swap,
+disks (used / size, free), GPU, network speed per interface, battery (charge,
+power draw, health = what is left of its design capacity, cycles). Right:
+the busiest processes, sorted by CPU or memory. Header: uptime, load,
+number of processes. What a machine lacks (battery, a temperature sensor,
+GPU load on Intel or in a VM) is left out.
+
+| File | What |
+|---|---|
+| `Health.qml` | the window, both columns, keys, IPC, ending a process |
+| `Meter.qml`, `Heading.qml` | a labelled bar; a section title |
+| `health-data` | Python: one JSON line per reading, from `/proc` and `/sys` (no packages, no root; `nvidia-smi` when installed) |
+
+**Light on resources:** `health-data 2` runs only while the panel is open
+(a reading every 2 s) and is stopped when it closes; nothing is measured in
+the background.
+
+Keys: j / k (↓ ↑) choose a process, g / G first / last, c / m sort by CPU /
+memory (Tab, h / l switch), x (Delete) end it, X force (SIGKILL), b btop,
+Esc / q close. Ending always asks first (y / Enter, n / Esc); only your own
+processes can be ended, for others it says to use a terminal. IPC: `health`
+(`toggle`, `open`, `close`, `status`, `press <key>`).
 
 ## Weather
 
@@ -134,13 +248,86 @@ The forecast card (`apps/Weather/Weather.qml`): click the weather in the bar
 card opens without waiting. Fallback: the bar's tooltip. Details:
 `modules/weather/README.md`.
 
-## Calendar card
+## Calendar
 
-`apps/Clock/ClockCard.qml`: click the clock in the bar (`qs ipc call calendar
-toggle`). Time, date with ISO week number, and the month view the quick panel
-uses (`apps/QuickPanel/Calendar.qml`). h / l (← →) change the month, t goes
-back to today; a second click, a click elsewhere, Esc or q close it. A fuller
-calendar app comes later. Fallback: Waybar's calendar tooltip on hover.
+**Card** (`apps/Clock/ClockCard.qml`): click the clock in the bar (`qs ipc
+call calendar toggle`). Time, date with ISO week number, the month with week
+numbers and a dot on days with events, the next four events. h / l (← →)
+change the month, t goes back to today; a second click, a click elsewhere,
+Esc or q close it. **Enter, c or a click on a day opens the app.**
+Fallback: Waybar's calendar tooltip on hover.
+
+**App** (`CalendarApp.qml`, `qs ipc call calendar app`): month, week and
+agenda views (m / w / a), the selected day's events with their details on
+the right, a "New event" form (n). Keys: `docs/shortcuts.md` ("Calendar").
+
+**Events** are iCalendar files: `~/.local/share/calendars/<calendar>/*.ics`
+(one folder per calendar; one event per file or many, both work).
+`calendar-data` (Python, standard library only) reads them; the app shows
+about 16 months around the day you look at.
+
+- Everything is **read-only**, except `calendars/local/`: the form writes one
+  `.ics` file per new event there (private, mode 0600), and x x removes only
+  such an event. To change an event, edit or delete its file.
+- Repeating events: daily, weekly (on chosen weekdays), monthly (same day,
+  or e.g. "2nd Tuesday"), yearly; with interval, count, end date, left-out
+  dates and single moved dates. A rule it doesn't know is shown once, on its
+  first day, and the bottom line says so.
+- Times with a time zone are shown in this machine's time. Events made here
+  have no zone ("floating": 10:00 means 10:00 wherever the laptop is).
+- Texts from the files are always shown as plain text (no markup, no links
+  followed, nothing fetched).
+- Colours: a calendar folder's `color` file (`#rrggbb`), else a theme colour
+  per calendar. Name: its `displayname` file, else the folder name.
+
+**Syncing (not set up; the hook is the folder layout).** The folders are the
+"vdir" format, so [vdirsyncer](https://vdirsyncer.pimutils.org) (official
+repos; add it to `packages.txt` when you start using it) can keep them in
+step with a CalDAV server (Nextcloud, Radicale, Fastmail...), both
+directions, including `local/`:
+
+```ini
+# ~/.config/vdirsyncer/config (per machine, never in this repo: it names your account)
+[general]
+status_path = "~/.local/state/vdirsyncer/"
+
+[pair calendars]
+a = "calendars_local"
+b = "calendars_remote"
+collections = ["from a", "from b"]
+metadata = ["color", "displayname"]
+
+[storage calendars_local]
+type = "filesystem"
+path = "~/.local/share/calendars/"
+fileext = ".ics"
+
+[storage calendars_remote]
+type = "caldav"
+url = "https://example.org/dav/"
+username = "me"
+password.fetch = ["command", "secret-tool", "lookup", "service", "caldav"]   # from the keyring, never typed here
+```
+
+Then `vdirsyncer discover && vdirsyncer sync`; for a schedule, see whether
+the package brought a user timer (`systemctl --user list-unit-files
+'vdirsyncer*'`). Not tried here: no account in the VM. The calendar app
+needs nothing more: press r, or open it again. `khal` (terminal) reads the
+same folders.
+
+| File | What |
+|---|---|
+| `ClockCard.qml` | the card; owns the events, the app and the `calendar` IPC |
+| `CalendarApp.qml` | the app's window, views, keys |
+| `MonthView.qml` / `WeekView.qml` / `AgendaView.qml` | the three views (the card uses the month view in its compact form) |
+| `DayPanel.qml` | the selected day's events (right side) |
+| `EventDialog.qml` | the "New event" form |
+| `Events.qml` | runs `calendar-data`, keeps the events by day |
+| `Dates.js` | day arithmetic, ISO week numbers |
+| `calendar-data` | reads the `.ics` files (`list <from> <to>`), `add`, `delete` |
+
+IPC `calendar`: `toggle`, `open`, `close` (card), `app`, `day <YYYY-MM-DD>`,
+`add <day> <start> <end> <title> <place>`, `status`, `press <key>`.
 
 ## Settings
 

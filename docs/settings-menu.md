@@ -54,6 +54,7 @@ touchpad switches, scroll speed.
 | Setting | Default | Stored / changed by |
 |---|---|---|
 | Per screen: mode, refresh rate, scale, rotation, position, on / off, mirror | preferred mode, auto position (`monitors.lua`; `local.lua` per machine) | key `monitor.<output>`; tried first: "Keep?" with a 15 s auto-revert (`settingsctl change` / `keep` / `revert`) |
+| Whole layout with a second screen: laptop only / extend / mirror / external only | - | not in the app: the projector menu (SUPER+SHIFT+P; `settingsctl projector <layout>`), which stages the same `monitor.<output>` keys and is tried the same way |
 | Night light on / off now | by schedule | `night-light on / off / toggle` (state in RAM) |
 | Night light warmth | 4500 K | key `night.warm` (`$warm` in `hyprsunset.conf`) |
 | Night light start / end | 20:00 / 7:00 | keys `night.start`, `night.end` |
@@ -121,14 +122,21 @@ Read-only list of `hyprctl binds` with a filter. Changing keys: Edit file
 Live through Quickshell's Pipewire, Networking and Bluetooth services.
 Volumes and default devices are remembered by WirePlumber, networks by
 NetworkManager (passwords in the keyring), paired devices by BlueZ.
-Advanced: pavucontrol, nm-connection-editor, blueman.
+Sound has everything pavucontrol had (apps recording, camera and screen use, card profiles); pavucontrol stays as the fallback without Quickshell. Advanced: nm-connection-editor, blueman.
 
 ## Power & Lock
 
 | Setting | Default | Stored / changed by |
 |---|---|---|
-| Power profile | balanced | `powerprofilesctl set` (power-profiles-daemon) |
+| Power profile (right now) | balanced | `powerprofilesctl set` (power-profiles-daemon); the next plug / unplug or mode switch sets it again |
+| Switch the profile with the charger | on | key `power.auto_profile`; applied by `modectl power` (modules/mode), told by `powerctl` (modules/power) |
+| Profile plugged in / on battery (Normal mode) | balanced / power-saver | keys `power.profile_ac`, `power.profile_battery` |
+| Battery low warning at | 15 % | key `power.low` (read by `powerctl`, the power-watch service; works without Quickshell) |
+| Battery critical at, and what happens then | 5 %, sleep (30 s after the notification) | keys `power.critical`, `power.critical_action` (`none`, `suspend`, `hibernate`, `poweroff`) |
+| Battery saver by itself at | never | key `power.saver_at` (%, 0 = never) |
+| Battery saver now | off | `modectl saver / normal` (a mode like Performance; until log out) |
 | Dim / lock / screen off / sleep after | 150 / 300 / 330 / 1800 s | keys `idle.dim`, `idle.lock`, `idle.screen_off`, `idle.suspend` (0 = never; lock can't be never) |
+| On battery: dim / screen off / sleep after | 90 / 330 / 900 s | keys `idle.battery_dim`, `idle.battery_screen_off`, `idle.battery_suspend` (0 = never; the lock time is shared) |
 | Unlock without password after the idle lock | 10 s | key `idle.grace` |
 | Stay awake | off | `stay-awake on / off` (until log out) |
 | Lid close, power button | systemd's: sleep, shut down | `settingsctl system lid / power-key` (polkit; `/etc/systemd/logind.conf.d/50-arch-build-settings.conf`) |

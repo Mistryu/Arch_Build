@@ -100,6 +100,9 @@ One at a time, each with its keybind:
 6. **Wallpaper**: hyprpaper + a small wallpaper script.
 7. **Night light**: hyprsunset toggle.
 8. **Media / volume / brightness keys**: wpctl, playerctl, brightnessctl.
+9. **Launcher and screen tools (done 2026-11-15)**: OCR (`screenshot ocr`),
+   calculator, window switcher, launcher prefixes (`modules/launcher`). Screen
+   recording is left to OBS (not in this repo).
 
 ## 9. Theming pipeline (done 2026-11-09)
 `modules/theme/`: `themectl` + one palette per theme (Tokyo Night default,
@@ -133,10 +136,22 @@ server Hyprland's own `hl` types. Kitty config from its own repo.
   workspace number. Nothing to change in the config when it works.
 
 ## 12. Later
-Open: monitor hotplug + projector menu, health panel (Quickshell), calendar
-app (Quickshell; the quick panel has a simple month view for now), yazi as
-file picker
+Open: yazi as file picker
 (AUR, later), a spare laptop key (e.g. Copilot) for SUPER+ALT combos.
+
+Done 2026-11-15 (laptop and screens; most of it still needs the checks in
+`docs/real-machine-tests.md`): **laptop power** (`modules/power/`,
+`powerctl` + `power-watch.service`, no Quickshell needed): low / critical
+battery warnings and a critical action, power profile by charger (set by
+`modectl`, which got a third mode, **Battery saver**), idle times of their
+own on battery; all settings in Power & Lock. **Monitor hotplug**
+(`config/hypr/monitors.lua` + `settingsctl hotplug`): notification,
+workspaces return to their screen, never without a picture. **Projector
+menu** (Quickshell, SUPER+SHIFT+P; rofi fallback): laptop only / extend /
+mirror / external only, through `settingsctl projector` with the 15 s
+"keep?" trial. **Health panel** (Quickshell; click CPU / RAM in the bar):
+cores, memory, disks, GPU, network, battery health, processes (end one
+after a question); btop stays on right click and as the fallback.
 
 Done 2026-11-09: SUPER+/ cheat sheet with a Packages tab (Quickshell),
 Dolphin setup (`modules/dolphin/`), keybindings round 2: Vim keys
@@ -152,6 +167,16 @@ Quick panel (Quickshell, SUPER+A, sliders icon in the bar): toggles, sound,
 Wi-Fi, Bluetooth, media, latest notifications (read-only bus mirror of
 swaync), calendar, privacy indicator (mic / screen / camera, also in the
 bar: `modules/privacy/`), tools; `stay-awake` script shared with the bar.
+Done 2026-11-15 (desktop extras; ideas from pocket-dots, own code):
+**calendar app** (Quickshell; click the clock, then Enter: month / week /
+agenda, ISO weeks, events from `~/.local/share/calendars/*/*.ics`, new
+events into `calendars/local/`; the folder layout vdirsyncer syncs),
+**workspace overview** (Quickshell, SUPER+E: every workspace to scale; go
+to, drag or Shift+h j k l-move windows; live window pictures are written
+but off until tested on real hardware), **`diagnose`** (`modules/diagnose/`:
+read-only "what is missing / won't start" report), **search in the cheat
+sheet** (`/` over every page), **SUPER+T floats at 60 %, centred**, and
+**ScrollFade** (`config/quickshell/common/`: lists fade at their edges).
 
 ---
 

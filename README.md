@@ -23,17 +23,20 @@ Arch_Build/
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps
+│   ├── diagnose/             diagnose: read-only "what is missing / won't start" report
 │   ├── dolphin/              File manager settings (views, previews, right-click menu)
 │   ├── layouts/              Tiling layout per workspace: tiles / scrolling / monocle (SUPER+Y)
 │   ├── lock/                 Lock screen (hyprlock) + idle (hypridle)
 │   ├── login/                Login screen (SDDM theme): image or video, frosted panel
 │   ├── media-keys/           Volume, brightness, media keys + on-screen popup
-│   ├── mode/                 Normal / Performance mode: effects + power profile (SUPER+CTRL+P)
+│   ├── mode/                 Normal / Performance / Battery saver mode: effects + power profile (SUPER+CTRL+P)
+│   ├── power/                Laptop: battery warnings, critical-battery action, profile by charger
 │   ├── privacy/              mic / screen share / camera in use: bar + quick panel
 │   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down
-│   ├── screenshot/           PRINT keys, satty
+│   ├── launcher/             App launcher with prefixes; calculator, window switcher
+│   ├── screenshot/           PRINT keys, satty, text from the screen (OCR)
 │   ├── settings/             settingsctl: owner of the settings app's choices (SUPER+CTRL+S);
 │   │                         they are kept outside the repo, in ~/.config/arch-build
 │   ├── shell/                zsh, prompt, fzf / zoxide / eza, yazi, git diffs

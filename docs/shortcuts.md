@@ -21,7 +21,9 @@ keeps its own. Exception: ALT+TAB.
 | Keys | Action |
 |---|---|
 | SUPER+RETURN | Terminal (kitty) |
-| SUPER+SPACE | App launcher (rofi) |
+| SUPER+SPACE | App launcher (rofi). Type a prefix first: `=` calculator, `@` windows, `#` clipboard, `>` actions (lock, settings, themes...), then Enter |
+| SUPER+CTRL+C | Calculator (Enter copies the result) |
+| SUPER+CTRL+W | Window switcher: every window on every workspace |
 | SUPER+SHIFT+B or SUPER+SHIFT+RETURN | Browser (Brave) |
 | SUPER+SHIFT+ALT+B | Browser, private window |
 | SUPER+SHIFT+F | File manager (Dolphin) |
@@ -32,7 +34,7 @@ keeps its own. Exception: ALT+TAB.
 | Keys | Action |
 |---|---|
 | SUPER+W | Close window |
-| SUPER+T | Floating / tiled |
+| SUPER+T | Floating / tiled (floats at 60 % of the screen, centred) |
 | SUPER+F | Fullscreen |
 | SUPER+ALT+F | Maximize (bar stays) |
 | SUPER+V | Toggle split direction |
@@ -41,6 +43,7 @@ keeps its own. Exception: ALT+TAB.
 | SUPER+Y | Layout of this workspace: tiles → scrolling columns → one window (monocle) |
 | SUPER+A | Quick panel: Wi-Fi, Bluetooth, sound, toggles, media, tools (also the sliders icon, right end of the bar) |
 | SUPER+CTRL+P | Normal ↔ Performance mode (animations, blur, shadows off; power profile) |
+| SUPER+SHIFT+P or the display key | Projector menu: laptop screen only / extend / mirror / external only (h l or ← → choose, 1-5 pick, Enter apply, Esc / q close; then y / Enter keep, n / Esc go back within 15 s) |
 | SUPER+h/j/k/l or arrows | Focus left / down / up / right (monocle: previous / next window) |
 | SUPER+SHIFT+h/j/k/l or arrows | Swap window in that direction |
 | ALT+TAB / ALT+SHIFT+TAB | Next / previous window (raises it) |
@@ -60,6 +63,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+SHIFT+ALT+1..0 | Send window there (stay here) |
 | SUPER+TAB / SUPER+SHIFT+TAB | Next / previous workspace |
 | SUPER+CTRL+TAB | Back to the last workspace |
+| SUPER+E | Overview: every workspace with its windows |
 | SUPER+scroll | Next / previous workspace |
 | SUPER+S | Show / hide the scratchpad |
 | SUPER+SHIFT+S | Send window to the scratchpad |
@@ -87,7 +91,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+S | Settings: every setting in one window (also the gear in the quick panel) |
 | SUPER+CTRL+SPACE | Wallpaper picker (← → / h l / j k choose, g G first / last, Enter apply, Esc / q close; first card: Select picture…) |
 | SUPER+CTRL+SHIFT+SPACE | Theme menu (same keys as the wallpaper picker) |
-| SUPER+/ | Cheat sheet: this page (h l page, j k scroll, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
+| SUPER+/ | Cheat sheet: this page (h l page, j k scroll, / search all pages, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
 | SUPER+CTRL+ALT+N | Night light on / off |
 | SUPER+PRINT | Colour picker (copies the colour) |
 
@@ -105,8 +109,8 @@ New windows open to the right / below (`force_split = 2`).
 |---|---|
 | j / k (↓ ↑, Tab) | Move between tiles, sliders, rows, buttons |
 | h / l (← →) | Change the focused slider by 5 % (elsewhere: move) |
-| Enter / Space | Toggle the tile, open the list, mute (on a slider), open a notification in swaync |
-| x / Delete | Dismiss the focused notification |
+| Enter / Space | Toggle the tile, open the list, mute (on a slider); on a notification: go to its app and dismiss it (no window found: open swaync's centre) |
+| x / Delete | Dismiss the focused notification (the next older one moves in) |
 | Right-click a tile | Open the full app (nm-connection-editor, blueman) |
 | Esc / q | Close |
 
@@ -130,12 +134,47 @@ New windows open to the right / below (`force_split = 2`).
 | On a keyboard layout (Input page) | Enter / p make primary, SHIFT+J / SHIFT+K move down / up, x remove |
 | Esc / q | Close |
 
+### Overview (SUPER+E, inside it)
+| Key | Action |
+|---|---|
+| h j k l (arrows) | Choose a workspace |
+| Tab / SHIFT+Tab | Choose a window on it |
+| Enter / Space | Go to the chosen window or workspace |
+| SHIFT+h j k l (SHIFT+arrows) | Move the window to the workspace in that direction |
+| 1–9, 0 | Go to workspace 1–10 |
+| g / G, r | First / last workspace, read the windows again |
+| Mouse | Click = go there; drag a window onto another workspace = move it |
+| Esc / q / click outside | Close |
+
+### Calendar (click the clock, then Enter; inside the app)
+| Key | Action |
+|---|---|
+| h / l (← →) | Previous / next day |
+| j / k (↓ ↑) | Next / previous week |
+| H / L (PageUp / PageDown, [ ]) | Previous / next month |
+| t (Home) | Today |
+| m / w / a, Tab | Month / week / agenda view, next view |
+| Enter | Into the day's events: j / k choose, x x remove (own events only), Esc back |
+| n | New event on that day (Tab next field, Enter save, Esc cancel) |
+| r | Read the calendar files again |
+| Esc / q | Close |
+
+### Cheat sheet search (SUPER+/, then /)
+| Key | Action |
+|---|---|
+| / | Search every page: type words from the keys or the explanation |
+| ↓ ↑ | Move through the results while typing |
+| Enter | Finish typing; then j / k (g / G) move, Enter opens the page with the shortcut marked |
+| / or Backspace | Edit the search again |
+| Esc | Clear the search |
+
 ### Screenshots
 | Keys | Action |
 |---|---|
 | PRINT | Area: drag, then move / resize the frame in satty |
 | SHIFT+PRINT | Whole screen (copied) |
 | CTRL+PRINT | Click a window (copied) |
+| CTRL+SHIFT+PRINT | Drag an area: read its text (OCR) and copy it |
 | in satty: Enter / Ctrl+S / Esc | Copy / save / cancel |
 
 ### Hardware keys (Fn + F-row; also on the lock screen)
@@ -153,27 +192,31 @@ New windows open to the right / below (`force_split = 2`).
 ## Menus (rofi)
 | Where | Keys |
 |---|---|
-| Any menu | type to filter, Enter = choose, Esc = cancel |
+| Any menu | type to filter, Enter = choose, Esc = cancel, Ctrl+j / Ctrl+k (or ↓ ↑) = move |
+| App launcher | prefix `=` `@` `#` `>` + text + Enter opens calculator / windows / clipboard / actions with that text |
+| Calculator | type a sum ("15% of 80", "5 km in miles"), Enter = copy result |
+| Window switcher | Enter = go to that window (and its workspace) |
 | Clipboard history | Enter = copy back (then Ctrl+V; **Ctrl+Shift+V** in kitty), Delete = remove entry, Alt+Delete = clear all |
 | Power menu | Reboot / log out / shut down ask "No / Yes" (No is first) |
+| Projector menu without Quickshell (SUPER+SHIFT+P) | choose a layout, then "Go back / Keep" (Go back is first; no answer = back after 15 s) |
 
 ## Waybar clicks (config/waybar/config.jsonc)
 | Item | Left click | Right click / scroll |
 |---|---|---|
 | Arch logo | App launcher | |
-| Clock | Calendar card (h / l months, t today, Esc / q or click elsewhere closes) | Right: time ↔ date; calendar tooltip, scroll = months |
+| Clock | Calendar card (h / l months, t today, Enter or a click on a day: the calendar app, Esc / q or click elsewhere closes) | Right: time ↔ date; calendar tooltip, scroll = months |
 | Weather | Forecast card (now, 12 hours, 7 days); click again, click elsewhere, Esc / q closes; r = refresh | Hover: tooltip forecast. Right: update now |
 | Bell | Notification centre | Do not disturb |
 | Moon / sun | Night light on / off | |
 | Language | Next layout | |
-| Speaker / mic | pavucontrol | Mute |
+| Speaker / mic | Settings > Sound (mic: at the microphone row); without Quickshell: pavucontrol | Mute |
 | Bluetooth | blueman | |
 | Network | Connection editor | |
-| CPU / RAM | btop | |
+| CPU / RAM | Health panel: CPU cores, memory, disks, GPU, network, battery, processes (j k choose, c / m or Tab sort by CPU / memory, x end process, X force, y / n answer, b btop, Esc / q close); without Quickshell: btop | Right: btop |
 | Sliders (far right) | Quick panel (SUPER+A) | |
 | Eye (stay awake) | Stay awake on / off (`stay-awake`) | |
-| Gauge (orange = Performance) | Normal ↔ Performance mode | |
-| Red mic / screen (only while in use) | pavucontrol, Recording tab (hover: which app) | |
+| Gauge (orange = Performance, leaf = Battery saver) | Normal ↔ Performance mode | Right: Battery saver on / off |
+| Red mic / screen (only while in use) | Settings > Sound > Apps using the microphone (hover: which app) | |
 | Red camera (only while in use) | Quick panel (names the app) | |
 | Battery (laptop) | Quick panel (battery, time left) | |
 | 󰚰 + number (only when updates wait; red = security fix) | Run the update (`sysup`) in kitty | Right: check again now |
