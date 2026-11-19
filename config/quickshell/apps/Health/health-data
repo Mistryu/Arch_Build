@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""health-data: the numbers for the health panel (Health.qml), as JSON.
+
+  health-data            one reading (two samples, half a second apart)
+  health-data <seconds>  a new line every <seconds>, until stopped
+
+The panel starts this when it opens and stops it when it closes, so nothing
+is measured while nobody looks. Everything is read from /proc and /sys (no
+extra packages, no root); NVIDIA cards are asked through nvidia-smi when it
+is installed. What a machine does not have (battery, temperature sensor, GPU
+load) is left out or null, and the panel hides it.
+
+Loads are differences between two readings, which is why this keeps running
+instead of being started again for every refresh.
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+PAGE = os.sysconf("SC_PAGE_SIZE")
+TICKS = os.sysconf("SC_CLK_TCK")
+ME = os.getuid()
+TOP = 14                                   # processes per list
+REAL_FS = {"ext4", "ext3", "ext2", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3", "zfs", "bcachefs"}
+GPU_VENDORS = {"0x8086": "Intel", "0x1002": "AMD", "0x10de": "NVIDIA", "0x1af4": "Virtio (virtual machine)",
+               "0x15ad": "VMware (virtual machine)", "0x1234": "QEMU (virtual machine)"}
+CPU_SENSORS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "acpitz", "thinkpad")
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def number(path, default=None):
+    try:
+        return int(read(path))
+    except ValueError:
+        return default
+
+
+# ---- CPU -------------------------------------------------------------------------
+def cpu_times():
+    """{"cpu": (busy, total), "cpu0": ...} in clock ticks since boot."""
+    out = {}
+    for line in read("/proc/stat").splitlines():
+        if not line.startswith("cpu"):
+            break
+        name, *nums = line.split()
+        nums = [int(n) for n in nums]
+        idle = nums[3] + nums[4]                    # idle + waiting for the disk
+        out[name] = (sum(nums[:8]) - idle, sum(nums[:8]))
+    return out
+
+
+def percent(old, new):
+    busy, total = new[0] - old[0], new[1] - old[1]
+    return round(100 * busy / total, 1) if total > 0 else 0.0
+
+
+def cpu_model():
+    for line in read("/proc/cpuinfo").splitlines():
+        if line.startswith("model name"):
+            return line.split(":", 1)[1].strip()
+    return ""
+
+
+def cpu_freq():
+    """Average and highest core frequency now, in MHz (None when unknown)."""
+    vals = [number(p) for p in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq")]
+    vals = [v / 1000 for v in vals if v]
+    if not vals:                                    # no cpufreq (a VM): /proc/cpuinfo's "cpu MHz"
+        for line in read("/proc/cpuinfo").splitlines():
+            if line.startswith("cpu MHz"):
+                try:
+                    vals.append(float(line.split(":")[1]))
+                except ValueError:
+                    pass
+    return (round(sum(vals) / len(vals)), round(max(vals))) if vals else (None, None)
+
+
+def cpu_temp():
+    """°C from the first CPU sensor found, else None."""
+    sensors = {read(d + "/name"): d for d in glob.glob("/sys/class/hwmon/hwmon*")}
+    for name in CPU_SENSORS:
+        if name in sensors:
+            t = number(sensors[name] + "/temp1_input")
+            if t:
+                return round(t / 1000)
+    return None
+
+
+# ---- Memory, disks, network -----------------------------------------------------------
+def memory():
+    m = {}
+    for line in read("/proc/meminfo").splitlines():
+        key, value = line.split(":")
+        m[key] = int(value.split()[0]) * 1024       # kB -> bytes
+    total, free = m.get("MemTotal", 0), m.get("MemAvailable", 0)
+    return {"total": total, "used": total - free,
+            "swap_total": m.get("SwapTotal", 0), "swap_used": m.get("SwapTotal", 0) - m.get("SwapFree", 0)}
+
+
+def disks():
+    """One entry per real partition (the shortest mount point of each)."""
+    best = {}
+    for line in read("/proc/mounts").splitlines():
+        dev, mount, fs = line.split()[:3]
+        mount = mount.replace("\\040", " ")
+        if fs in REAL_FS and (dev not in best or len(mount) < len(best[dev][0])):
+            best[dev] = (mount, fs)
+    out = []
+    for dev, (mount, fs) in sorted(best.items(), key=lambda kv: kv[1][0]):
+        try:
+            s = os.statvfs(mount)
+        except OSError:
+            continue
+        total = s.f_blocks * s.f_frsize
+        if total:
+            out.append({"mount": mount, "device": dev, "fs": fs, "total": total,
+                        "free": s.f_bavail * s.f_frsize, "used": total - s.f_bfree * s.f_frsize})
+    return out
+
+
+def net_bytes():
+    """{interface: (received, sent)} in bytes since boot; without the loopback."""
+    out = {}
+    for line in read("/proc/net/dev").splitlines()[2:]:
+        name, rest = line.split(":", 1)
+        nums = rest.split()
+        if name.strip() != "lo":
+            out[name.strip()] = (int(nums[0]), int(nums[8]))
+    return out
+
+
+# ---- GPU, battery ---------------------------------------------------------------------
+def gpus():
+    out = []
+    for card in sorted(glob.glob("/sys/class/drm/card[0-9]")):
+        dev = card + "/device"
+        vendor = read(dev + "/vendor")
+        g = {"name": GPU_VENDORS.get(vendor, vendor or "GPU"), "busy": number(dev + "/gpu_busy_percent"),
+             "vram_used": number(dev + "/mem_info_vram_used"), "vram_total": number(dev + "/mem_info_vram_total"),
+             "temp": None}
+        for t in glob.glob(dev + "/hwmon/hwmon*/temp1_input"):
+            g["temp"] = round((number(t) or 0) / 1000) or None
+        if vendor == "0x10de" and shutil.which("nvidia-smi"):
+            try:
+                row = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu",
+                                      "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3).stdout
+                busy, used, total, temp = [int(x) for x in row.splitlines()[0].split(",")]
+                g.update(busy=busy, vram_used=used * 2**20, vram_total=total * 2**20, temp=temp)
+            except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+                pass
+        out.append(g)
+    return out
+
+
+def battery():
+    """The first system battery: charge, health (how much of its design
+    capacity it still holds), charge cycles, power draw. None without one."""
+    for b in sorted(glob.glob("/sys/class/power_supply/*")):
+        if read(b + "/type") != "Battery" or read(b + "/scope") == "Device":
+            continue
+        out = {"percent": number(b + "/capacity"), "status": read(b + "/status"),
+               "cycles": number(b + "/cycle_count"), "health": None, "watts": None}
+        for kind in ("energy", "charge"):
+            full, design = number(f"{b}/{kind}_full"), number(f"{b}/{kind}_full_design")
+            if full and design:
+                out["health"] = round(100 * full / design)
+                break
+        power = number(b + "/power_now")
+        if power is None and number(b + "/current_now") is not None:
+            power = number(b + "/current_now") * (number(b + "/voltage_now") or 0) // 1_000_000
+        if power:
+            out["watts"] = round(abs(power) / 1_000_000, 1)
+        return out
+    return None
+
+
+# ---- Processes ------------------------------------------------------------------------
+def proc_times():
+    """{pid: (cpu ticks, name, memory in bytes, mine?)} for every process."""
+    out = {}
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            stat = read(f"/proc/{pid}/stat")
+            # "pid (name with spaces) state ...": split after the last ")".
+            name = stat[stat.index("(") + 1:stat.rindex(")")]
+            f = stat[stat.rindex(")") + 2:].split()
+            out[int(pid)] = (int(f[11]) + int(f[12]), name, int(f[21]) * PAGE, os.stat(f"/proc/{pid}").st_uid == ME)
+        except (ValueError, IndexError, OSError):
+            continue                                # it ended while we were reading
+    return out
+
+
+def top(old, new, seconds):
+    """The busiest and the biggest processes. CPU in % of ONE core, like top."""
+    rows = []
+    for pid, (ticks, name, mem, mine) in new.items():
+        before = old.get(pid, (ticks,))[0]
+        rows.append({"pid": pid, "name": name, "mem": mem, "mine": mine,
+                     "cpu": round(100 * (ticks - before) / TICKS / seconds, 1)})
+    return {"count": len(rows),
+            "by_cpu": sorted(rows, key=lambda r: (-r["cpu"], -r["mem"]))[:TOP],
+            "by_mem": sorted(rows, key=lambda r: -r["mem"])[:TOP]}
+
+
+# ---- One reading --------------------------------------------------------------------
+def sample():
+    return {"t": time.monotonic(), "cpu": cpu_times(), "net": net_bytes(), "procs": proc_times()}
+
+
+def reading(old, new):
+    seconds = max(new["t"] - old["t"], 0.001)
+    cores = sorted((k for k in new["cpu"] if k != "cpu"), key=lambda k: int(k[3:]))
+    freq, freq_max = cpu_freq()
+    net = []
+    for name, (rx, tx) in sorted(new["net"].items()):
+        if name in old["net"] and read(f"/sys/class/net/{name}/operstate") != "down":
+            net.append({"name": name, "down": round((rx - old["net"][name][0]) / seconds),
+                        "up": round((tx - old["net"][name][1]) / seconds)})
+    return {
+        "cpu": {"model": cpu_model(), "total": percent(old["cpu"]["cpu"], new["cpu"]["cpu"]),
+                "cores": [percent(old["cpu"].get(c, new["cpu"][c]), new["cpu"][c]) for c in cores],
+                "freq": freq, "freq_max": freq_max, "temp": cpu_temp(),
+                "load": [float(x) for x in read("/proc/loadavg").split()[:3]]},
+        "mem": memory(), "disks": disks(), "gpus": gpus(), "net": net, "battery": battery(),
+        "uptime": int(float(read("/proc/uptime", "0").split()[0])),
+        "procs": top(old["procs"], new["procs"], seconds),
+    }
+
+
+def main(args):
+    try:
+        every = float(args[0]) if args else 0
+    except ValueError:
+        print(__doc__, file=sys.stderr)
+        return 1
+    old = sample()
+    time.sleep(0.5)
+    while True:
+        new = sample()
+        print(json.dumps(reading(old, new), ensure_ascii=False), flush=True)
+        if every <= 0:
+            return 0
+        old = new
+        time.sleep(max(every, 0.5))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (BrokenPipeError, KeyboardInterrupt):
+        sys.exit(0)

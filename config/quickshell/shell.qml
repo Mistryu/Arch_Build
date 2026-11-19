@@ -10,6 +10,9 @@ import qs.apps.Weather
 import qs.apps.Clock
 import qs.apps.Settings
 import qs.apps.Wallpaper
+import qs.apps.Projector
+import qs.apps.Health
+import qs.apps.Overview
 
 ShellRoot {
     ThemeMenu {}
@@ -20,4 +23,7 @@ ShellRoot {
     Settings {}
     Wallpaper {}      // the picker
     WallpaperFx {}    // the effect when the wallpaper changes
+    Projector {}      // second screen: laptop only / extend / mirror / external (SUPER+SHIFT+P)
+    Health {}         // CPU, memory, disks, processes (click CPU / RAM in the bar)
+    Overview {}       // every workspace with its windows (SUPER+E)
 }
