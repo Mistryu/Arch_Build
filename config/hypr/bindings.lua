@@ -31,7 +31,9 @@ end
 --  Apps
 -- ---------------------------------------------------------------------------
 bind("SUPER + RETURN",         "Terminal",                app("kitty"))
-bind("SUPER + SPACE",          "App launcher",            app("rofi -show drun"))
+-- The launcher script (modules/launcher) opens rofi; typing = ":" "@" "#" ">"
+-- first switches to calculator / windows / clipboard / actions.
+bind("SUPER + SPACE",          "App launcher",            app("$HOME/.local/bin/launcher"))
 bind("SUPER + SHIFT + B",      "Browser",                 app("brave"))
 bind("SUPER + SHIFT + RETURN", "Browser",                 app("brave"))
 bind("SUPER + SHIFT + ALT + B","Browser (private window)",app("brave --incognito"))
@@ -46,7 +48,24 @@ bind("SUPER + SHIFT + T",      "Activity monitor (btop)", app("kitty -e btop"))
 -- ---------------------------------------------------------------------------
 bind("SUPER + W", "Close window", hl.dsp.window.close())
 
-bind("SUPER + T",       "Toggle floating / tiled",            hl.dsp.window.float({ action = "toggle" }))
+-- SUPER+T: a tiled window becomes floating at 60 % of the monitor, centred
+-- (the size its tile had is rarely a good floating size); a floating one
+-- goes back into the tiles. Idea from pocket-dots. Only this key does it:
+-- dialogs and windows with their own rules (windows.lua) float by themselves
+-- and keep their size.
+bind("SUPER + T", "Toggle floating / tiled (floats centred, 60 %)", function()
+    local w = hl.get_active_window()
+    if not w then return end
+    if w.floating or (w.fullscreen or 0) > 0 then
+        hl.dispatch(hl.dsp.window.float({ action = "toggle" }))   -- as before
+        return
+    end
+    local m = hl.get_active_monitor()
+    hl.dispatch(hl.dsp.window.float({ action = "enable" }))
+    if not m then return end
+    hl.dispatch(hl.dsp.window.resize({ x = math.floor(m.width * 0.6), y = math.floor(m.height * 0.6) }))
+    hl.dispatch(hl.dsp.window.center())
+end)
 bind("SUPER + F",       "Fullscreen",                         hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 bind("SUPER + ALT + F", "Maximize (fill the screen, bar stays)", hl.dsp.window.fullscreen({ mode = "maximized" }))
 bind("SUPER + V",       "Toggle split direction",             hl.dsp.layout("togglesplit"))
@@ -114,6 +133,13 @@ bind("SUPER + A", "Quick panel", hl.dsp.exec_cmd("qs ipc call quickpanel toggle"
 bind("SUPER + CTRL + S", "Settings", hl.dsp.exec_cmd("qs ipc call settings toggle"))
 -- Normal <-> Performance: animations, blur, shadows, power profile (modules/mode)
 bind("SUPER + CTRL + P", "Normal / Performance mode", hl.dsp.exec_cmd("$HOME/.local/bin/modectl toggle"))
+-- Projector menu (config/quickshell/apps/Projector): laptop screen only /
+-- extend / mirror / external only. SUPER+P is pseudo-tile, so SHIFT is added;
+-- the laptop's display key (often Fn+F7 / F8) does the same. `settingsctl
+-- projector` opens the Quickshell menu, or a rofi list when Quickshell isn't
+-- running; a chosen layout is tried for 15 s (modules/settings).
+bind("SUPER + SHIFT + P", "Projector menu (second screen)", hl.dsp.exec_cmd("$HOME/.local/bin/settingsctl projector"))
+bind("XF86Display",       "Projector menu (second screen)", hl.dsp.exec_cmd("$HOME/.local/bin/settingsctl projector"))
 
 -- ALT+TAB: focus the next window and raise it (useful for floating windows).
 bind("ALT + TAB",         "Next window",     hl.dsp.window.cycle_next())
@@ -153,6 +179,11 @@ bind("SUPER + SHIFT + TAB",  "Previous workspace",       hl.dsp.focus({ workspac
 bind("SUPER + CTRL + TAB",   "Back to last workspace",   hl.dsp.focus({ workspace = "previous_per_monitor" }))
 bind("SUPER + mouse_down",   "Next workspace",           hl.dsp.focus({ workspace = "m+1" }))
 bind("SUPER + mouse_up",     "Previous workspace",       hl.dsp.focus({ workspace = "m-1" }))
+-- Overview (config/quickshell/apps/Overview): every workspace with its
+-- windows; go to one, or drag / Shift+h j k l a window to another workspace.
+-- E as in "everything" (SUPER+TAB and SUPER+W were taken). Fallback without
+-- Quickshell: SUPER+TAB, SUPER+1..0, the window switcher (SUPER+CTRL+W).
+bind("SUPER + E",            "Overview (all workspaces)", hl.dsp.exec_cmd("qs ipc call overview toggle"))
 
 -- Scratchpad: a hidden workspace that slides over the current one.
 bind("SUPER + S",       "Toggle scratchpad",          hl.dsp.workspace.toggle_special("scratchpad"))
@@ -224,6 +255,11 @@ bind("SUPER + CTRL + SHIFT + SPACE", "Theme menu", hl.dsp.exec_cmd("qs ipc call 
 -- (config/quickshell/apps/Cheatsheet). Fallback: read docs/shortcuts.md.
 bind("SUPER + slash", "Cheat sheet (all shortcuts)", hl.dsp.exec_cmd("qs ipc call cheatsheet toggle"))
 
+-- Launcher menus (modules/launcher; the same menus open by typing a prefix
+-- in the app launcher). Plugin: rofi-calc.
+bind("SUPER + CTRL + C", "Calculator",      hl.dsp.exec_cmd("$HOME/.local/bin/launcher calc"))
+bind("SUPER + CTRL + W", "Window switcher (all workspaces)", hl.dsp.exec_cmd("$HOME/.local/bin/launcher windows"))
+
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
 -- Notifications (modules/notifications). xkb names the key "comma".
@@ -238,6 +274,8 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 bind("PRINT",         "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
 bind("SHIFT + PRINT", "Screenshot: whole screen (copy)",             hl.dsp.exec_cmd("$HOME/.local/bin/screenshot screen"))
 bind("CTRL + PRINT",  "Screenshot: click a window (copy)",           hl.dsp.exec_cmd("$HOME/.local/bin/screenshot window"))
+-- Not ALT+PRINT: xkb turns Alt+Print into Sys_Req, which Hyprland would not match.
+bind("CTRL + SHIFT + PRINT", "Read text from an area (OCR, copy)",   hl.dsp.exec_cmd("$HOME/.local/bin/screenshot ocr"))
 
 bind("SUPER + PRINT", "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
 

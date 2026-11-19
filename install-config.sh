@@ -84,6 +84,8 @@ LINKS=(
     # screenshot: the script (file link) and satty's config (folder link)
     "modules/screenshot/screenshot|$HOME/.local/bin/screenshot"
     "modules/screenshot/satty|$HOME/.config/satty"
+    # launcher: app launcher + calculator / windows / actions menus
+    "modules/launcher/launcher|$HOME/.local/bin/launcher"
     # lock: configs (folder) and the hypridle drop-in (start with -c)
     "modules/lock|$HOME/.config/lock"
     "modules/lock/hypridle.service.d|$HOME/.config/systemd/user/hypridle.service.d"
@@ -110,12 +112,18 @@ LINKS=(
     "modules/layouts/layoutctl|$HOME/.local/bin/layoutctl"
     # mode: Normal / Performance (SUPER+CTRL+P, bar)
     "modules/mode/modectl|$HOME/.local/bin/modectl"
+    # power: battery warnings, critical action, profile on plug / unplug,
+    # idle steps by power source; its service (enabled below)
+    "modules/power/powerctl|$HOME/.local/bin/powerctl"
+    "modules/power/power-watch.service|$HOME/.config/systemd/user/power-watch.service"
     # updates: the update script and its timer (counts updates for the bar)
     "modules/updates/sysup|$HOME/.local/bin/sysup"
     # paru settings (folder: only paru.conf; its build cache is in ~/.cache)
     "modules/updates/paru|$HOME/.config/paru"
     "modules/updates/sysup-check.service|$HOME/.config/systemd/user/sysup-check.service"
     "modules/updates/sysup-check.timer|$HOME/.config/systemd/user/sysup-check.timer"
+    # diagnose: read-only "what is missing / won't start" report
+    "modules/diagnose/diagnose|$HOME/.local/bin/diagnose"
     # settings: the owner script of the settings app (choices are kept outside
     # the repo, in ~/.config/arch-build) and its launcher entry
     "modules/settings/settingsctl|$HOME/.local/bin/settingsctl"
@@ -153,6 +161,7 @@ USER_UNITS=(
     hyprpaper.service     # desktop wallpaper (modules/wallpaper)
     hyprsunset.service    # night light schedule (modules/night-light)
     quickshell.service    # own panels / apps (config/quickshell)
+    power-watch.service   # battery warnings + power profile by charger (modules/power); ends at once without a battery
     sysup-check.timer # counts waiting updates for the bar (modules/updates)
 )
 

@@ -23,7 +23,7 @@
   "custom/launcher": {
     "format": "\uf303",                                   // Arch logo (Nerd Font)
     "tooltip-format": "Apps (SUPER+SPACE)",
-    "on-click": "uwsm app -- rofi -show drun"
+    "on-click": "uwsm app -- ~/.local/bin/launcher"
   },
 
   // Clicking/scrolling the numbers needs Waybar >= 0.16 (0.15 sent the old
@@ -123,10 +123,11 @@
   },
 
   // Only visible while the mic is recording or the screen is shared.
-  // Click: pavucontrol's Recording tab (which app records; mute it there).
+  // Click: the settings app's Sound page at "Apps using the microphone" (which
+  // app records; mute it there). Without Quickshell: pavucontrol's Recording tab.
   "privacy": {
     "icon-size": 14,
-    "on-click": "uwsm app -- pavucontrol --tab=2",
+    "on-click": "qs ipc call settings find recording || uwsm app -- pavucontrol --tab=2",
     "modules": [
       { "type": "screenshare",  "tooltip": true },
       { "type": "audio-in",     "tooltip": true }
@@ -166,7 +167,7 @@
     "format-icons": ["󰕿", "󰖀", "󰕾"],
     "tooltip-format": "{node_name}: {volume}%",
     "scroll-step": 5,
-    "on-click": "uwsm app -- pavucontrol --tab=3",         // Output devices
+    "on-click": "qs ipc call settings page sound || uwsm app -- pavucontrol --tab=3",   // Sound page; fallback pavucontrol
     "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
   },
 
@@ -177,7 +178,7 @@
     "format-muted": "󰍭",
     "tooltip-format": "{node_name}: {volume}%",
     "scroll-step": 5,
-    "on-click": "uwsm app -- pavucontrol --tab=4",         // Input devices
+    "on-click": "qs ipc call settings find microphone || uwsm app -- pavucontrol --tab=4",
     "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
   },
 
@@ -205,17 +206,20 @@
     "on-click": "uwsm app -- nm-connection-editor"
   },
 
-  // CPU and RAM in %. Click: btop for details (an own panel later).
+  // CPU and RAM in %. Left click: the health panel (config/quickshell/apps/Health),
+  // or btop when Quickshell isn't running; right click: always btop.
   "cpu": {
     "format": "\uf4bc {usage}%",                          // CPU chip (Nerd Font)
     "interval": 5,
-    "on-click": "uwsm app -- kitty -e btop"
+    "on-click": "qs ipc call health toggle || uwsm app -- kitty -e btop",
+    "on-click-right": "uwsm app -- kitty -e btop"
   },
   "memory": {
     "format": "\uefc5 {percentage}%",                          // RAM stick (Nerd Font fa-memory)
     "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB",
     "interval": 5,
-    "on-click": "uwsm app -- kitty -e btop"
+    "on-click": "qs ipc call health toggle || uwsm app -- kitty -e btop",
+    "on-click-right": "uwsm app -- kitty -e btop"
   },
 
   // Quick panel (config/quickshell/apps/QuickPanel): Wi-Fi, Bluetooth, sound,
@@ -235,7 +239,8 @@
     "return-type": "json",
     "interval": 60,
     "signal": 11,
-    "on-click": "~/.local/bin/modectl toggle"
+    "on-click": "~/.local/bin/modectl toggle",
+    "on-click-right": "~/.local/bin/modectl toggle-saver"   // Battery saver (leaf icon)
   },
 
   // Hidden on machines without a battery.
