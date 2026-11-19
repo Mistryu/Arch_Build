@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
-# modectl: Normal / Performance mode. Part of modules/mode (README.md).
+# modectl: Normal / Performance / Battery saver mode. Part of modules/mode (README.md).
 #
 #   modectl toggle        Normal <-> Performance (SUPER+CTRL+P, bar click)
+#   modectl toggle-saver  Normal <-> Battery saver (bar right click)
 #   modectl normal        animations, blur, shadows on; power profile balanced
+#                         (on a laptop: by the charger, see `power`)
 #   modectl performance   all of them off; power profile performance
+#   modectl saver         all of them off; power profile power-saver
+#   modectl power         set the power profile again for the current mode
+#                         (powerctl calls this on plug / unplug)
 #   modectl get           print the current mode
 #   modectl status        JSON for Waybar's custom/mode
 #
-# Performance mode is kept in $XDG_RUNTIME_DIR/hypr-mode.lua, which
+# Performance / Battery saver is kept in $XDG_RUNTIME_DIR/hypr-mode.lua, which
 # config/hypr/hyprland.lua runs last on every (re)load, so a theme switch or a
 # config edit doesn't turn the effects back on. The file is gone after log
 # out: every session starts in Normal.
+#
+# modectl is the only script that sets the power profile. Which profile
+# Normal mode gets (plugged in / on battery) is a setting: it asks
+# `powerctl profile` (modules/power).
 set -euo pipefail
 
 file="${XDG_RUNTIME_DIR:?}/hypr-mode.lua"
 SIGNAL=11            # Waybar's custom/mode refreshes on RTMIN+11
 
-# What Performance changes (Lua for Hyprland). Normal = the config as written.
+# What Performance and Battery saver change (Lua for Hyprland): the same
+# effects go off, for speed or to save power. Normal = the config as written.
 PERF_LUA='hl.config({
     animations = { enabled = false },               -- windows appear instantly
     decoration = {
@@ -25,7 +35,12 @@ PERF_LUA='hl.config({
     },
 })'
 
-get() { [[ -f $file ]] && echo performance || echo normal; }
+# The mode is the first line of the file: "-- mode: performance".
+get() {
+    if [[ ! -f $file ]]; then echo normal
+    elif head -n1 "$file" | grep -q 'mode: saver'; then echo saver
+    else echo performance; fi
+}
 
 # Power profile, if this machine offers it (the VM has no "performance").
 power() {
@@ -37,24 +52,35 @@ power() {
     fi
 }
 
+# The power profile that belongs to the current mode. Normal: what powerctl
+# says for "plugged in" / "on battery" (balanced when powerctl is missing).
+mode_profile() {
+    case $(get) in
+        performance) echo performance ;;
+        saver)       echo power-saver ;;
+        *)           "$HOME/.local/bin/powerctl" profile 2>/dev/null || echo balanced ;;
+    esac
+}
+
 set_mode() {
+    local title="${1^} mode"
     case $1 in
-        performance)
-            { echo "-- Written by modectl (modules/mode): Performance mode is on."
+        performance|saver)
+            { echo "-- mode: $1 (written by modectl, modules/mode)"
               echo "$PERF_LUA"; } > "$file.new" && mv "$file.new" "$file"
             hyprctl eval "$PERF_LUA" >/dev/null
-            power performance
-            msg="animations, blur and shadows off" ;;
+            msg="animations, blur and shadows off"
+            [[ $1 == saver ]] && title="Battery saver" ;;
         normal)
             rm -f "$file"
             hyprctl reload >/dev/null          # back to the config as written
-            power balanced
             msg="animations, blur and shadows on" ;;
-        *) echo "modectl: unknown mode: $1 (normal, performance)" >&2; exit 1 ;;
+        *) echo "modectl: unknown mode: $1 (normal, performance, saver)" >&2; exit 1 ;;
     esac
+    power "$(mode_profile)"
     pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
     notify-send -t 1500 -h string:x-canonical-private-synchronous:mode \
-        "${1^} mode" "$msg"
+        "$title" "$msg" || true
 }
 
 status() {
@@ -62,10 +88,10 @@ status() {
     mode=$(get)
     profile=$(powerprofilesctl get 2>/dev/null || echo "unknown")
     jq -cn --arg m "$mode" --arg p "$profile" '{
-        text: (if $m == "performance" then "󰓅" else "󰾅" end),
+        text: (if $m == "performance" then "󰓅" elif $m == "saver" then "󰌪" else "󰾅" end),
         class: $m,
         alt: $m,
-        tooltip: "Mode: \(($m[0:1] | ascii_upcase) + $m[1:])\nPower profile: \($p)\nClick: switch (SUPER+CTRL+P)"
+        tooltip: "Mode: \(if $m == "saver" then "Battery saver" else ($m[0:1] | ascii_upcase) + $m[1:] end)\nPower profile: \($p)\nClick: Normal / Performance (SUPER+CTRL+P)\nRight click: Battery saver"
     }'
 }
 
@@ -73,8 +99,10 @@ case ${1:-} in
     # if/else, not `a && b || c`: there, a failing step inside "performance"
     # (e.g. no notification daemon) would also run "normal" and undo it.
     toggle)            if [[ $(get) == normal ]]; then set_mode performance; else set_mode normal; fi ;;
-    normal|performance) set_mode "$1" ;;
+    toggle-saver)      if [[ $(get) == saver ]]; then set_mode normal; else set_mode saver; fi ;;
+    normal|performance|saver) set_mode "$1" ;;
+    power)             power "$(mode_profile)"; pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true ;;
     get)               get ;;
     status)            status ;;
-    *)                 sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    *)                 sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

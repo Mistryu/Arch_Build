@@ -1,0 +1,19 @@
+# power-watch: battery warnings, the critical-battery action and the power
+# profile on plug / unplug (modules/power/powerctl). Linked to
+# ~/.config/systemd/user/ and enabled by install-config.sh (USER_UNITS).
+# On a machine without a battery powerctl says so and ends at once; the unit
+# then counts as "active (exited)" (RemainAfterExit), so nothing reports it
+# as a service that is not running (`diagnose`).
+[Unit]
+Description=Battery warnings and power profile on plug / unplug
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/powerctl watch
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

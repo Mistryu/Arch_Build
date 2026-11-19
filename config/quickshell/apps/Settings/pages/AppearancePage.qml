@@ -12,7 +12,7 @@ Page {
     id: page
     name: "appearance"
 
-    readonly property bool perf: d.mode === "performance"
+    readonly property bool perf: d.mode === "performance" || d.mode === "saver"
     function commit(id, value, done) {
         if (id === "own:theme") run(value === "wallpaper" ? [Ctl.bin + "themectl", "wallpaper"] : [Ctl.bin + "themectl", "set", value], done)
         else if (id === "own:mode") run([Ctl.bin + "modectl", value], done)
@@ -77,12 +77,12 @@ Page {
             sid: "mode"
             pkey: "own:mode"
             label: "Mode"
-            hint: "Performance: animations, blur and shadows off, power profile \"performance\" (SUPER+CTRL+P). Every login starts in Normal"
+            hint: "Performance: animations, blur and shadows off, power profile \"performance\" (SUPER+CTRL+P). Battery saver: the same effects off, profile \"power-saver\". Every login starts in Normal"
             current: page.view(pkey, page.d.mode)
-            options: [{ value: "normal", text: "Normal" }, { value: "performance", text: "Performance" }]
+            options: [{ value: "normal", text: "Normal" }, { value: "performance", text: "Performance" }, { value: "saver", text: "Battery saver" }]
             onChosen: v => page.stage(pkey, v, page.d.mode)
         }
-        SwitchRow { skey: "hypr.animations.enabled"; label: "Animations"; hint: page.perf ? "Off now by Performance mode; this is the setting for Normal mode" : "Windows slide, fade and move smoothly" }
+        SwitchRow { skey: "hypr.animations.enabled"; label: "Animations"; hint: page.perf ? "Off now by Performance / Battery saver mode; this is the setting for Normal mode" : "Windows slide, fade and move smoothly" }
         ChoiceRow {
             skey: "anim.window_style"
             label: "Windows open and close"
@@ -95,10 +95,10 @@ Page {
             label: "Scratchpad and drop-down terminal"
             options: [{ value: "slidevert", text: "Drop from the top" }, { value: "fade", text: "Fade" }]
         }
-        SwitchRow { skey: "hypr.decoration.blur.enabled"; label: "Blur behind see-through windows"; hint: page.perf ? "Off now by Performance mode" : "" }
+        SwitchRow { skey: "hypr.decoration.blur.enabled"; label: "Blur behind see-through windows"; hint: page.perf ? "Off now by Performance / Battery saver mode" : "" }
         SliderRow { skey: "hypr.decoration.blur.size"; label: "Blur strength"; from: 1; to: 12; step: 1 }
         SliderRow { skey: "hypr.decoration.blur.passes"; label: "Blur passes"; hint: "More = smoother and more work for the GPU"; from: 1; to: 4; step: 1 }
-        SwitchRow { skey: "hypr.decoration.shadow.enabled"; label: "Window shadows"; hint: page.perf ? "Off now by Performance mode" : "Visible on floating windows" }
+        SwitchRow { skey: "hypr.decoration.shadow.enabled"; label: "Window shadows"; hint: page.perf ? "Off now by Performance / Battery saver mode" : "Visible on floating windows" }
         SliderRow { skey: "hypr.decoration.shadow.range"; label: "Shadow size"; from: 0; to: 40; step: 1; unit: " px" }
         ActionRow { label: "Every animation and curve"; hint: "config/hypr/looknfeel.lua"; button: "Edit file"
                     onActivated: Ctl.edit(page.d.files.looknfeel) }

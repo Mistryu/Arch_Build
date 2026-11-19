@@ -141,7 +141,10 @@ def shell_vars(data, names):
     out = [header("#")]
     for key, var in names.items():
         if key in data:
-            out.append(f"{var}={shlex.quote(str(data[key]))}")
+            value = data[key]
+            if isinstance(value, bool):               # bash has no booleans: true / false as text
+                value = "true" if value else "false"
+            out.append(f"{var}={shlex.quote(str(value))}")
     return "\n".join(out) + "\n"
 
 
@@ -167,7 +170,9 @@ def all_files(data):
     put("hyprland.lua", hyprland(data))
     put("hypridle.conf", hyprlang(data, {
         "idle.dim": "dim_after", "idle.lock": "lock_after", "idle.screen_off": "screen_off_after",
-        "idle.suspend": "suspend_after", "idle.grace": "lock_grace"}))
+        "idle.suspend": "suspend_after", "idle.grace": "lock_grace",
+        "idle.battery_dim": "dim_after_battery", "idle.battery_screen_off": "screen_off_after_battery",
+        "idle.battery_suspend": "suspend_after_battery"}))
     put("hyprsunset.conf", hyprlang(data, {
         "night.warm": "warm", "night.start": "night_at", "night.end": "day_at"}))
     put("env", env(data))
@@ -178,6 +183,11 @@ def all_files(data):
         "look.wallpaper_mode": "wallpaper_mode", "look.wallpaper_color": "wallpaper_color",
         "look.text_scale": "text_scale"}))
     put("power-menu.conf", shell_vars(data, {"powermenu.hide": "hide"}))
+    # Sourced by modules/power/powerctl on every battery check.
+    put("power.conf", shell_vars(data, {
+        "power.low": "low", "power.critical": "critical", "power.critical_action": "critical_action",
+        "power.auto_profile": "auto_profile", "power.profile_ac": "profile_ac",
+        "power.profile_battery": "profile_battery", "power.saver_at": "saver_at"}))
     kitty = [header("#")]
     if "kitty.font_size" in data:
         kitty.append(f"font_size {data['kitty.font_size']}")

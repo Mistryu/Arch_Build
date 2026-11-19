@@ -137,6 +137,9 @@ def apply(key, data):
         idle()
     elif key.startswith("night."):
         night()
+    elif key.startswith("power."):
+        # powerctl reads its file at every check; only the profile is set now.
+        sh(str(BIN / "modectl"), "power")
     elif key.startswith("notify."):
         notifications()
     elif key.startswith("look."):

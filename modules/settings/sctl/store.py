@@ -49,6 +49,19 @@ KEYS = {
     "idle.screen_off": spec("int", 330,  0, 7200, help="screen off after (s); 0 = never"),
     "idle.suspend":    spec("int", 1800, 0, 14400, help="sleep after (s); 0 = never"),
     "idle.grace":      spec("int", 10,   0, 60, help="seconds after the idle lock in which input unlocks without password"),
+    # The same steps while a laptop runs on battery (the lock time is shared).
+    "idle.battery_dim":        spec("int", 90,  0, 7200, help="on battery: dim the screen after (s); 0 = never"),
+    "idle.battery_screen_off": spec("int", 330, 0, 7200, help="on battery: screen off after (s); 0 = never"),
+    "idle.battery_suspend":    spec("int", 900, 0, 14400, help="on battery: sleep after (s); 0 = never"),
+    # --- laptop power (modules/power/powerctl; the profile itself is set by modectl)
+    "power.auto_profile":    spec("bool", True, help="power profile follows the charger (in Normal mode)"),
+    "power.profile_ac":      spec("str", "balanced", choices=["balanced", "performance"], help="Normal mode, plugged in"),
+    "power.profile_battery": spec("str", "power-saver", choices=["power-saver", "balanced"], help="Normal mode, on battery"),
+    "power.low":             spec("int", 15, 5, 50, help="battery % for the 'low' notification"),
+    "power.critical":        spec("int", 5, 2, 25, help="battery % for the 'critical' notification and action"),
+    "power.critical_action": spec("str", "suspend", choices=["none", "suspend", "hibernate", "poweroff"],
+                                  help="what happens 30 s after the critical notification"),
+    "power.saver_at":        spec("int", 0, 0, 50, help="battery % at which Battery saver switches itself on; 0 = never"),
     # --- night light (modules/night-light/hyprsunset.conf)
     "night.warm":  spec("int", 4500, 1500, 6000, help="evening colour temperature (K)"),
     "night.start": spec("str", "20:00", pattern=TIME, help="night light on at (HH:MM)"),

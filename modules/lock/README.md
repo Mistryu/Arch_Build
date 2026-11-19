@@ -18,12 +18,20 @@ Packages: `hyprlock`, `hypridle`, `brightnessctl` (`@stage base`).
 
 ## Timeline (idle = no keyboard / mouse input)
 
-| After | Step |
-|---|---|
-| 2.5 min | Dim screen, keyboard backlight off (laptop) |
-| 5 min | **Lock**, with a **10 s grace period** (input in the first 10 s unlocks without password) |
-| 5.5 min | Screen off |
-| 30 min | **Sleep** (suspend to RAM; never shut down) |
+| Plugged in | On battery | Step |
+|---|---|---|
+| 2.5 min | 1.5 min | Dim screen, keyboard backlight off (laptop) |
+| 5 min | 5 min | **Lock**, with a **10 s grace period** (input in the first 10 s unlocks without password) |
+| 5.5 min | 5.5 min | Screen off |
+| 30 min | 15 min | **Sleep** (suspend to RAM; never shut down) |
+
+A machine without a battery always uses the "plugged in" column. How the
+two columns work: dim, screen off and sleep each have two listeners in
+`hypridle.conf`, and each runs `powerctl idle <step> ac|battery`
+(`modules/power`), which does the step only on that power source. Set a
+"plugged in" time to never in the settings app to sleep only on battery.
+**The lock listener does not go through powerctl**: locking never depends
+on another script.
 
 "Stay awake" pauses all of it: the eye in the bar or the quick panel
 (SUPER+A). Both run `stay-awake`, which starts a `systemd-inhibit --what=idle`
@@ -72,7 +80,8 @@ journalctl --user -u hypridle -b
 
 The timeline's times are variables at the top of `hypridle.conf`
 (`$dim_after`, `$lock_after`, `$lock_grace`, `$screen_off_after`,
-`$suspend_after`): the shared defaults. The settings app (Power & Lock;
+`$suspend_after`, and `$dim_after_battery`, `$screen_off_after_battery`,
+`$suspend_after_battery`): the shared defaults. The settings app (Power & Lock;
 `settingsctl set idle.lock 600`, modules/settings) redefines them in
 `~/.config/arch-build/overrides/hypridle.conf`, which the config sources.
 The idle lock can be moved (1 to 60 min) but not switched off there.
