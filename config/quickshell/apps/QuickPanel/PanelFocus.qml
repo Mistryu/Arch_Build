@@ -18,9 +18,16 @@ Singleton {
         if (current === s) current = null
     }
 
-    // Visible stops, sorted by their position inside `rootItem`.
+    function inside(s, rootItem) {
+        for (let p = s; p; p = p.parent) if (p === rootItem) return true
+        return false
+    }
+
+    // Visible stops inside `rootItem`, sorted by their position in it. (The
+    // calendar card of the bar's clock reuses Calendar.qml: its buttons
+    // register here too, but belong to another window.)
     function ordered(rootItem) {
-        return stops.filter(s => s.visible && s.enabled)
+        return stops.filter(s => s.visible && s.enabled && inside(s, rootItem))
                     .map(s => ({ s: s, p: s.mapToItem(rootItem, 0, 0) }))
                     .sort((a, b) => (a.p.y - b.p.y) || (a.p.x - b.p.x))
                     .map(x => x.s)

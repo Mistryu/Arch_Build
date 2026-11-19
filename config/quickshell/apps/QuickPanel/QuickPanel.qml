@@ -5,12 +5,17 @@
 // the bar (`qs ipc call quickpanel toggle`).
 //
 // Keys: j / k (↓ ↑, Tab) move, h / l (← →) change a slider (elsewhere: move),
-// Enter / Space toggle or open, x / Delete dismiss a notification, Esc / q close. Mouse: click, right-click a
-// tile = the full app, scroll on a slider.
+// Enter / Space toggle or open (a notification: its app), x / Delete dismiss a
+// notification, Esc / q close. Mouse: click, right-click a tile = the full app,
+// scroll on a slider.
 //
-// Fallback without Quickshell: the bar's own items (speaker -> pavucontrol,
-// network -> nm-connection-editor, Bluetooth -> blueman, eye, moon, gauge,
-// bell) and the keys for the tools.
+// Sections with their own file: MediaSection, NotesSection. Checking without a
+// screen: `qs ipc call quickpanel status` and `... press <key>`.
+//
+// Fallback without Quickshell: the bar's own items (speaker / mic / privacy ->
+// the settings app's Sound page, or pavucontrol when Quickshell is not
+// running; network -> nm-connection-editor, Bluetooth -> blueman, eye, moon,
+// gauge, bell) and the keys for the tools.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -56,7 +61,7 @@ Scope {
         Quickshell.execDetached(["sh", "-c", "sleep 0.35; exec \"$@\"", "sh"].concat(cmd))
     }
     function refreshAll() {
-        for (const t of [dndTile, nightTile, modeTile, awakeTile]) t.refresh()
+        for (const t of [dndTile, nightTile, modeTile, saverTile, awakeTile]) t.refresh()
         brightRead.running = true
     }
 
@@ -66,6 +71,34 @@ Scope {
         function open(): void { panel.show() }
         function calendar(): void { panel.show(); panel.calOpen = true }     // the bar's clock
         function close(): void { panel.hide() }
+        // For checking without a screen: what is shown and focused.
+        function status(): string {
+            const c = PanelFocus.current
+            return JSON.stringify({
+                open: panel.open, height: card.height,
+                focus: c ? panel.stopName(c) : "",
+                stops: PanelFocus.ordered(content).map(s => panel.stopName(s)),
+                lists: { calendar: panel.calOpen, outputs: panel.outOpen, apps: panel.appsOpen,
+                         wifi: panel.wifiOpen, bluetooth: panel.btOpen },
+                tiles: { dnd: dndTile.on, night: nightTile.on, performance: modeTile.on, awake: awakeTile.on },
+                brightness: Math.round(panel.brightness * 100),
+                privacy: { mic: panel.micUsers, screen: panel.screenUsers, camera: panel.cameraUsers },
+                player: panel.player ? panel.player.identity : "",
+                notes: { count: notes.count, shown: notesSec.shown.map(n => n.id + " " + n.summary),
+                         more: notesSec.more, height: notesSec.height } })
+        }
+        // Press a key as if typed (testing): j k h l x q enter space esc tab up down left right delete.
+        function press(key: string): void {
+            const named = { enter: Qt.Key_Return, space: Qt.Key_Space, esc: Qt.Key_Escape, tab: Qt.Key_Tab,
+                            up: Qt.Key_Up, down: Qt.Key_Down, left: Qt.Key_Left, right: Qt.Key_Right,
+                            "delete": Qt.Key_Delete }
+            const k = named[key] ?? (key.length === 1 ? Qt.Key_A + key.toLowerCase().charCodeAt(0) - 97 : undefined)
+            if (panel.open && k !== undefined) card.key(k)
+        }
+    }
+    // A short name for a focus stop (status): its label, tip, text or summary.
+    function stopName(s) {
+        return s.label || s.tip || s.text || (s.note && s.note.summary) || s.icon || "?"
     }
 
     // ---- Data -----------------------------------------------------------------
@@ -181,16 +214,6 @@ Scope {
     }
 
     NotifyWatch { id: notes }
-    // How many notifications fit: the card grows up to the screen height,
-    // so show more on a tall screen (3 .. 6), the rest live in swaync.
-    readonly property int notesShown: Math.max(3, Math.min(6, Math.floor((win.height - 760) / 70) + 3))
-    // "5 min ago" for the notification list (updated by the clock below).
-    function ago(t) {
-        const m = Math.floor((clock.date - t) / 60000)
-        return m < 1 ? "now" : m < 60 ? m + " min ago"
-             : m < 1440 ? Math.floor(m / 60) + " h ago" : Qt.formatDateTime(t, "d MMM")
-    }
-
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Binding {
@@ -236,8 +259,9 @@ Scope {
 
             MouseArea { anchors.fill: parent }       // clicks inside don't close
 
-            Keys.onPressed: e => {
-                switch (e.key) {
+            Keys.onPressed: e => { if (card.key(e.key)) e.accepted = true }
+            function key(k) {
+                switch (k) {
                 case Qt.Key_Escape: case Qt.Key_Q: panel.hide(); break
                 case Qt.Key_J: case Qt.Key_Down: case Qt.Key_Tab: card.go(1); break
                 case Qt.Key_K: case Qt.Key_Up: case Qt.Key_Backtab: card.go(-1); break
@@ -247,9 +271,9 @@ Scope {
                     if (PanelFocus.current && PanelFocus.current.dismissable) PanelFocus.current.dismissed(); break
                 case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
                     if (PanelFocus.current) PanelFocus.current.activate(); break
-                default: return
+                default: return false
                 }
-                e.accepted = true
+                return true
             }
             function go(d) {
                 const c = PanelFocus.move(content, d)
@@ -346,8 +370,13 @@ Scope {
                                 }
                             }
                         }
-                        // Recording tab of pavucontrol: which app, which mic, mute it there.
-                        MouseArea { anchors.fill: parent; onClicked: panel.closeAndRun(["uwsm", "app", "--", "pavucontrol", "--tab=2"]) }
+                        // Settings > Sound > "Apps using the microphone": which app, mute
+                        // it there (pavucontrol's Recording tab only if that fails).
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: panel.closeAndRun(["sh", "-c",
+                                "qs ipc call settings find recording || uwsm app -- pavucontrol --tab=2"])
+                        }
                     }
 
                     // ---- 2. Toggles ----
@@ -408,6 +437,18 @@ Scope {
                             parse: t => t.trim() === "performance"
                         }
                         Tile {
+                            // Only on laptops: power-saver profile + effects off
+                            // (modules/power, modectl's third mode).
+                            id: saverTile
+                            width: grid.cell
+                            visible: !!(panel.battery && panel.battery.isLaptopBattery)
+                            icon: "󰌪"; label: "Battery saver"
+                            sub: on ? "saving power" : "off"
+                            stateCommand: [panel.bin + "modectl", "get"]
+                            toggleCommand: [panel.bin + "modectl", "toggle-saver"]
+                            parse: t => t.trim() === "saver"
+                        }
+                        Tile {
                             id: awakeTile
                             width: grid.cell
                             icon: "󰅶"; label: "Stay awake"
@@ -446,10 +487,10 @@ Scope {
                             icon: "󰓃"
                             text: panel.sink ? panel.sink.description : "no output"
                             detail: panel.outputs.length > 1 ? (panel.outOpen ? "▴" : "▾ " + panel.outputs.length + " outputs") : ""
-                            onActivated: panel.outOpen = !panel.outOpen
+                            onActivated: panel.outOpen = !panel.outOpen && panel.outputs.length > 1
                         }
                         Repeater {
-                            model: panel.outOpen ? panel.outputs : []
+                            model: panel.outOpen && panel.outputs.length > 1 ? panel.outputs : []
                             ListRow {
                                 required property var modelData
                                 width: parent.width
@@ -596,109 +637,16 @@ Scope {
                     }
 
                     // ---- 7. Media ----
-                    Block {
-                        visible: panel.player !== null
-                        Heading { text: "Playing" + (panel.player ? " · " + panel.player.identity : "") }
-                        Item {
-                            width: parent.width; height: 64
-                            Rectangle {
-                                id: art
-                                width: 64; height: 64
-                                color: Theme.lighterBackground
-                                Image {
-                                    anchors.fill: parent
-                                    source: panel.player ? panel.player.trackArtUrl : ""
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                }
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: !panel.player || !panel.player.trackArtUrl
-                                    text: "󰎆"; color: Theme.muted
-                                    font.family: Theme.font; font.pixelSize: 26
-                                }
-                            }
-                            Column {
-                                anchors { left: art.right; leftMargin: 12; right: parent.right; top: parent.top }
-                                spacing: 2
-                                Text {
-                                    width: parent.width
-                                    text: panel.player ? (panel.player.trackTitle || "Unknown") : ""
-                                    elide: Text.ElideRight
-                                    color: Theme.foreground
-                                    font.family: Theme.font; font.pixelSize: 13; font.bold: true
-                                }
-                                Text {
-                                    width: parent.width
-                                    text: panel.player ? panel.player.trackArtist : ""
-                                    elide: Text.ElideRight
-                                    color: Theme.muted
-                                    font.family: Theme.font; font.pixelSize: 12
-                                }
-                            }
-                            Row {
-                                anchors { left: art.right; leftMargin: 12; bottom: parent.bottom }
-                                spacing: 6
-                                IconButton { size: 30; icon: "󰒮"; tip: "Previous"; enabled: !!(panel.player && panel.player.canGoPrevious); onActivated: panel.player.previous() }
-                                IconButton {
-                                    size: 30; tip: "Play / pause"
-                                    icon: panel.player && panel.player.isPlaying ? "󰏤" : "󰐊"
-                                    highlighted: true
-                                    enabled: !!(panel.player && panel.player.canTogglePlaying)
-                                    onActivated: panel.player.togglePlaying()
-                                }
-                                IconButton { size: 30; icon: "󰒭"; tip: "Next"; enabled: !!(panel.player && panel.player.canGoNext); onActivated: panel.player.next() }
-                            }
-                        }
-                    }
+                    MediaSection { player: panel.player }
 
-                    // ---- 8. Notifications (newest first; the rest in swaync) ----
-                    Block {
-                        Item {
-                            width: parent.width; height: 18
-                            Heading {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "Notifications" + (notes.count ? " · " + notes.count : "")
-                            }
-                            Text {
-                                id: clearAll
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                visible: notes.count > 0
-                                text: "Clear all"
-                                color: clearHover.hovered ? Theme.accent : Theme.muted
-                                font.family: Theme.font; font.pixelSize: 11; font.underline: clearHover.hovered
-                                HoverHandler { id: clearHover }
-                                MouseArea { anchors.fill: parent; onClicked: notes.clearAll() }
-                            }
-                        }
-                        Text {
-                            width: parent.width
-                            visible: notes.count === 0
-                            topPadding: 6; bottomPadding: 6
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "󰂚  No notifications"
-                            color: Theme.muted
-                            font.family: Theme.font; font.pixelSize: 12
-                        }
-                        Repeater {
-                            model: (notes.items || []).slice(0, panel.notesShown)
-                            NoteCard {
-                                required property var modelData
-                                width: parent.width
-                                note: modelData
-                                when: modelData ? panel.ago(modelData.time) : ""
-                                onActivated: panel.closeAndRun(["swaync-client", "-op", "-sw"])
-                                onDismissed: notes.dismiss(modelData)
-                            }
-                        }
-                        ListRow {
-                            width: parent.width
-                            visible: notes.count > 0
-                            icon: "󰂚"
-                            readonly property int more: notes.count - Math.min((notes.items || []).length, panel.notesShown)
-                            text: more > 0 ? more + " more in the notification centre" : "Open the notification centre"
-                            onActivated: panel.closeAndRun(["swaync-client", "-op", "-sw"])
-                        }
+                    // ---- 8. Notifications (the newest four; the rest in swaync) ----
+                    NotesSection {
+                        id: notesSec
+                        watch: notes
+                        now: clock.date
+                        open: panel.open
+                        onActed: panel.hide()
+                        onCentre: panel.closeAndRun(["swaync-client", "-op", "-sw"])
                     }
 
                     // ---- 9. Tools ----
@@ -708,17 +656,19 @@ Scope {
                         Row {
                             id: tools
                             width: parent.width
-                            spacing: (width - 5 * 38) / 4
+                            spacing: (width - 7 * 38) / 6
                             IconButton { id: t1; icon: "󰹑"; tip: "Screenshot of an area (PRINT)"; onActivated: panel.closeAndRun([panel.bin + "screenshot", "region"]) }
                             IconButton { id: t2; icon: "󰈊"; tip: "Colour picker (SUPER+PRINT)"; onActivated: panel.closeAndRun(["hyprpicker", "-a"]) }
                             IconButton { id: t3; icon: "󰅌"; tip: "Clipboard history (SUPER+CTRL+V)"; onActivated: panel.closeAndRun([panel.bin + "clipboard-menu"]) }
                             IconButton { id: t4; icon: "󰏘"; tip: "Theme menu (SUPER+CTRL+SHIFT+SPACE)"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "themes", "open"]) }
                             IconButton { id: t5; icon: "󰌌"; tip: "Cheat sheet (SUPER+/)"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "cheatsheet", "open"]) }
+                            IconButton { id: t6; icon: "󰍛"; tip: "System health: CPU, memory, disks, processes"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "health", "toggle"]) }
+                            IconButton { id: t7; icon: "󰍹"; tip: "Screens / projector (SUPER+SHIFT+P)"; onActivated: panel.closeAndRun([panel.bin + "settingsctl", "projector"]) }
                         }
                         Text {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            text: [t1, t2, t3, t4, t5].find(b => b.showTip)?.tip ?? "Tools"
+                            text: [t1, t2, t3, t4, t5, t6, t7].find(b => b.showTip)?.tip ?? "Tools"
                             color: Theme.muted
                             font.family: Theme.font; font.pixelSize: 11
                         }
@@ -728,12 +678,5 @@ Scope {
         }
 
         onVisibleChanged: if (visible) card.forceActiveFocus()
-    }
-
-    // Small section title.
-    component Heading: Text {
-        color: Theme.muted
-        font.family: Theme.font; font.pixelSize: 11; font.bold: true
-        font.capitalization: Font.AllUppercase
     }
 }

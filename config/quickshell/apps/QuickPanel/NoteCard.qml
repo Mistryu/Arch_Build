@@ -1,6 +1,6 @@
 // One notification in the quick panel: app · time, summary, two lines of body.
-// Click / Enter = open swaync's list (actions, images, replies live there);
-// × (or Delete / x on the keyboard) = dismiss it in swaync too.
+// Click / Enter = `activated` (NotesSection: go to the app that sent it);
+// × (or Delete / x on the keyboard) = `dismissed` (dismiss it in swaync too).
 import QtQuick
 import qs
 

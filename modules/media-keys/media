@@ -23,7 +23,9 @@ source=@DEFAULT_AUDIO_SOURCE@
 osd() {
     local hints=(-h "string:x-canonical-private-synchronous:$1")
     [[ -n ${4:-} ]] && hints+=(-h "int:value:$4")
-    notify-send -a OSD -u low -t 1500 -i "$2" "${hints[@]}" "$3"
+    # -e (transient): shown, but not kept in swaync's notification centre, so
+    # volume / brightness changes don't pile up there or in the quick panel.
+    notify-send -e -a OSD -u low -t 1500 -i "$2" "${hints[@]}" "$3"
 }
 
 # Sets vol (e.g. 45) and muted (0/1) from "Volume: 0.45 [MUTED]".
