@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""calendar-data: the events of the calendar app (config/quickshell/apps/Clock).
+
+  calendar-data list <from> <to>      JSON: every event between two days
+                                      (YYYY-MM-DD, both included)
+  calendar-data add <day> <start> <end> <title> [place]
+                                      write a new event into calendars/local/
+                                      (start / end "HH:MM", or "" "" = all day)
+  calendar-data delete <uid>          delete an event made with `add`
+
+Events are iCalendar files (*.ics) under ~/.local/share/calendars/, one
+folder per calendar. That is the "vdir" layout vdirsyncer and khal use, so a
+synced calendar shows up by itself (README: "Calendar"). Everything except
+calendars/local/ is only ever READ.
+
+Standard library only (no icalendar / dateutil packages). Repeating events:
+daily, weekly (BYDAY), monthly (same day, BYMONTHDAY, or "2nd Tuesday"),
+yearly; INTERVAL, COUNT, UNTIL, EXDATE and changed single dates
+(RECURRENCE-ID). A rule this does not know is shown once, on its first day,
+and counted in "unsupported".
+"""
+import json
+import os
+import re
+import sys
+import uuid
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+ROOT = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "calendars")
+LOCAL = os.path.join(ROOT, "local")       # the only folder this script writes to
+MAX_FILE = 5 * 1024 * 1024                # skip bigger files (bytes)
+MAX_FILES = 5000
+MAX_REPEATS = 5000                        # steps of one repeating event
+WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+
+
+# --- reading iCalendar ---------------------------------------------------------
+def unfold(text):
+    """Lines of an .ics file; a line starting with a space continues the one before."""
+    lines = []
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if raw[:1] in (" ", "\t") and lines:
+            lines[-1] += raw[1:]
+        elif raw:
+            lines.append(raw)
+    return lines
+
+
+def split_line(line):
+    """'DTSTART;TZID=Europe/Paris:20261115T100000' -> (name, {param: value}, value)"""
+    quoted = False
+    for i, ch in enumerate(line):
+        if ch == '"':
+            quoted = not quoted
+        elif ch == ":" and not quoted:
+            head, value = line[:i], line[i + 1:]
+            break
+    else:
+        return None
+    name, *params = head.split(";")
+    pairs = {}
+    for p in params:
+        key, _, val = p.partition("=")
+        pairs[key.upper()] = val.strip('"')
+    return name.upper(), pairs, value
+
+
+def text_value(value):
+    """Undo iCalendar's escaping in a text field."""
+    return re.sub(r"\\([nN,;\\])", lambda m: "\n" if m.group(1) in "nN" else m.group(1), value).strip()
+
+
+def parse_time(value, params):
+    """A DTSTART / DTEND / EXDATE value -> date (all day) or datetime with a time zone."""
+    value = value.strip()
+    if params.get("VALUE") == "DATE" or re.fullmatch(r"\d{8}", value):
+        return datetime.strptime(value[:8], "%Y%m%d").date()
+    stamp = datetime.strptime(value[:15], "%Y%m%dT%H%M%S")
+    if value.endswith("Z"):
+        return stamp.replace(tzinfo=timezone.utc)
+    if "TZID" in params:
+        try:
+            return stamp.replace(tzinfo=ZoneInfo(params["TZID"]))
+        except Exception:
+            pass                      # unknown zone name: treat as local time
+    return stamp.astimezone()         # "floating" time = this machine's time
+
+
+def parse_duration(value):
+    m = re.fullmatch(r"([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value.strip())
+    if not m:
+        return None
+    w, d, h, mi, s = (int(x or 0) for x in m.groups()[1:])
+    return timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=s)
+
+
+def read_events(path):
+    """The VEVENTs of one file as dicts of {NAME: [(params, value), ...]}."""
+    if os.path.getsize(path) > MAX_FILE:
+        raise ValueError("file too big")
+    with open(path, encoding="utf-8", errors="replace") as f:
+        lines = unfold(f.read())
+    events, current, inner = [], None, 0
+    for line in lines:
+        parts = split_line(line)
+        if not parts:
+            continue
+        name, params, value = parts
+        if name == "BEGIN":
+            if value.upper() == "VEVENT" and current is None:
+                current = {}
+            elif current is not None:
+                inner += 1            # e.g. VALARM inside the event: skipped
+        elif name == "END":
+            if current is not None and inner:
+                inner -= 1
+            elif current is not None and value.upper() == "VEVENT":
+                events.append(current)
+                current = None
+        elif current is not None and not inner:
+            current.setdefault(name, []).append((params, value))
+    return events
+
+
+def first(event, name):
+    return event[name][0] if name in event else (None, None)
+
+
+# --- repeating events ----------------------------------------------------------
+def nth_weekday(year, month, weekday, n):
+    """The n-th (1.., or -1 = last) given weekday of a month, or None."""
+    if n > 0:
+        d = date(year, month, 1)
+        d += timedelta(days=(weekday - d.weekday()) % 7 + 7 * (n - 1))
+    else:
+        d = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+        d -= timedelta(days=(d.weekday() - weekday) % 7 + 7 * (-n - 1))
+    return d if d.month == month else None
+
+
+def starts(start, rule, last_day):
+    """Every start of a repeating event up to `last_day`. `start` is a date or a
+    datetime in the event's own time zone (so 10:00 stays 10:00 across summer
+    time). Returns (list, supported)."""
+    parts = dict(p.split("=", 1) for p in rule.upper().split(";") if "=" in p)
+    freq = parts.pop("FREQ", "")
+    interval = max(1, int(parts.pop("INTERVAL", "1") or 1))
+    count = int(parts.pop("COUNT", "0") or 0)
+    until = parts.pop("UNTIL", None)
+    byday = [d for d in parts.pop("BYDAY", "").split(",") if d]
+    bymonthday = [int(d) for d in parts.pop("BYMONTHDAY", "").split(",") if d]
+    parts.pop("WKST", None)
+    if parts or freq not in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY"):
+        return [start], False
+    plain_days = all(d in WEEKDAYS for d in byday)
+    if (freq == "WEEKLY" and not plain_days) or (freq in ("DAILY", "YEARLY") and (byday or bymonthday)) \
+            or (freq == "WEEKLY" and bymonthday) or (freq == "MONTHLY" and byday and bymonthday):
+        return [start], False
+    if freq == "MONTHLY" and byday and not all(re.fullmatch(r"-?\d[A-Z]{2}", d) and d[-2:] in WEEKDAYS for d in byday):
+        return [start], False
+
+    is_day = not isinstance(start, datetime)
+    day0 = start if is_day else start.date()
+    if until:
+        u = parse_time(until, {})
+        until_day = u if not isinstance(u, datetime) else u.astimezone(start.tzinfo if not is_day else None).date()
+        last_day = min(last_day, until_day)
+
+    def on(d):                        # the event on day d, same clock time
+        return d if is_day else datetime.combine(d, start.timetz())
+
+    out = []
+    for step in range(MAX_REPEATS):
+        if freq == "DAILY":
+            days = [day0 + timedelta(days=step * interval)]
+        elif freq == "WEEKLY":
+            monday = day0 - timedelta(days=day0.weekday()) + timedelta(weeks=step * interval)
+            wanted = [WEEKDAYS.index(d) for d in byday] or [day0.weekday()]
+            days = [monday + timedelta(days=w) for w in sorted(wanted)]
+        elif freq == "MONTHLY":
+            m = day0.month - 1 + step * interval
+            y, m = day0.year + m // 12, m % 12 + 1
+            days = []
+            if byday:
+                for d in byday:
+                    days.append(nth_weekday(y, m, WEEKDAYS.index(d[-2:]), int(d[:-2])))
+            else:
+                for n in bymonthday or [day0.day]:
+                    try:
+                        days.append(date(y, m, n) if n > 0 else date(y + m // 12, m % 12 + 1, 1) + timedelta(days=n))
+                    except ValueError:
+                        pass          # e.g. the 31st in a 30-day month: skipped
+            days = sorted(d for d in days if d)
+        else:                         # YEARLY
+            try:
+                days = [date(day0.year + step * interval, day0.month, day0.day)]
+            except ValueError:
+                days = []             # 29 February in a normal year
+        if days and days[0] > last_day:
+            break
+        for d in days:
+            if d < day0 or d > last_day:
+                continue
+            out.append(on(d))
+            if count and len(out) >= count:
+                return out, True
+    return out, True
+
+
+# --- list ----------------------------------------------------------------------
+def local_day_time(moment):
+    """A date, or a datetime turned into this machine's time."""
+    return moment if not isinstance(moment, datetime) else moment.astimezone()
+
+
+def calendar_info(folder, cache):
+    """Name and colour of a calendar folder (vdirsyncer's `displayname` / `color` files)."""
+    if folder not in cache:
+        info = {"name": os.path.basename(folder) or "calendars", "color": ""}
+        for key, field in (("displayname", "name"), ("color", "color")):
+            try:
+                with open(os.path.join(folder, key), encoding="utf-8") as f:
+                    value = f.read(200).strip()
+                if field == "name" and value:
+                    info["name"] = value
+                elif re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+                    info["color"] = value
+            except OSError:
+                pass
+        cache[folder] = info
+    return cache[folder]
+
+
+def list_events(first_day, last_day):
+    out, problems, unsupported, calendars = [], [], 0, {}
+    files = []
+    for folder, _dirs, names in os.walk(ROOT):
+        files += [os.path.join(folder, n) for n in sorted(names) if n.lower().endswith(".ics")]
+    for path in sorted(files)[:MAX_FILES]:
+        try:
+            events = read_events(path)
+        except (OSError, ValueError) as e:
+            problems.append(f"{os.path.relpath(path, ROOT)}: {e}")
+            continue
+        cal = calendar_info(os.path.dirname(path), calendars)
+        is_local = os.path.dirname(path) == LOCAL
+        # Single dates of a repeating event that were moved or changed.
+        moved = set()
+        for ev in events:
+            p, v = first(ev, "RECURRENCE-ID")
+            if v:
+                try:
+                    moved.add((first(ev, "UID")[1], local_day_time(parse_time(v, p))))
+                except ValueError:
+                    pass
+        for ev in events:
+            try:
+                unsupported += add_event(ev, first_day, last_day, moved, cal, is_local, out)
+            except (ValueError, TypeError, OverflowError) as e:
+                problems.append(f"{os.path.relpath(path, ROOT)}: {e}")
+    out.sort(key=lambda e: (e["day"], not e["allDay"], e["start"], e["title"].lower()))
+    return {"folder": ROOT, "from": first_day.isoformat(), "to": last_day.isoformat(), "events": out,
+            "calendars": sorted({c["name"] for c in calendars.values()}),
+            "unsupported": unsupported, "problems": problems[:20]}
+
+
+def add_event(ev, first_day, last_day, moved, cal, is_local, out):
+    """Append one entry per day the event (and each repeat) covers. Returns 1
+    if its repeat rule is not supported."""
+    p, v = first(ev, "DTSTART")
+    if not v or (first(ev, "STATUS")[1] or "").upper() == "CANCELLED":
+        return 0
+    start = parse_time(v, p)
+    all_day = not isinstance(start, datetime)
+    p, v = first(ev, "DTEND")
+    if v:
+        length = parse_time(v, p) - start
+    else:
+        length = parse_duration(first(ev, "DURATION")[1] or "") or (timedelta(days=1) if all_day else timedelta(0))
+    uid = first(ev, "UID")[1] or ""
+    rule = first(ev, "RRULE")[1]
+    supported = True
+    if rule and "RECURRENCE-ID" not in ev:
+        # A little earlier than asked: a repeat may have started before the range.
+        begins, supported = starts(start, rule, last_day)
+    else:
+        begins = [start]
+    for extra_p, extra_v in ev.get("RDATE", []):
+        begins += [parse_time(x, extra_p) for x in extra_v.split(",") if x and "/" not in x]
+    skipped = {local_day_time(parse_time(x, xp)) for xp, xv in ev.get("EXDATE", []) for x in xv.split(",") if x}
+
+    entry = {
+        "title": text_value(first(ev, "SUMMARY")[1] or "(no title)")[:200],
+        "place": text_value(first(ev, "LOCATION")[1] or "")[:200],
+        "notes": text_value(first(ev, "DESCRIPTION")[1] or "")[:600],
+        "calendar": cal["name"], "color": cal["color"],
+        "uid": uid, "local": is_local, "repeats": bool(rule), "allDay": all_day,
+    }
+    for begin in begins:
+        b = local_day_time(begin)
+        if b in skipped or ("RECURRENCE-ID" not in ev and rule and (uid, b) in moved):
+            continue
+        e = local_day_time(begin + length)
+        if all_day:
+            d0, d1 = b, max(b, e - timedelta(days=1))          # DTEND is the day after
+        else:
+            d0 = b.date()
+            # Ending at midnight belongs to the day before.
+            d1 = (e - timedelta(seconds=1)).date() if e > b else d0
+        d = max(d0, first_day)
+        while d <= min(d1, last_day):
+            if all_day:
+                when, begin_txt = "all day", ""
+            else:
+                begin_txt = b.strftime("%H:%M") if d == d0 else ""
+                end_txt = e.strftime("%H:%M") if d == d1 and e > b else ""
+                when = (begin_txt + ("–" + end_txt if end_txt else "")) if begin_txt else \
+                       ("until " + end_txt if end_txt else "all day")
+            out.append({**entry, "day": d.isoformat(), "start": begin_txt, "when": when,
+                        "allDay": all_day or not begin_txt,
+                        "days": (d1 - d0).days + 1, "dayNo": (d - d0).days + 1})
+            d += timedelta(days=1)
+    return 0 if supported else 1
+
+
+# --- add / delete (calendars/local/ only) ----------------------------------------
+def escape(text):
+    text = " ".join(text.split())                 # one line, no control characters
+    return re.sub(r"([\;,])", r"\\\1", text)[:300]
+
+
+def fold(line):
+    """iCalendar lines are at most 75 bytes; longer ones continue on the next line."""
+    out, raw = [], line.encode("utf-8")
+    while len(raw) > 73:
+        cut = 73
+        while cut > 0 and (raw[cut] & 0xC0) == 0x80:   # never split a UTF-8 character
+            cut -= 1
+        out.append(raw[:cut].decode("utf-8"))
+        raw = b" " + raw[cut:]
+    out.append(raw.decode("utf-8"))
+    return "\r\n".join(out)
+
+
+def add(day, start, end, title, place=""):
+    d = date.fromisoformat(day)
+    title = title.strip()
+    if not title:
+        raise ValueError("the event needs a title")
+    uid = str(uuid.uuid4())
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Arch_Build//calendar-data//EN", "BEGIN:VEVENT",
+             "UID:" + uid, "DTSTAMP:" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")]
+    if start:
+        t0 = time.fromisoformat(start)
+        t1 = time.fromisoformat(end) if end else (datetime.combine(d, t0) + timedelta(hours=1)).time()
+        b = datetime.combine(d, t0)
+        e = datetime.combine(d, t1)
+        if e <= b:
+            e += timedelta(days=1)                # 23:00-01:00 ends the next day
+        # No time zone ("floating"): the time means this machine's clock.
+        lines += ["DTSTART:" + b.strftime("%Y%m%dT%H%M%S"), "DTEND:" + e.strftime("%Y%m%dT%H%M%S")]
+    else:
+        lines += ["DTSTART;VALUE=DATE:" + d.strftime("%Y%m%d"),
+                  "DTEND;VALUE=DATE:" + (d + timedelta(days=1)).strftime("%Y%m%d")]
+    lines.append("SUMMARY:" + escape(title))
+    if place.strip():
+        lines.append("LOCATION:" + escape(place))
+    lines += ["END:VEVENT", "END:VCALENDAR"]
+
+    os.makedirs(LOCAL, mode=0o700, exist_ok=True)
+    path = os.path.join(LOCAL, uid + ".ics")
+    # Private (0600) and complete before it gets its name: no half-written events.
+    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+        f.write("\r\n".join(fold(l) for l in lines) + "\r\n")
+    os.rename(path + ".tmp", path)
+    return {"ok": True, "uid": uid, "file": path}
+
+
+def delete(uid):
+    # Only files `add` made: a UUID as the name, inside calendars/local/.
+    if not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", uid):
+        raise ValueError("not an event of calendars/local/")
+    os.remove(os.path.join(LOCAL, uid + ".ics"))
+    return {"ok": True, "uid": uid}
+
+
+def main(argv):
+    try:
+        if len(argv) == 4 and argv[1] == "list":
+            result = list_events(date.fromisoformat(argv[2]), date.fromisoformat(argv[3]))
+        elif len(argv) in (6, 7) and argv[1] == "add":
+            result = add(*argv[2:])
+        elif len(argv) == 3 and argv[1] == "delete":
+            result = delete(argv[2])
+        else:
+            print(__doc__.strip(), file=sys.stderr)
+            return 2
+    except (ValueError, OSError) as e:
+        print(json.dumps({"ok": False, "error": str(e)}))
+        return 1
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
