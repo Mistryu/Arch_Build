@@ -35,8 +35,37 @@ if systemd-detect-virt -q && [[ ${SNAPSHOTS_IN_VM:-0} != 1 ]]; then
 fi
 
 if [[ ! -f /etc/snapper/configs/root ]]; then
-    sudo snapper -c root create-config /
-    echo "updates: snapper config 'root' created"
+    if mountpoint -q /.snapshots; then
+        # The usual layout: an own subvolume (@snapshots) mounted at
+        # /.snapshots, so snapshots survive a rollback of /. snapper refuses
+        # to create its config while /.snapshots exists, so (Arch wiki
+        # "Snapper", "Configuration of snapper and mount point"): unmount
+        # it, let snapper create its config (and its own nested subvolume),
+        # delete that nested one and mount @snapshots back (from /etc/fstab).
+        if [[ -n $(sudo ls -A /.snapshots) ]]; then
+            echo "updates: /.snapshots is mounted and not empty; snapper not set up (empty it or set up snapper by hand)" >&2
+            exit 1
+        fi
+        sudo umount /.snapshots
+        sudo rmdir /.snapshots
+        sudo snapper -c root create-config /
+        sudo btrfs subvolume delete /.snapshots >/dev/null
+        sudo mkdir /.snapshots
+        sudo mount /.snapshots
+        sudo chmod 750 /.snapshots
+        echo "updates: snapper config 'root' created (snapshots in the mounted @snapshots subvolume)"
+    elif [[ -d /.snapshots && -z $(sudo ls -A /.snapshots) ]] && ! sudo btrfs subvolume show /.snapshots >/dev/null 2>&1; then
+        # An empty plain folder (left by the installer): snapper makes its own.
+        sudo rmdir /.snapshots
+        sudo snapper -c root create-config /
+        echo "updates: snapper config 'root' created"
+    elif [[ -e /.snapshots ]]; then
+        echo "updates: /.snapshots exists but isn't mounted (an fstab entry missing?); snapper not set up" >&2
+        exit 1
+    else
+        sudo snapper -c root create-config /
+        echo "updates: snapper config 'root' created"
+    fi
 fi
 
 # What to keep. NUMBER = snapshots made by snap-pac (a pre + post pair per

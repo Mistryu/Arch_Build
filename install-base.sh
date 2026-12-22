@@ -209,39 +209,46 @@ step "4/5  Installing AUR and Flatpak packages"
 
 # --- AUR helper: paru, built from source the first time ----------------------
 #  paru shows each PKGBUILD (and on updates the diff) and asks before building.
+#  Returns non-zero when paru is not there afterwards (you said no, or the
+#  build failed): the AUR step is then skipped, never the rest of the install.
 install_paru() {
     if command -v paru >/dev/null; then
         ok "paru already installed"
-        return
+        return 0
     fi
     local dir="$HOME/.cache/arch-build/paru"
     if $DRY_RUN; then
         printf '   [dry-run] clone https://aur.archlinux.org/paru.git, show its PKGBUILD, build with makepkg\n'
-        return
+        return 0
     fi
     rm -rf "$dir"
-    git clone --depth 1 https://aur.archlinux.org/paru.git "$dir"
+    git clone --depth 1 https://aur.archlinux.org/paru.git "$dir" || { warn "could not download paru (AUR down?)"; return 1; }
     info "Read paru's PKGBUILD (q closes the viewer)"
     less "$dir/PKGBUILD" </dev/tty >/dev/tty
     read -rp "Build and install paru? [y/N] " answer </dev/tty
-    [[ "$answer" == [yY] ]] || die "paru not installed; AUR packages skipped"
+    [[ "$answer" == [yY] ]] || { warn "paru not installed"; return 1; }
     #  -s installs missing build dependencies, -i installs paru.
     #  (rust, which provides cargo, is already in packages.txt and stays.)
     #  --noconfirm here only skips pacman's second question: you said yes above.
-    (cd "$dir" && makepkg -si --noconfirm) </dev/tty >/dev/tty 2>&1
+    (cd "$dir" && makepkg -si --noconfirm) </dev/tty >/dev/tty 2>&1 || { warn "building paru failed"; return 1; }
     ok "paru installed"
 }
 
+# An AUR problem (you said no, the AUR is down, a build failed) skips the AUR
+# packages only: step 5 (services, login screen) must still run. Re-run the
+# script later to get them.
 if (( ${#AURS[@]} > 0 )); then
-    install_paru
-    #  --aur: only look in the AUR (never mix up names with repo packages).
-    #  --needed: skip what is installed. paru asks you to review each PKGBUILD.
-    if $DRY_RUN; then
+    if ! install_paru; then
+        warn "AUR packages skipped: ${AURS[*]} (re-run this script to install them)"
+    elif $DRY_RUN; then
+        #  --aur: only look in the AUR (never mix up names with repo packages).
+        #  --needed: skip what is installed. paru asks you to review each PKGBUILD.
         printf '   [dry-run] paru -S --needed --aur %s\n' "${AURS[*]}"
+    elif paru -S --needed --aur "${AURS[@]}" </dev/tty >/dev/tty 2>&1; then
+        ok "AUR packages installed or already present: ${AURS[*]}"
     else
-        paru -S --needed --aur "${AURS[@]}" </dev/tty >/dev/tty 2>&1
+        warn "AUR packages not (all) installed: ${AURS[*]} (re-run this script, or: paru -S --aur <name>)"
     fi
-    ok "AUR packages installed or already present: ${AURS[*]}"
 else
     ok "no AUR packages listed"
 fi

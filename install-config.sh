@@ -389,13 +389,17 @@ step "3/4  Module setup"
 #  Before the services: theme/setup renders the colour files that Waybar,
 #  swaync and Quickshell read when they start (on a fresh machine they don't
 #  exist yet). Its app reloads simply skip what is not running.
+# One failing setup (e.g. snapper on an unusual disk layout) must not stop
+# the rest: the user services below (bar, notifications, idle lock, polkit
+# agent) matter more. Failures are listed at the end; re-run to retry.
+FAILED_SETUP=()
 for script in "${MODULE_SETUP[@]}"; do
     [[ -x "$SCRIPT_DIR/$script" ]] || die "Not executable: $script"
     if $DRY_RUN; then
         printf '   [dry-run] would run %s\n' "$script"
     else
         info "$script"
-        "$SCRIPT_DIR/$script"
+        "$SCRIPT_DIR/$script" || { warn "$script failed (see above); continuing"; FAILED_SETUP+=("$script"); }
     fi
 done
 
@@ -436,6 +440,9 @@ $in_session || info "Not in a graphical session: services start at the next logi
 #  Done
 # =============================================================================
 step "Done"
+for script in "${FAILED_SETUP[@]}"; do
+    warn "setup failed: $script (fix what it printed, then run ./install-config.sh again)"
+done
 # Wallpapers and login backgrounds are never in the repo (pictures and videos
 # are often not ours to publish, and they are big; .gitignore blocks them).
 # The folders are made empty here; the files come from the user.
