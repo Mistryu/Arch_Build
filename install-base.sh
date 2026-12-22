@@ -139,8 +139,10 @@ info "Log: $LOG_FILE"
 #  2. Full system update
 # =============================================================================
 #  Arch does not support partial upgrades: update everything first.
+#  No --noconfirm (same as install-config.sh): you see the upgrade, and any
+#  question pacman asks (a conflict, a provider), before anything changes.
 step "2/5  Updating the system"
-run sudo pacman -Syu --noconfirm
+run sudo pacman -Syu
 
 
 # =============================================================================
@@ -162,7 +164,7 @@ done < <(list_entries base)
 (( ${#PACKAGES[@]} > 0 )) || die "No packages under '@stage base' in $PKG_FILE"
 
 # --- GPU: add the matching Vulkan driver -------------------------------------
-command -v lspci >/dev/null || run sudo pacman -S --needed --noconfirm pciutils
+command -v lspci >/dev/null || run sudo pacman -S --needed pciutils
 GPU_INFO="$(lspci 2>/dev/null | grep -Ei 'vga|3d controller|display controller' || true)"
 
 if grep -qi 'intel' <<<"$GPU_INFO"; then
@@ -186,7 +188,7 @@ done
 (( ${#missing[@]} == 0 )) || die "Not in the repos: ${missing[*]} (fix packages.txt)"
 
 # --- One pacman call for everything; --needed skips what is installed ---------
-run sudo pacman -S --needed --noconfirm "${PACKAGES[@]}"
+run sudo pacman -S --needed "${PACKAGES[@]}"      # pacman lists them and asks once
 
 #  --needed leaves a package that was already present as a dependency marked
 #  "dependency". Mark every listed package as explicitly installed, so the
@@ -225,6 +227,7 @@ install_paru() {
     [[ "$answer" == [yY] ]] || die "paru not installed; AUR packages skipped"
     #  -s installs missing build dependencies, -i installs paru.
     #  (rust, which provides cargo, is already in packages.txt and stays.)
+    #  --noconfirm here only skips pacman's second question: you said yes above.
     (cd "$dir" && makepkg -si --noconfirm) </dev/tty >/dev/tty 2>&1
     ok "paru installed"
 }
