@@ -39,7 +39,7 @@ KDE's default Compress / Extract entries in Dolphin.
 - `azure-cli` (check: may be AUR)
 
 **Virtualisation and containers**
-- `docker`, `docker-compose`, `docker-buildx` (always `sudo docker`, security-plan Tier 3)
+- `docker`, `docker-compose`, `docker-buildx` (always `sudo docker`, see the private hardening notes)
 - `qemu-desktop`, `libvirt`, `virt-manager`, `dnsmasq`, `libguestfs` (check)
 - `tigervnc` (check)
 

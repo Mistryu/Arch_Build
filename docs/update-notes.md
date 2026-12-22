@@ -1,6 +1,6 @@
 # Update notes: young software in this build
 
-Input for the `update` script (roadmap step 12) and for every manual update.
+Input for the `sysup` update script (modules/updates) and for every manual update.
 Researched 2026-10-31; re-check when versions move.
 
 ## Why this matters
@@ -14,7 +14,7 @@ API **may still change between releases**. No project below has a published
 |---|---|---|
 | Hyprland (+ Lua config) | 0.56.2 | Lua config is new (0.55). Options get renamed/removed between majors; regressions get point releases within days (0.56.1, 0.56.2). Tools around Hyprland lag behind changes (see Waybar). |
 | Quickshell | 0.3.2 | Alpha: breaking QML API changes until 1.0 (migration guides promised). |
-| Waybar | 0.15.0 | Mature in use, but slow releases (6-9 months), so fixes wait. Workspace clicks wait for 0.16 (roadmap: "Waiting on upstream"). |
+| Waybar | 0.15.0 | Mature in use, but slow releases (6-9 months), so fixes wait. Workspace clicks needed 0.16 (installed now; roadmap: "Waiting on upstream"). |
 | hyprlock / hypridle / hyprpaper | 0.9.6 / 0.1.8 / 0.8.4 | Forum reports: lock screen dying after suspend, crash when the monitor turns off (NVIDIA), hyprpaper failing to start after an update. hyprlock is security-relevant. |
 | uwsm, swaync, cliphist, satty, nwg-displays | 0.27 / 0.12 / 0.7 / 0.22 / 0.5 | Small single-purpose tools; normal care. |
 | Already 1.x+ | rofi 2.0, xdg-desktop-portal-hyprland 1.4, matugen 4.2, nwg-look 1.2 | Normal care. |

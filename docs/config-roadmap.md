@@ -40,7 +40,7 @@ Arch_Build/config/
 ├── waybar/  rofi/  swaync/  hypr(lock|idle|paper).conf  ...
 ```
 
-`install-config.sh` (design from build-checklist.md 0b): symlinks per entry,
+`install-config.sh` (written; see its header): symlinks per entry,
 backup of anything it replaces (`~/.local/state/arch-build/backups/<time>/`),
 `--dry-run`, `restore <time>`, `uninstall`, a log. Compare with GNU Stow
 before writing it; Stow may be enough.
@@ -64,8 +64,8 @@ tap to click), mouse sensitivity. Find key names with `wev` (add to packages).
   dolphin, browser → brave, activity → `kitty -e btop`.
 - Native ones work right away: focus/move, workspaces, floating (T), split
   toggle (J), groups (G), scratchpad (S / Alt+S), resize (- / =).
-- Need small scripts: scrolling-layout toggle (L), pop window (O). Put them in
-  one `toggle` script with subcommands (your "few scripts" rule).
+- Done since: layout per workspace is `modules/layouts` (layoutctl, SUPER+Y);
+  pop window (SUPER+O) is a small function in `bindings.lua`.
 - Every bind gets a description (for the SUPER+/ cheat sheet).
 - Bind launches through `uwsm app -- <app>`.
 
@@ -131,9 +131,10 @@ git, util.dot (bash, hyprlang, rasi). `config/hypr/.luarc.json` gives the Lua
 server Hyprland's own `hl` types. Kitty config from its own repo.
 
 ## Waiting on upstream
-- **Waybar workspace clicks** (module 7): need Waybar ≥ 0.16 (Lua IPC fix,
-  PR #5013). After each Waybar update: `waybar --version`, then click a
-  workspace number. Nothing to change in the config when it works.
+- **Waybar workspace clicks** (module 7): needed Waybar ≥ 0.16 (Lua IPC fix,
+  PR #5013). Waybar 0.16 is installed now, so nothing waits any more; after
+  each Waybar update: `waybar --version`, then click a workspace number.
+  Nothing to change in the config when it works.
 
 ## 12. Later
 Open: yazi as file picker
@@ -181,8 +182,8 @@ sheet** (`/` over every page), **SUPER+T floats at 60 %, centred**, and
 ---
 
 ### Packages still to add for stage 2
-Only one so far: `wev` (find key names). Everything else above uses what
-stage 1 installed. More come with step 11 (`@stage shell`, `@stage lazyvim`)
+`wev` (find key names) was the only one at first and is in packages.txt now.
+More came with step 11 (`@stage shell`, `@stage lazyvim`)
 and step 12.
 
 Done 2026-11-12: **settings app** (Quickshell, SUPER+CTRL+S, the quick

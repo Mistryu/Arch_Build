@@ -19,7 +19,7 @@ Arch_Build/
 │   ├── rofi/                 Launcher settings
 │   ├── nvim/                 LazyVim (Neovim) config + plugin lock file
 │   ├── kitty/                Terminal (colours from the theme)
-│   └── quickshell/           Own non-critical apps (settings, quick panel, theme menu...), each with a fallback
+│   └── quickshell/           Own non-critical apps (settings, quick panel, cheat sheet, clock, weather, wallpaper picker...), each with a fallback
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps
@@ -59,8 +59,8 @@ Arch_Build/
     └── apps-from-debian.md   Apps from my old system, for later stages
 ```
 
-Coming later: an `update` script. `install-config.sh` grows with each
-module of `docs/config-roadmap.md` (Waybar, kitty, LazyVim...).
+Updates: `sysup` (modules/updates) is the safe full-update script.
+`install-config.sh` grows with each module of `docs/config-roadmap.md`.
 
 ## Pictures and videos are not included
 
@@ -91,6 +91,15 @@ sudo reboot
 
 The script is safe to re-run: it skips anything already done. Each run is
 logged to `~/.local/state/arch-build/`.
+
+Then, as your normal user (inside or outside Hyprland), install the
+packages of the config stages and link `config/` and `modules/` into `~/.config`:
+
+```bash
+./install-config.sh --dry-run   # print every change (it only writes a log)
+./install-config.sh             # packages, links, user services
+./install-config.sh uninstall   # remove the links again (backups stay)
+```
 
 ## packages.txt
 

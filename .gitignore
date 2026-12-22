@@ -26,3 +26,6 @@ modules/notifications/swaync/theme.css
 *.mov
 *.m4v
 *.avi
+
+# Python bytecode cache, made when settingsctl / calendar-data / health-data run
+__pycache__/
