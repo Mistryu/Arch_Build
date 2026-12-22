@@ -69,6 +69,7 @@ Singleton {
             "anim.border_spin | Rotating border gradient | borderangle animation",
             "anim.scratchpad | Scratchpad animation | drop down fade",
             "look.wallpaper_color | Which wallpaper colour the theme uses | matugen source",
+            "bar.app | Bar program: Waybar or Quickshell | waybar quickshell panel switch hover",
             "bar.position | Bar position | waybar top bottom panel",
             "bar.height | Bar height | waybar panel",
         ],

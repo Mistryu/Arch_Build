@@ -1,5 +1,6 @@
 """The command line of settingsctl (see the help text in ../settingsctl)."""
 import json
+import shutil
 import sys
 
 from . import autostart, defapps, generate, live, monitors, pages, projector, store, system, trial
@@ -147,6 +148,35 @@ def cmd_projector(args):
         raise Bad("usage: settingsctl projector [status | " + " | ".join(projector.MODES) + "]")
 
 
+def cmd_bar(args):
+    """settingsctl bar [status | waybar | quickshell]: which program draws the
+    bar (live.bar_app). The Quickshell bar is the default ("quickshell" forgets
+    the choice); "waybar" is saved as a choice of its own."""
+    what = args[0] if args else "status"
+    data = store.load()
+    if what == "status" and len(args) <= 1:
+        print(live.bar_status(data))
+        return
+    if what not in ("waybar", "quickshell") or len(args) != 1:
+        raise Bad("usage: settingsctl bar [status | waybar | quickshell]")
+    if what == "quickshell" and not shutil.which("qs"):
+        raise Bad("Quickshell (qs) is not installed: staying with Waybar")
+    if what == "quickshell":
+        data.pop("bar.app", None)                    # the default
+    else:
+        data["bar.app"] = "waybar"
+    store.save(data)
+    generate.all_files(data)
+    if not live.bar_app(data):
+        # Never leave a choice that shows no bar: back to Waybar, and say why.
+        data["bar.app"] = "waybar"
+        store.save(data)
+        generate.all_files(data)
+        live.bar_app(data)
+        raise Bad("the Quickshell bar did not come up within 8 s (see `qs log`): back to Waybar")
+    print(live.bar_status(data))
+
+
 def cmd_apps(args):
     data = store.load()
     if len(args) == 2 and args[0] == "unset":
@@ -203,6 +233,8 @@ def main(args):
             autostart.switch(rest[0], rest[1] == "on")
         elif cmd == "apps":
             cmd_apps(rest)
+        elif cmd == "bar":
+            cmd_bar(rest)
         else:
             import os
             text = open(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "settingsctl")).read()

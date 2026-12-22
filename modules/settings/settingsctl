@@ -21,6 +21,8 @@ only calls this script; without Quickshell you can type the same commands.
   settingsctl system <what> <value>   root-only settings, through polkit (lid, power-key)
   settingsctl apps <category|mime> <app.desktop>   default app for a file type
   settingsctl autostart <file.desktop> on|off      an autostart entry (~/.config/autostart)
+  settingsctl bar [status | waybar | quickshell]   which program draws the bar (Quickshell = default,
+                                   Waybar = fallback); works from a text console too (CTRL+ALT+F3)
 
 Where things live (nothing is written into the repo):
   ~/.config/arch-build/settings.json    only what you changed, one "key": value each

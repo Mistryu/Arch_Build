@@ -140,6 +140,9 @@ Page {
 
     Section {
         title: "Bar"
+        ChoiceRow { skey: "bar.app"; label: "Bar program"
+                    hint: "The Quickshell bar (with hover cards) is the default; Waybar is the fallback and starts by itself if it fails. Terminal: settingsctl bar waybar"
+                    options: [{ value: "waybar", text: "Waybar" }, { value: "quickshell", text: "Quickshell" }] }
         ChoiceRow { skey: "bar.position"; label: "Position"; options: [{ value: "top", text: "Top" }, { value: "bottom", text: "Bottom" }] }
         SliderRow { skey: "bar.height"; label: "Height"; from: 22; to: 50; step: 1; unit: " px" }
         ActionRow { label: "Bar design"; hint: "The look lives in config/waybar/style.css (design B, \"underline\")"; button: "Edit file"

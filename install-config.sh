@@ -134,6 +134,9 @@ LINKS=(
     # the repo, in ~/.config/arch-build) and its launcher entry
     "modules/settings/settingsctl|$HOME/.local/bin/settingsctl"
     "modules/settings/arch-build-settings.desktop|$HOME/.local/share/applications/arch-build-settings.desktop"
+    # Waybar's start condition: it stays away only while the Quickshell bar is
+    # chosen and answers (`settingsctl bar quickshell | waybar`)
+    "modules/settings/waybar.service.d|$HOME/.config/systemd/user/waybar.service.d"
 )
 # plasma: the services that belong to Hyprland start only in the Hyprland
 # session, never inside KDE Plasma (one drop-in, linked once per unit; in
@@ -430,7 +433,13 @@ for unit in "${USER_UNITS[@]}"; do
     fi
     if $in_session && ! systemctl --user is-active --quiet "$unit"; then
         run systemctl --user start "$unit"
-        ok "$unit started"
+        #  A unit with a start condition may decide to stay away (waybar.service
+        #  does while the Quickshell bar is chosen: modules/settings).
+        if $DRY_RUN || systemctl --user is-active --quiet "$unit"; then
+            ok "$unit started"
+        else
+            info "$unit not started: its start condition said no (waybar: the Quickshell bar is chosen)"
+        fi
     fi
 done
 $in_session || info "Not in a graphical session: services start at the next login."

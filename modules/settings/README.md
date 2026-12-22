@@ -82,6 +82,7 @@ settingsctl revert                       # go back now
 settingsctl pending                      # what is on trial, seconds left
 settingsctl apps images org.kde.gwenview.desktop     # default app for a kind / a mime type
 settingsctl system lid ignore            # root: polkit asks for the password
+settingsctl bar status | quickshell | waybar   # which program draws the bar (below)
 ```
 
 Key families: `hypr.*` (any Hyprland option; checked against `hyprctl
@@ -91,6 +92,30 @@ own option names), `look.*`, `anim.*`, `kitty.*`, `bar.*`, `dropdown.*`,
 
 Values are checked before they are saved (type, range, allowed characters):
 they end up in Lua, shell and config files.
+
+## Which bar: Waybar or Quickshell (`bar.app`)
+
+`settingsctl bar quickshell` switches to the Quickshell bar
+(`config/quickshell/apps/Bar`, the default: it forgets the key),
+`settingsctl bar waybar` to Waybar (saved as `bar.app=waybar`; Waybar is
+also the automatic fallback), `settingsctl bar status` says what is
+chosen and what runs. Same as `settingsctl set bar.app ...` or Settings >
+Appearance > Bar program, except that `bar quickshell` goes back to Waybar
+by itself when the Quickshell bar does not answer within 8 s.
+
+How only one runs (details: `config/quickshell/README.md`, "Bar"):
+
+| Piece | Job |
+|---|---|
+| `overrides/bar.json` (`generate.py`) | the choice plus position and height, for the Quickshell bar and Waybar's start check |
+| `live.bar_app()` | Quickshell: tell the bar to re-read the file, wait until it answers `qs ipc call bar owns`; Waybar: start `waybar.service` |
+| `waybar.service.d/bar-choice.conf` | Waybar's start check (`ExecCondition`): stay away only while the Quickshell bar answers; linked by `install-config.sh` |
+| the Quickshell bar | stops `waybar.service` once its window is up |
+| `config/quickshell/systemd/quickshell.service` | starts Waybar when Quickshell fails (`OnFailure=`) and asks for it at every start (`ExecStartPost=`), so the check runs again |
+
+Works from a text console too (CTRL+ALT+F3): the user's systemd and
+Quickshell are the same for every login, so `settingsctl bar waybar` there
+brings Waybar back on the Hyprland screen.
 
 ## The app: Apply, and "keep?" for risky changes
 

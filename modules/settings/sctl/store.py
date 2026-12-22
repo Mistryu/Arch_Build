@@ -97,9 +97,14 @@ KEYS = {
     # --- kitty (config/kitty/kitty.conf)
     "kitty.font_size": spec("float", 11.0, 6, 30),
     "kitty.opacity":   spec("float", 1.0, 0.3, 1.0),
-    # --- bar (config/waybar/defaults.jsonc)
+    # --- bar (config/waybar/defaults.jsonc; the Quickshell bar reads overrides/bar.json)
     "bar.position": spec("str", "top", choices=["top", "bottom"]),
     "bar.height":   spec("int", 30, 20, 60),
+    # Which program draws the bar. The Quickshell bar is the default, Waybar
+    # the fallback (it starts by itself when the Quickshell bar doesn't
+    # answer); switch with `settingsctl bar quickshell | waybar` (live.bar_app).
+    "bar.app":      spec("str", "quickshell", choices=["waybar", "quickshell"],
+                         help="which program draws the bar (settingsctl bar ...)"),
     # --- power menu (modules/power-menu): entries to leave out, "|" between them
     "powermenu.hide": spec("str", "", pattern=r"((Lock|Sleep|Log out|Reboot|Shut down)(\|(Lock|Sleep|Log out|Reboot|Shut down))*)?"),
     # --- drop-down terminal (config/hypr/windows.lua): height, % of the screen

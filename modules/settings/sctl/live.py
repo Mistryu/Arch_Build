@@ -5,6 +5,7 @@ Each key family has its own way: Hyprland takes single options with
 """
 import json
 import subprocess
+import sys
 import time
 
 from . import generate, monitors
@@ -75,7 +76,62 @@ def kitty():
 
 def bar(data):
     sh("pkill", "-USR2", "-x", "waybar")
+    quickshell_bar_reload()
     dropdown(data)
+
+
+# ---- Which program draws the bar (bar.app) --------------------------------------
+# One bar at a time, and never none:
+#  - "quickshell": the Quickshell bar (config/quickshell/apps/Bar) sees
+#    overrides/bar.json change, appears, and stops waybar.service itself once
+#    its window is there. Here we only wait for it to say so.
+#  - "waybar": the Quickshell bar hides (same file) and waybar.service starts.
+#  - waybar.service asks the Quickshell bar at every start and stays away only
+#    when it answers (waybar.service.d/bar-choice.conf): a missing or broken
+#    Quickshell always ends with Waybar.
+def quickshell_bar_reload():
+    """The Quickshell bar re-reads overrides/bar.json (it may miss the file
+    being replaced). Harmless when Quickshell is not running."""
+    sh("qs", "ipc", "call", "bar", "reload", timeout=3)
+
+
+def quickshell_bar_up():
+    return run(["qs", "ipc", "call", "bar", "owns"], timeout=3).strip() == "true"
+
+
+def in_session():
+    # The user's systemd is shared by every login of the user, so this is also
+    # true from a text console while Hyprland runs on another one.
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", "graphical-session.target"]).returncode == 0
+
+
+def bar_app(data, wait=True):
+    """Make the chosen program draw the bar. False = the Quickshell bar did
+    not come up in time; Waybar was started instead."""
+    if not in_session():
+        return True                                  # the next login starts the right one
+    quickshell_bar_reload()
+    if data.get("bar.app", KEYS["bar.app"]["default"]) == "quickshell":
+        for _ in range(16 if wait else 0):           # up to 8 s
+            if quickshell_bar_up():
+                return True
+            time.sleep(0.5)
+        if not wait:
+            return True
+        sh("systemctl", "--user", "start", "waybar.service")
+        return False
+    sh("systemctl", "--user", "start", "waybar.service", timeout=30)
+    return True
+
+
+def bar_status(data):
+    chosen = data.get("bar.app", KEYS["bar.app"]["default"])
+    waybar = subprocess.run(["systemctl", "--user", "is-active", "--quiet", "waybar.service"]).returncode == 0
+    qs = quickshell_bar_up()
+    running = ("both: run `settingsctl bar " + chosen + "` again" if waybar and qs
+               else "waybar" if waybar else "quickshell" if qs
+               else "none (no graphical session, or nothing started yet)")
+    return f"chosen:  {chosen}" + ("" if "bar.app" in data else " (the default)") + f"\nrunning: {running}"
 
 
 def dropdown(data):
@@ -146,6 +202,9 @@ def apply(key, data):
         look(key)
     elif key.startswith("kitty."):
         kitty()
+    elif key == "bar.app":
+        if not bar_app(data):
+            print("settingsctl: the Quickshell bar did not come up (see `qs log`); Waybar runs instead", file=sys.stderr)
     elif key.startswith("bar."):
         bar(data)
     elif key == "dropdown.height":
@@ -178,8 +237,10 @@ def apply_many(keys, data):
         kind = key if APPS_KEY.match(key) else key.split(".")[0]
         if kind == "look":
             kind = "look-icons" if "icons" in key else "look-wallpaper" if "wallpaper" in key else "look"
-        if kind in ("bar", "dropdown"):
-            kind = "bar" if any(k.startswith("bar.") for k in keys) else "dropdown"   # bar() does both
+        if key == "bar.app":
+            kind = "bar.app"                         # its own step: which program, not how it looks
+        elif kind in ("bar", "dropdown"):
+            kind = "bar" if any(k.startswith("bar.") and k != "bar.app" for k in keys) else "dropdown"   # bar() does both
         if kind not in done:
             done.add(kind)
             apply(key, data)
@@ -193,6 +254,7 @@ def apply_all(data, quiet=False):
     look()
     kitty()
     sh("pkill", "-USR2", "-x", "waybar")
+    bar_app(data, wait=False)
     timer()
     from . import defapps
     defapps.apply_saved(data)

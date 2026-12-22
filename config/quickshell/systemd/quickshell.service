@@ -8,9 +8,20 @@ Description=Quickshell (own panels and apps)
 PartOf=graphical-session.target
 After=graphical-session.target
 Requisite=graphical-session.target
+# When Quickshell crashes or fails, start Waybar: with the Quickshell bar
+# chosen (`settingsctl bar quickshell`) there would be no bar otherwise. The
+# Quickshell bar stops it again once it is back. With Waybar chosen it runs
+# already: nothing happens.
+OnFailure=waybar.service
 
 [Service]
 ExecStart=/usr/bin/qs
+# Every start (login, restart, after a crash): ask systemd to start Waybar
+# too. Its start condition (modules/settings/waybar.service.d) waits for the
+# Quickshell bar and stays away when that answers; so a Quickshell that comes
+# up without its bar (a QML error after an update) still leaves you a bar.
+# --no-block: queue it and go on; "-": never fail Quickshell because of it.
+ExecStartPost=-/usr/bin/systemctl --user start --no-block waybar.service
 Restart=on-failure
 RestartSec=2
 
