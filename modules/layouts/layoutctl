@@ -15,9 +15,10 @@ layouts=(dwindle scrolling monocle)
 file="${XDG_RUNTIME_DIR:?}/hypr-layouts.lua"
 die() { echo "layoutctl: $*" >&2; exit 1; }
 
-ws=$(hyprctl -j activeworkspace | jq -r '.id')
-[[ $ws =~ ^-?[0-9]+$ ]] || die "no active workspace"
-cur=$(hyprctl -j activeworkspace | jq -r '.tiledLayout')
+# One call, both values. Special workspaces (scratchpads) have negative ids and
+# a workspace rule never matches them, so refuse those instead of saving a
+# rule that does nothing.
+read -r ws cur < <(hyprctl -j activeworkspace | jq -r '"\(.id) \(.tiledLayout)"')
 
 declare -A saved=()
 if [[ -f $file ]]; then
@@ -26,6 +27,7 @@ fi
 
 apply() {
     local new=$1 k
+    [[ $ws =~ ^[0-9]+$ ]] || die "no layout for this workspace (special workspace or none active)"
     [[ " ${layouts[*]} " == *" $new "* ]] || die "unknown layout: $new (dwindle, scrolling, monocle)"
     saved[$ws]=$new
     { echo "-- Written by layoutctl (modules/layouts). Workspace -> tiling layout."
@@ -33,7 +35,7 @@ apply() {
       for k in "${!saved[@]}"; do printf '    ["%s"] = "%s",\n' "$k" "${saved[$k]}"; done
       echo "}"; } > "$file.new" && mv "$file.new" "$file"
     hyprctl eval "hl.workspace_rule({ workspace = \"$ws\", layout = \"$new\" })" >/dev/null
-    notify-send -t 1500 -h string:x-canonical-private-synchronous:layout \
+    notify-send -e -t 1500 -h string:x-canonical-private-synchronous:layout \
         "Workspace $ws: $new" "$(case $new in
             dwindle) echo "tiles split the screen" ;;
             scrolling) echo "columns side by side, the view scrolls" ;;

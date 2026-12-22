@@ -28,6 +28,7 @@ case ${1:-} in
         list=$(apps)
         [[ -z $list ]] && { echo; exit 0; }
         names=$(paste -sd, - <<<"$list" | sed 's/,/, /g')
-        printf '{"text": "󰄀", "class": "on", "tooltip": "Camera in use: %s"}\n' "$names" ;;
-    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+        # jq quotes the names, so a " in a process name cannot break the JSON.
+        jq -cn --arg names "$names" '{text: "󰄀", class: "on", tooltip: "Camera in use: \($names)"}' ;;
+    *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

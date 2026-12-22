@@ -114,7 +114,7 @@ render() {
     mkdir -p "$state/next"
     script="$state/next/.sed"
     sed_script > "$script"
-    shopt -s nullglob
+    shopt -s nullglob       # no templates = no loop, not a literal "*.tpl"
     for tpl in "$templates_dir"/*.tpl; do
         out=$(basename "$tpl" .tpl)
         if [[ -f $src/$out ]]; then
@@ -126,10 +126,18 @@ render() {
             fi
         fi
     done
+    shopt -u nullglob       # only the template loop needs it
     rm -f "$script"
     cp "$src/colors.toml" "$state/next/colors.toml"
-    rm -rf "$state/current"
-    mv "$state/next" "$state/current"
+    # Swap in one step (rename, "exchange"): an app reading $state/current
+    # sees either the whole old theme or the whole new one, never a gap.
+    # The very first time there is no "current" to exchange with.
+    if [[ -d $state/current ]]; then
+        mv -T --exchange "$state/next" "$state/current"   # "next" now holds the old theme
+        rm -rf "$state/next"
+    else
+        mv -T "$state/next" "$state/current"
+    fi
     printf '%s\n' "$name" > "$state/name"
 }
 
@@ -299,10 +307,12 @@ from_wallpaper() {
 # JSON for the Quickshell theme menu: every preset, plus what the current
 # wallpaper would give (computed, not applied), and which one is active.
 menu_data() {
-    local d first=1 cur
+    local d cur wp
     cur=$(cat "$state/name" 2>/dev/null || true)
+    wp=$(readlink -f "$HOME/.local/state/wallpaper/current" 2>/dev/null || true)
     wallpaper_palette "$HOME/.local/state/wallpaper/current" "$state/wallpaper-preview" >/dev/null 2>&1 || true
-    printf '{"current":"%s","wallpaper":"%s","themes":[' "$cur" "$(readlink -f "$HOME/.local/state/wallpaper/current" 2>/dev/null)"
+    # One JSON object per theme (jq does the quoting, so a quote in a theme
+    # name or wallpaper path cannot break the JSON); the last jq joins them.
     while read -r d; do
         [[ -f $d/colors.toml ]] || continue
         local id=${d##*/}
@@ -316,18 +326,16 @@ menu_data() {
         fi
         unset pal; declare -gA pal
         read_palette "$d/colors.toml"
-        (( first )) || printf ','
-        first=0
-        printf '{"id":"%s","name":"%s","mode":"%s","colors":{' "$id" "${pal[name]:-$id}" "${pal[mode]}"
-        local k sep=""
+        local k args=()
         for k in "${required[@]}"; do
             [[ $k == mode ]] && continue
-            printf '%s"%s":"%s"' "$sep" "$k" "${pal[$k]}"
-            sep=,
+            args+=(--arg "$k" "${pal[$k]}")
         done
-        printf '}}'
-    done < <(ordered_themes; echo "$state/wallpaper-preview")
-    printf ']}\n'
+        jq -nc --arg id "$id" --arg name "${pal[name]:-$id}" --arg mode "${pal[mode]}" "${args[@]}" \
+            '{id: $id, name: $name, mode: $mode,
+              colors: ($ARGS.named | del(.id, .name, .mode))}'
+    done < <(ordered_themes; echo "$state/wallpaper-preview") \
+        | jq -sc --arg cur "$cur" --arg wp "$wp" '{current: $cur, wallpaper: $wp, themes: .}'
 }
 
 # Print a palette as swatches (needs a true-colour terminal, e.g. kitty).

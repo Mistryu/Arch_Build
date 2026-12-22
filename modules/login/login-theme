@@ -28,6 +28,10 @@ themectl="$HOME/.local/bin/themectl"
 themes_dir="$(dirname "$(readlink -f "$themectl")")/themes"
 
 die() { echo "login-theme: $*" >&2; exit 1; }
+# Every mktemp dir is remembered here and removed on ANY exit, also when die
+# fires halfway.
+tmpdirs=()
+trap 'rm -rf "${tmpdirs[@]}"' EXIT
 
 is_video() { [[ ${1,,} =~ \.(mp4|webm|mkv|mov|m4v)$ ]]; }
 
@@ -36,11 +40,13 @@ is_video() { [[ ${1,,} =~ \.(mp4|webm|mkv|mov|m4v)$ ]]; }
 declare -A opt
 extra=()
 load_settings() {
-    local name=${1##*/} word line
+    local name=${1##*/} word line words=()
     opt=([style]=float [shift]=0 [zoom]=1 [shade]=0.6 [colors]=auto)
     if [[ -f $settings_file ]]; then
         line=$(awk -v n="$name" '$1 == n { $1 = ""; print; exit }' "$settings_file")
-        for word in $line; do [[ $word == *=* ]] && opt[${word%%=*}]=${word#*=}; done
+        # Split on spaces only (no globbing): read -a, not an unquoted $line.
+        read -ra words <<< "$line"
+        for word in "${words[@]}"; do [[ $word == *=* ]] && opt[${word%%=*}]=${word#*=}; done
     fi
     for word in "${extra[@]}"; do opt[${word%%=*}]=${word#*=}; done
     [[ ${opt[style]} == float || ${opt[style]} == card ]] || die "style must be float or card"
@@ -75,7 +81,7 @@ build() {
     load_settings "$bg"
     rm -rf "$out"; mkdir -p "$out"
     cp "$theme_src"/Main.qml "$theme_src"/metadata.desktop "$out/"
-    tmp=$(mktemp -d)
+    tmp=$(mktemp -d); tmpdirs+=("$tmp")
 
     local type file
     if is_video "$bg"; then
@@ -148,7 +154,7 @@ try_folder() {
 
 set_theme() {
     local tmp
-    tmp=$(mktemp -d)
+    tmp=$(mktemp -d); tmpdirs+=("$tmp")
     build "$1" "$tmp/arch-build"
     echo "Installing the login screen to $system_dir (sudo)"
     sudo rm -rf "$system_dir"

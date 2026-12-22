@@ -48,10 +48,23 @@ clipboard_rows() {
     printf '\0message\x1fEnter: copy   Del: delete   Alt+Del: clear all\n'
     printf '\0no-custom\x1ftrue\n\0use-hot-keys\x1ftrue\n\0keep-selection\x1ftrue\n'
 
+    # Entries pushed out by cliphist's max-items limit keep their thumbnail
+    # otherwise (full decoded images in RAM): delete every thumbnail whose id
+    # is no longer in the history.
+    local list ids f
+    list=$(cliphist list)
+    ids=$'\n'$(cut -f1 <<< "$list")$'\n'
+    for f in "$thumbs"/*; do
+        [[ -e $f ]] || continue
+        f=${f##*/}
+        [[ $ids == *$'\n'"${f%%.*}"$'\n'* ]] || rm -f "$thumbs/$f"
+    done
+
     # cliphist list prints "<id><TAB><preview>". Images look like
     # "[[ binary data 85 KiB png 1920x1080 ]]": decode them once and show the
     # file as the entry's icon.
-    cliphist list | while IFS=$'\t' read -r id preview; do
+    while IFS=$'\t' read -r id preview; do
+        [[ -n $id ]] || continue    # empty history: the here-string gives one blank line
         local extra="info\x1f$id"
         if [[ $preview =~ ^\[\[\ binary\ data.*\ (png|jpeg|jpg|webp|bmp|gif)\  ]]; then
             local img="$thumbs/$id.${BASH_REMATCH[1]}"
@@ -59,7 +72,7 @@ clipboard_rows() {
             extra+="\x1ficon\x1f$img"
         fi
         printf '%s\0'"$extra"'\n' "$preview"
-    done
+    done <<< "$list"
 }
 
 case "${1:-}" in
