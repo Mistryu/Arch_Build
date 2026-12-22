@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  modules/plasma/setup  -  let Hyprland and KDE Plasma live side by side
+# =============================================================================
+#  Run by install-config.sh (safe to run again). Works with or without Plasma
+#  installed: everything here only matters once Plasma is there.
+#
+#  1. Bluetooth tray icon: blueman's autostart entry runs in every desktop;
+#     Plasma has its own (bluedevil). A copy in ~/.config/autostart with
+#     NotShowIn=KDE keeps blueman out of Plasma. (nm-applet's entry already
+#     says NotShowIn=KDE.)
+#  2. Passwords: one store for both desktops, gnome-keyring (Wi-Fi, Brave,
+#     git). KWallet, Plasma's default, is switched off so the two never fight
+#     over the "Secret Service" that apps ask.
+#  3. Once: the KDE colours, fonts, icons and cursor that themectl used to
+#     write into ~/.config/kdeglobals / kcminputrc are removed there. themectl
+#     now writes them to ~/.local/state/theme/xdg/, which only the Hyprland
+#     session reads (XDG_CONFIG_DIRS in config/uwsm/env), so Plasma starts
+#     with its own defaults.
+# =============================================================================
+set -euo pipefail
+
+# --- 1. blueman: not in Plasma -------------------------------------------------
+src=/etc/xdg/autostart/blueman.desktop
+dest="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/blueman.desktop"
+mark="# arch-build: modules/plasma/setup (copy of $src + NotShowIn=KDE)"
+if [[ -r $src ]]; then
+    # Only replace a copy made by this script: never a file the user made.
+    if [[ ! -e $dest ]] || head -n1 "$dest" | grep -qF "$mark"; then
+        mkdir -p "${dest%/*}"
+        { echo "$mark"; grep -v '^NotShowIn=' "$src"; echo "NotShowIn=KDE;"; } > "$dest.tmp"
+        mv "$dest.tmp" "$dest"
+        echo "  blueman: hidden in KDE Plasma (bluedevil is its tray icon there)"
+    else
+        echo "  blueman: $dest is your own file, left alone (add NotShowIn=KDE; to it)"
+    fi
+fi
+
+# --- 2. KWallet off: gnome-keyring is the one password store ---------------------
+if command -v kwriteconfig6 >/dev/null; then
+    kwriteconfig6 --file kwalletrc --group Wallet --key Enabled false
+    kwriteconfig6 --file kwalletrc --group org.freedesktop.secrets --key apiEnabled false
+    echo "  KWallet: off (gnome-keyring keeps the passwords in both desktops)"
+fi
+
+# --- 3. Once: themectl's KDE keys out of ~/.config --------------------------------
+done_mark="$HOME/.local/state/arch-build/plasma-kdeglobals-moved"
+if [[ ! -e $done_mark ]] && command -v kwriteconfig6 >/dev/null; then
+    cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+    if [[ -f $cfg/kdeglobals ]]; then
+        # Whole colour groups ([Colors:View], [Colors:Window], ...)
+        for group in $(grep -o '^\[Colors:[^]]*\]' "$cfg/kdeglobals" | tr -d '[]' | sort -u); do
+            # kwriteconfig6 deletes keys, not groups: drop the group's lines.
+            awk -v g="[$group]" '$0 == g {skip=1; next} /^\[/ {skip=0} !skip' "$cfg/kdeglobals" > "$cfg/kdeglobals.tmp" \
+                && mv "$cfg/kdeglobals.tmp" "$cfg/kdeglobals"
+        done
+        while read -r group key; do
+            kwriteconfig6 --file kdeglobals --group "$group" --key "$key" --delete
+        done <<'EOF'
+General ColorScheme
+General AccentColor
+WM activeBackground
+WM activeForeground
+WM inactiveBackground
+WM inactiveForeground
+UiSettings ColorScheme
+Icons Theme
+KDE widgetStyle
+General font
+General fixed
+General menuFont
+General toolBarFont
+WM activeFont
+General TerminalApplication
+General TerminalService
+EOF
+    fi
+    kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme --delete
+    kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize --delete
+    mkdir -p "${done_mark%/*}"
+    : > "$done_mark"
+    echo "  KDE colours / fonts / cursor: moved to the Hyprland-only file (once)"
+fi

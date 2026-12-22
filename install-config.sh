@@ -135,6 +135,13 @@ LINKS=(
     "modules/settings/settingsctl|$HOME/.local/bin/settingsctl"
     "modules/settings/arch-build-settings.desktop|$HOME/.local/share/applications/arch-build-settings.desktop"
 )
+# plasma: the services that belong to Hyprland start only in the Hyprland
+# session, never inside KDE Plasma (one drop-in, linked once per unit; in
+# ~/.local/share/systemd/user so it can't clash with the modules' own drop-in
+# folders in ~/.config). Harmless without Plasma.
+for unit in hyprpolkitagent swaync cliphist waybar hypridle hyprpaper hyprsunset quickshell power-watch; do
+    LINKS+=("modules/plasma/hyprland-only.conf|$HOME/.local/share/systemd/user/$unit.service.d/hyprland-only.conf")
+done
 
 # =============================================================================
 #  Module setup scripts: run after linking, for settings that can't be a link
@@ -148,6 +155,7 @@ MODULE_SETUP=(
     modules/dolphin/setup           # Dolphin settings (views, previews, right-click menu)
     modules/updates/setup           # snapper: snapshots of / (sudo), what to keep
     modules/settings/setup          # settings app: (re)build its override files
+    modules/plasma/setup            # Hyprland and KDE Plasma side by side (works without Plasma too)
 )
 
 # The "@stage" blocks of packages.txt this installer installs.
@@ -184,6 +192,18 @@ case "${1:-}" in
     restore)   COMMAND=restore; RESTORE_STAMP="${2:-}" ;;
     *)         echo "Usage: $0 [--dry-run | uninstall | restore <time>]"; exit 1 ;;
 esac
+
+# KDE Plasma (modules/plasma): an optional second desktop, a fallback when
+# Hyprland breaks. Asked once; when it is installed already its stage stays
+# in, so a re-run keeps it up to date and never asks again.
+if [[ $COMMAND == install ]]; then
+    if pacman -Q plasma-desktop >/dev/null 2>&1; then
+        STAGES+=( plasma )
+    elif [[ -t 0 ]]; then
+        read -rp "Also install KDE Plasma as a fallback desktop (several hundred MB)? [y/N] " answer
+        [[ $answer == [yY] ]] && STAGES+=( plasma )
+    fi
+fi
 
 # Everything printed from here on also goes to a log file.
 mkdir -p "$STATE_DIR"

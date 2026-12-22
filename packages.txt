@@ -289,6 +289,25 @@ yazi                    # [user] file manager in the terminal, with previews (`y
 
 
 # #############################################################################
+@stage plasma           # optional: install-config.sh asks (modules/plasma)
+# #############################################################################
+#  KDE Plasma as a second desktop: a fallback when Hyprland breaks, chosen at
+#  the login screen (SDDM). Plasma keeps its own defaults; this build's
+#  services, colours and tray icons stay in the Hyprland session
+#  (modules/plasma). plasma-desktop brings the rest it needs (KWin, System
+#  Settings, polkit agent, power management).
+plasma-desktop          # the Plasma desktop: panel, KWin, System Settings
+plasma-nm               # Plasma: Wi-Fi / network applet (NetworkManager)
+plasma-pa               # Plasma: volume applet (PipeWire)
+kscreen                 # Plasma: display settings (resolution, scale, second screen)
+bluedevil               # Plasma: Bluetooth applet and settings
+xdg-desktop-portal-kde  # Plasma: file pickers, screen sharing (Hyprland keeps its own portal)
+kde-gtk-config          # Plasma: GTK apps follow Plasma's theme in Plasma
+breeze-gtk              # Plasma: the Breeze look for GTK apps
+konsole                 # [user] Plasma's terminal; also a spare terminal if kitty breaks
+
+
+# #############################################################################
 @stage apps             # desktop apps, installed in a later stage
 # #############################################################################
 flatpak                 # [user] Flathub, for apps not in the repos (Discord, Spotify...)

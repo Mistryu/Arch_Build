@@ -122,6 +122,11 @@ The terminal.
 - `kitty +kitten themes`: browse kitty's own colour themes (ours come from themectl)
 - Ctrl+Shift+F5: reload kitty.conf after editing it
 
+## konsole
+KDE Plasma's terminal (only with the optional Plasma desktop). Also a spare
+terminal when kitty's config is broken: `konsole` from any launcher or TTY session.
+- Ctrl+Shift+T: new tab; Ctrl+Shift+N: new window
+
 ## neovim
 The editor, set up as LazyVim.
 - `nvim file.txt`: open a file (SUPER+SHIFT+N opens Neovim alone)

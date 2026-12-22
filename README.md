@@ -31,6 +31,7 @@ Arch_Build/
 │   ├── media-keys/           Volume, brightness, media keys + on-screen popup
 │   ├── mode/                 Normal / Performance / Battery saver mode: effects + power profile (SUPER+CTRL+P)
 │   ├── power/                Laptop: battery warnings, critical-battery action, profile by charger
+│   ├── plasma/               Optional KDE Plasma fallback desktop, kept apart from Hyprland
 │   ├── privacy/              mic / screen share / camera in use: bar + quick panel
 │   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings

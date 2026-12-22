@@ -278,6 +278,19 @@ The VM has no Wi-Fi, Bluetooth, backlight or battery: these parts are untested.
       `privacy` so the bar tells them apart too.
 - [ ] `privacy camera` stays fast (`time privacy camera` well under 0.1 s).
 
+## KDE Plasma fallback (modules/plasma), if installed
+
+- [ ] SDDM lists "Plasma (Wayland)"; log in: plain Plasma look (Breeze,
+      default colours, Konsole as terminal), **one** panel: no Waybar, no
+      Quickshell, Plasma's own notifications (`notify-send hi`), no blueman
+      icon. `systemctl --user --failed` empty.
+- [ ] Plasma: Wi-Fi, Bluetooth, volume, display settings, lock (Meta+L),
+      sleep / wake locked, a saved Brave / Wi-Fi password still works (gnome-keyring).
+- [ ] Log out, back into Hyprland: everything as before (bar, panels,
+      Dolphin in the theme colours, kitty from Dolphin's F4).
+- [ ] Break Hyprland on purpose (`hyprctl` can't load: a typo in local.lua),
+      log in to Plasma, fix it there, log back in to Hyprland.
+
 ## Monitors (module 12)
 
 - [ ] External monitor / projector via HDMI and Thunderbolt dock.
