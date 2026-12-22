@@ -80,7 +80,8 @@ installing, download your own into:
 ## Usage
 
 After a fresh Arch install (with a normal user in the `wheel` group and
-working internet):
+working internet; what the install itself must set up, such as the btrfs
+subvolumes, Limine and hibernation, is in `docs/arch-install.md`):
 
 ```bash
 git clone <this repo> ~/Arch_Build
