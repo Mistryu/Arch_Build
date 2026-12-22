@@ -42,6 +42,11 @@ matugen_config="$here/matugen/config.toml"
 icons_dark=${THEMECTL_ICONS_DARK:-breeze-dark}
 icons_light=${THEMECTL_ICONS_LIGHT:-breeze}
 state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+# KDE settings for the Hyprland session only: this folder is put in front of
+# XDG_CONFIG_DIRS by config/uwsm/env, so KDE apps under Hyprland read it,
+# while KDE Plasma (no uwsm) never does and keeps its own defaults. A choice
+# saved in ~/.config/kdeglobals still wins over it (modules/plasma).
+kde_dir="$state/xdg"
 
 # Cursor, interface font, text size: the same for every app, whatever the
 # theme (decided 2026-11-09: Breeze_Light 25, JetBrains Mono 10). Hyprland's
@@ -180,11 +185,12 @@ apply_desktop() {
         gsettings set org.gnome.desktop.interface icon-theme   "$icons"
     fi
     # KDE apps (Dolphin, Okular, ...): colour scheme + icons + style in
-    # kdeglobals. Read when they start.
+    # kdeglobals (the Hyprland-only one, see kde_dir). Read when they start.
     if command -v kwriteconfig6 >/dev/null; then
+        mkdir -p "$kde_dir"
         while read -r group key val; do
             [[ -z $group || $group == \#* ]] && continue
-            kwriteconfig6 --file kdeglobals --group "$group" --key "$key" "$val"
+            kwriteconfig6 --file "$kde_dir/kdeglobals" --group "$group" --key "$key" "$val"
         done < "$cur/kde-colors.txt"
         # The same colours as a KDE colour-scheme file: KDE apps look up the
         # scheme named in kdeglobals ([General] ColorScheme=Themectl) and fall
@@ -199,9 +205,9 @@ apply_desktop() {
         kwriteconfig6 --file "$cs" --group General --key Name Themectl
         # Outside Plasma, KDE apps pick their scheme from [UiSettings]
         # ColorScheme (found by testing; [General] alone isn't enough).
-        kwriteconfig6 --file kdeglobals --group UiSettings --key ColorScheme Themectl
-        kwriteconfig6 --file kdeglobals --group Icons --key Theme "$icons"
-        kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Breeze
+        kwriteconfig6 --file "$kde_dir/kdeglobals" --group UiSettings --key ColorScheme Themectl
+        kwriteconfig6 --file "$kde_dir/kdeglobals" --group Icons --key Theme "$icons"
+        kwriteconfig6 --file "$kde_dir/kdeglobals" --group KDE --key widgetStyle Breeze
         # Other Qt apps: qt6ct (QT_QPA_PLATFORMTHEME=qt6ct, config/uwsm/env).
         local qc="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
         mkdir -p "${qc%/*}"
@@ -233,12 +239,13 @@ apply_look() {
         gsettings set org.gnome.desktop.interface text-scaling-factor "$text_scale"
     fi
     if command -v kwriteconfig6 >/dev/null; then
-        kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "$cursor"
-        kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize  "$cursor_size"
+        mkdir -p "$kde_dir"
+        kwriteconfig6 --file "$kde_dir/kcminputrc" --group Mouse --key cursorTheme "$cursor"
+        kwriteconfig6 --file "$kde_dir/kcminputrc" --group Mouse --key cursorSize  "$cursor_size"
         for key in font fixed menuFont toolBarFont; do
-            kwriteconfig6 --file kdeglobals --group General --key "$key" "$qfont"
+            kwriteconfig6 --file "$kde_dir/kdeglobals" --group General --key "$key" "$qfont"
         done
-        kwriteconfig6 --file kdeglobals --group WM --key activeFont "$qfont"
+        kwriteconfig6 --file "$kde_dir/kdeglobals" --group WM --key activeFont "$qfont"
         qc="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
         mkdir -p "${qc%/*}"
         kwriteconfig6 --file "$qc" --group Fonts --key general "\"$qfont\""

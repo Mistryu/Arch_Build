@@ -22,12 +22,15 @@ done < <(cat defaults.list "$overrides" 2>/dev/null)
 
 # KDE apps (Dolphin, Ark, ...) don't read xdg-terminals.list: they start
 # "Terminal=true" apps (Neovim, btop) and Dolphin's Shift+F4 with the
-# terminal named in ~/.config/kdeglobals (default: konsole, not installed).
-# kdeglobals is also written by KDE apps (colours, fonts), so set only these keys.
+# terminal named in kdeglobals. Written to the Hyprland-only kdeglobals
+# (~/.local/state/theme/xdg, see modules/plasma): KDE Plasma keeps its
+# default, Konsole. Only these keys are set.
+kde_globals="${XDG_STATE_HOME:-$HOME/.local/state}/theme/xdg/kdeglobals"
+mkdir -p "${kde_globals%/*}"
 for kv in TerminalApplication=kitty TerminalService=kitty.desktop; do
     key=${kv%%=*} val=${kv#*=}
-    if [[ $(kreadconfig6 --file kdeglobals --group General --key "$key") != "$val" ]]; then
-        kwriteconfig6 --file kdeglobals --group General --key "$key" "$val"
+    if [[ $(kreadconfig6 --file "$kde_globals" --group General --key "$key") != "$val" ]]; then
+        kwriteconfig6 --file "$kde_globals" --group General --key "$key" "$val"
         echo "  kdeglobals $key -> $val"
         changed=$((changed + 1))
     fi
