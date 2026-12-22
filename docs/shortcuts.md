@@ -198,11 +198,11 @@ New windows open to the right / below (`force_split = 2`).
 | Pull down from the bar, left half | Notifications |
 | Dock: Hold: close | Close the window (hold until it is red) |
 | Dock: Keys on / off | Built-in keyboard and touchpad |
-| Dock: Laptop | Back to normal |
+| Dock: Laptop | Back to normal (folded: hold) |
 
-**Stuck with the keyboard off?** Hold Esc, Backspace and Space together for
-2 seconds, with no other key down: back to laptop mode. Unfolding the screen
-turns the keyboard on too.
+**Stuck with the keyboard off?** Unfold the screen, or hold the dock's Laptop
+button, or hold Esc, Backspace and Space together for 2 seconds with no other
+key down (while folded this needs a system setting: modules/touch/README.md).
 
 ### Screenshots
 | Keys | Action |

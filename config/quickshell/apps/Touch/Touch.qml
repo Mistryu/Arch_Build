@@ -84,7 +84,9 @@ Scope {
                     layoutDirection: Qt.LeftToRight
                     DockButton { icon: "󰑵"; label: "Rotate"; onActivated: root.act("rotate") }
                     DockButton { icon: "󰌐"; label: TouchMode.keysOff ? "Keys off" : "Keys on"; on: TouchMode.keysOff; onActivated: root.act("keys") }
-                    DockButton { icon: "󰌢"; label: "Laptop"; onActivated: root.act("laptop") }
+                    // Folded, this leaves neither a keyboard nor a dock: held then, not
+                    // tapped. (Back in: quick panel > Touch mode.)
+                    DockButton { icon: "󰌢"; label: TouchMode.folded ? "Hold: laptop" : "Laptop"; hold: TouchMode.folded; onActivated: root.act("laptop") }
                     DockButton { icon: "󰅖"; label: "Hold: close"; hold: true; onActivated: root.act("close") }
                 }
             }

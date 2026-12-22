@@ -230,7 +230,7 @@ Scope {
         color: "transparent"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal        // stays below the bar
-        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.layer: TouchMode.panelLayer
         WlrLayershell.namespace: "quickshell-quickpanel"
         WlrLayershell.keyboardFocus: panel.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -456,6 +456,13 @@ Scope {
                             stateCommand: [panel.bin + "stay-awake", "status"]
                             toggleCommand: [panel.bin + "stay-awake", "toggle"]
                             parse: t => { try { return JSON.parse(t).class === "on" } catch (e) { return false } }
+                        }
+                        Tile {
+                            width: grid.cell
+                            icon: "󰆽"; label: "Touch mode"
+                            sub: on ? "dock and swipes" : "off"
+                            on: TouchMode.on                  // touch.lua decides (modules/touch)
+                            onToggled: { panel.hide(); TouchMode.ctl(["toggle"]) }
                         }
                     }
 

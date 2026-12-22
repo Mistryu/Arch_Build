@@ -12,7 +12,7 @@ Rectangle {
     property bool hold: false
     signal activated()
 
-    width: 76; height: 52
+    width: 84; height: 52
     radius: 0
     color: on ? Theme.accent : tap.pressed ? Theme.selection : Theme.lighterBackground
     readonly property color ink: on ? Theme.background : Theme.foreground

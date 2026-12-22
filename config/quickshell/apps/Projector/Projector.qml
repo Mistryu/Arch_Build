@@ -186,8 +186,8 @@ Scope {
             visible: pm.open
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: TouchMode.panelExclusion
+            WlrLayershell.layer: TouchMode.panelLayer
             WlrLayershell.namespace: "quickshell-projector"
             WlrLayershell.keyboardFocus: pm.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

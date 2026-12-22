@@ -23,6 +23,7 @@ lua() { hyprctl eval "$1" >/dev/null; }
 sync_osk() {
     local auto=false
     if [[ $(get touch) != on ]]; then
+        gsettings reset org.gnome.desktop.a11y.applications screen-keyboard-enabled 2>/dev/null || true
         systemctl --user stop "$unit" 2>/dev/null || true
         return
     fi
@@ -36,7 +37,7 @@ sync_osk() {
     gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled "$auto"
     # Its layouts: the same two as config/hypr/input.lua.
     gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'us'), ('xkb', 'pl')]"
-    systemctl --user start "$unit"
+    systemctl --user start "$unit" 9>&-
 }
 
 case ${1:-} in
@@ -54,6 +55,9 @@ case ${1:-} in
         if [[ $(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) == "b true" ]]
         then "${osk[@]}" false; else "${osk[@]}" true; fi ;;
     sync)
+        # One at a time, each reading the newest state: two quick changes must
+        # not start the keyboard after it was stopped.
+        exec 9>"$XDG_RUNTIME_DIR/touchctl.lock"; flock -w 10 9 || exit 1
         timeout 2 qs ipc call touchmode reload >/dev/null 2>&1 || true
         sync_osk
         if [[ $(get touch) != on ]]; then msg="Laptop mode"

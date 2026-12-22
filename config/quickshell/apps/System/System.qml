@@ -260,7 +260,7 @@ Scope {
         color: "transparent"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal          // below the bar
-        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.layer: TouchMode.panelLayer
         WlrLayershell.namespace: "quickshell-system"
         // A peek takes no keys, and only the card takes clicks (mask).
         WlrLayershell.keyboardFocus: sys.open && !sys.peek.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

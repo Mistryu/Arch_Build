@@ -22,8 +22,8 @@ PanelWindow {
     visible: shown || stage.opacity > 0
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
+    exclusionMode: TouchMode.panelExclusion
+    WlrLayershell.layer: TouchMode.panelLayer
     WlrLayershell.namespace: win.layerName
     // Take the keyboard only while open, not during the fade-out.
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

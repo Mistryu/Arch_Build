@@ -144,8 +144,8 @@ Scope {
         visible: sheet.open
         color: "#99000000"   // dims the desktop behind
         anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
+        exclusionMode: TouchMode.panelExclusion
+        WlrLayershell.layer: TouchMode.panelLayer
         WlrLayershell.namespace: "quickshell-cheatsheet"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 

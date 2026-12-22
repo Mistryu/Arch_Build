@@ -4,6 +4,7 @@ A wrong mode can leave a black screen, so screen changes are always TRIED
 first (trial.py): applied live, saved only after `settingsctl keep`.
 """
 import json
+import os
 import re
 
 from .store import Bad, run
@@ -42,6 +43,15 @@ def check(v):
             raise Bad("monitor: bad mirror name")
         out["mirror"] = mirror
     return out
+
+
+def touch_mode():
+    """Touch mode (config/hypr/touch.lua) changes the panel's scale for a while."""
+    try:
+        with open(os.path.join(os.environ["XDG_RUNTIME_DIR"], "hypr-touch"), encoding="utf-8") as f:
+            return "touch=on" in f.read().split()
+    except (KeyError, OSError):
+        return False
 
 
 def rule(name, v):

@@ -26,19 +26,48 @@ local SUBMAP   = "tablet"
 --   auto      on: folding started touch mode, so unfolding ends it
 --   rotate    0-3: quarter turns of the picture
 --   base      the screen's scale before touch mode
-local state = { touch = "off", folded = "off", keyboard = "on", auto = "off", rotate = "0", base = "" }
+--   session   which Hyprland wrote it: a file left by an earlier one (log out
+--             and in again quickly, a crash) is ignored
+local session = os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""
+local state = { session = "", touch = "off", folded = "off", keyboard = "on", auto = "off", rotate = "0", base = "" }
+local fresh = {}
+for k, v in pairs(state) do fresh[k] = v end
 local f = io.open(file, "r")
 if f then
     for line in f:lines() do
-        local k, v = line:match("^(%w+)=([%w.]*)$")
+        local k, v = line:match("^(%w+)=([%w._-]*)$")
         if k and state[k] then state[k] = v end
     end
     f:close()
+    if state.session ~= session then state = fresh end
 end
 
 local function builtin_screen()
     for _, m in ipairs(hl.get_monitors()) do
         if m.name:match("^eDP") then return m end
+    end
+end
+
+-- Written in place (not replaced), so Quickshell's file watch sees it.
+local function write()
+    state.session = session
+    local out = io.open(file, "w")
+    if not out then return end
+    for _, k in ipairs({ "session", "touch", "folded", "keyboard", "auto", "rotate", "base" }) do
+        out:write(k, "=", state[k], "\n")
+    end
+    out:close()
+end
+
+-- Keyboard and touchpad on again, at once and without the reload below: that
+-- one does nothing when the config has an error at that moment.
+local blocked = state.touch == "on" and state.keyboard == "off"
+local function unblock()
+    blocked = false      -- a failed reload still calls the handler below
+    if hl.get_current_submap() == SUBMAP then hl.dispatch(hl.dsp.submap("reset")) end
+    hl.device({ name = KEYBOARD, kb_file = "", resolve_binds_by_sym = false, repeat_delay = 400 })
+    for _, d in ipairs(hl.get_devices()) do
+        if d.name:match("%-touchpad$") then hl.device({ name = d.name, enabled = true }) end
     end
 end
 
@@ -49,13 +78,8 @@ local function save()
     elseif state.touch == "off" then
         state.base, state.rotate, state.keyboard, state.auto = "", "0", "on", "off"
     end
-    -- Written in place (not replaced), so Quickshell's file watch sees it.
-    local out = io.open(file, "w")
-    if not out then return end
-    for _, k in ipairs({ "touch", "folded", "keyboard", "auto", "rotate", "base" }) do
-        out:write(k, "=", state[k], "\n")
-    end
-    out:close()
+    write()
+    if state.keyboard == "on" then unblock() end
     hl.exec_cmd("hyprctl reload")
     -- The rest (on-screen keyboard, a short notification) is not needed to
     -- get back to a working laptop.
@@ -92,10 +116,11 @@ function touch.unfold()
 end
 
 -- `locked`: also on the lock screen (unfold the laptop to type the password).
-hl.bind("switch:on:" .. SWITCH,  touch.fold,   { locked = true, submap_universal = true, description = "Screen folded over: tablet" })
-hl.bind("switch:off:" .. SWITCH, touch.unfold, { locked = true, submap_universal = true, description = "Screen folded back: laptop" })
+-- `dont_inhibit`: also while an app (a virtual machine, remote desktop) takes
+-- all shortcuts for itself.
+hl.bind("switch:on:" .. SWITCH,  touch.fold,   { locked = true, dont_inhibit = true, submap_universal = true, description = "Screen folded over: tablet" })
+hl.bind("switch:off:" .. SWITCH, touch.unfold, { locked = true, dont_inhibit = true, submap_universal = true, description = "Screen folded back: laptop" })
 
-local blocked = state.touch == "on" and state.keyboard == "off"
 local only_builtin = { inclusive = true, list = { KEYBOARD } }
 
 -- While the keyboard is off, this "submap" is active. The normal shortcuts
@@ -109,11 +134,11 @@ hl.define_submap(SUBMAP, function()
         "Escape + BackSpace + space", "Escape + space + BackSpace", "BackSpace + Escape + space",
         "BackSpace + space + Escape", "space + Escape + BackSpace", "space + BackSpace + Escape",
     }) do
-        hl.bind(k, touch.laptop, { long_press = true, locked = true, ignore_mods = true, device = only_builtin,
+        hl.bind(k, touch.laptop, { long_press = true, locked = true, dont_inhibit = true, ignore_mods = true, device = only_builtin,
                                    description = "Back to laptop mode (hold 2 s)" })
     end
     -- Everything else on the built-in keyboard ends here.
-    hl.bind("catchall", function() end, { locked = true, ignore_mods = true, device = only_builtin,
+    hl.bind("catchall", function() end, { locked = true, dont_inhibit = true, ignore_mods = true, device = only_builtin,
                                           description = "Built-in keyboard is off" })
 end)
 
@@ -122,6 +147,12 @@ hl.on("config.reloaded", function()
     if blocked then hl.dispatch(hl.dsp.submap(SUBMAP))
     elseif now == SUBMAP then hl.dispatch(hl.dsp.submap("reset")) end
 end)
+
+-- Finger and pen belong to the laptop's own screen. Without this they act on
+-- whichever screen has the focus. Also outside touch mode.
+local own = builtin_screen()
+local own_name = own and own.name or "eDP-1"
+hl.config({ input = { touchdevice = { output = own_name }, tablet = { output = own_name } } })
 
 if state.touch ~= "on" then return end
 
@@ -150,7 +181,9 @@ hl.config({
 
 -- Bigger: the next scale at least a fifth larger at which the screen still
 -- divides into whole pixels (Hyprland refuses others). 1.6 becomes 2.
-local m, base = builtin_screen(), tonumber(state.base)
+local m = own
+if m and state.base == "" then state.base = tostring(m.scale); write() end   -- started before the screen was there
+local base = tonumber(state.base)
 if m and base then
     local scale = base
     for _, s in ipairs({ 1.25, 1.5, 1.6, 1.875, 2, 2.4, 2.5, 3 }) do

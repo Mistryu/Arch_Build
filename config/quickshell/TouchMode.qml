@@ -5,6 +5,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 
 Singleton {
     id: root
@@ -12,6 +13,13 @@ Singleton {
     property var s: ({})
     readonly property bool on: s.touch === "on"
     readonly property bool keysOff: on && s.keyboard === "off"
+    readonly property bool folded: on && s.folded === "on"
+
+    // Where panels open. In touch mode not above everything ("overlay"), but
+    // in the space the bar, the dock and the on-screen keyboard leave free:
+    // those two must stay reachable while a panel is open.
+    readonly property int panelLayer: on ? WlrLayer.Top : WlrLayer.Overlay
+    readonly property int panelExclusion: on ? ExclusionMode.Normal : ExclusionMode.Ignore
 
     function ctl(args) { Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/touchctl"].concat(args)) }
 

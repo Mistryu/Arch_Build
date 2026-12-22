@@ -69,6 +69,8 @@ def cmd_change(text):
     # A screen whose saved setting is forgotten (None) goes back to its config
     # rule, i.e. it is switched on: counted as {} (on), so "laptop only" <->
     # "external only" isn't refused as "every screen off".
+    if any(store.MONITOR_KEY.match(k) for k in clean) and monitors.touch_mode():
+        raise Bad("Leave touch mode first: its bigger scale would be saved for good")
     monitors.check_layout_off({k[8:]: (v or {}) for k, v in clean.items() if store.MONITOR_KEY.match(k)})
     safe = {k: v for k, v in clean.items() if not store.needs_confirm(k)}
     risky = {k: v for k, v in clean.items() if store.needs_confirm(k)}

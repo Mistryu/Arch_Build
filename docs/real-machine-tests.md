@@ -446,7 +446,10 @@ swipes with simulated touches, and the look. By hand:
 - [ ] The five swipes (docs/shortcuts.md), and that normal use never sets one off.
 - [ ] Fold the screen over: touch mode starts, keyboard and touchpad are off
       (at which angle?). Unfold: everything back.
-- [ ] Folded: hold Esc + Backspace + Space for 2 s: laptop mode.
+- [ ] Not folded, dock "Keys on" (turns them off): Esc + Backspace + Space, 2 s.
+- [ ] The same while folded, after installing libinput-overrides.quirks. Does
+      nothing? Then HP cuts the keyboard in hardware: say so in the README.
+- [ ] Settings, quick panel, calendar with the on-screen keyboard open: both visible.
 - [ ] On-screen keyboard: comes by itself in Brave, kitty and the launcher; types ą ę with PL.
 - [ ] Rotate: touches still land under the finger in all four positions.
 - [ ] Lock while folded: unfolding lets you type the password.

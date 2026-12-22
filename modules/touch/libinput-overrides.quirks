@@ -1,0 +1,10 @@
+# For /etc/libinput/local-overrides.quirks (see README.md, "The way back").
+# libinput switches the built-in keyboard off itself while the screen is
+# folded over; then not even the way back (Esc + Backspace + Space) arrives.
+# This leaves the switching off to Hyprland (config/hypr/touch.lua).
+# Only for the HP OmniBook X Flip 16 with board 8DA1.
+[OmniBook X Flip 16 keyboard]
+MatchBus=ps2
+MatchUdevType=keyboard
+MatchDMIModalias=dmi:*:svnHP:*:rn8DA1:*
+ModelTabletModeNoSuspend=1
