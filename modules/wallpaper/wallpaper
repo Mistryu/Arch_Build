@@ -21,7 +21,8 @@
 # hyprlock and themectl).
 set -euo pipefail
 
-dir="$(xdg-user-dir PICTURES)/Wallpapers"
+pics=$(xdg-user-dir PICTURES 2>/dev/null) || pics=$HOME/Pictures   # same rule as the screenshot script
+dir="$pics/Wallpapers"
 state="$HOME/.local/state/wallpaper"
 thumbs="$HOME/.cache/wallpaper-thumbs"   # previews for the pickers, made once per image
 fx_cache="$HOME/.cache/wallpaper-fx"     # the compiled transition shader

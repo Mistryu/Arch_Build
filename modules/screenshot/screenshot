@@ -15,7 +15,15 @@ set -euo pipefail
 tmp="$XDG_RUNTIME_DIR/screenshot"
 mkdir -p -m 700 "$tmp"
 last="$tmp/last.png"
-mkdir -p "$(xdg-user-dir PICTURES)/Screenshots"   # satty saves here
+# The Pictures folder: the user's setting, ~/Pictures if xdg-user-dir fails.
+pics=$(xdg-user-dir PICTURES 2>/dev/null) || pics=$HOME/Pictures
+mkdir -p "$pics/Screenshots"   # satty saves here
+
+# satty goes through uwsm like every GUI app. The save path is given here
+# (not in satty's config.toml) so it follows the Pictures folder above.
+satty() {
+    uwsm app -- satty --output-filename "$pics/Screenshots/%Y-%m-%d_%H-%M-%S.png" "$@"
+}
 
 # Print the window to capture ("x,y WxH"). slurp -r only accepts the boxes we
 # give it: the windows on the visible workspaces. Esc cancels (non-zero exit).
@@ -77,7 +85,12 @@ case "${1:-}" in
             exit 0
         fi
         printf '%s' "$text" | wl-copy
-        notify-send -a Screenshot "Text copied ($(wc -w <<<"$text") words)" "${text:0:200}" ;;
+        # The body is markup for swaync: escape & < > so the text shows as it is.
+        # -e (transient): not kept in the notification history, since what was
+        # read may be private (it is in the clipboard already).
+        preview=${text:0:200}
+        preview=${preview//&/&amp;}; preview=${preview//</&lt;}; preview=${preview//>/&gt;}
+        notify-send -e -a Screenshot "Text copied ($(wc -w <<<"$text") words)" "$preview" ;;
     *)
         echo "Usage: $(basename "$0") region|screen|window|ocr" >&2; exit 1 ;;
 esac

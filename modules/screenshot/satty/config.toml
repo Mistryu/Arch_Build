@@ -2,9 +2,9 @@
 # All options: /usr/share/doc/satty/README.md. Only what differs from the
 # defaults (or matters for this module) is set here.
 [general]
-# Ctrl+S saves here (date and time as the name). The folder is created by
-# the screenshot script.
-output-filename = "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png"
+# Ctrl+S saves to <Pictures>/Screenshots/ (date and time as the name). The
+# path is NOT set here: the screenshot script passes --output-filename, so it
+# follows the user's Pictures folder, and creates the folder.
 # Copy with the normal Wayland clipboard tool (lands in cliphist too).
 copy-command = "wl-copy"
 # Enter = copy to clipboard and close; Esc = close without anything.
