@@ -6,6 +6,10 @@
 // second click, a click anywhere else, Esc or q. h / l (← →) = previous /
 // next month, t = back to today, Enter / c = the full calendar.
 //
+// Hover: with the Quickshell bar, resting the mouse on the clock shows this
+// card as a "peek" (no keys, closes when the mouse leaves; common/Peek.qml);
+// scrolling over the clock then changes the month; a click pins it.
+//
 // Fallback without Quickshell: hovering the clock shows Waybar's own month
 // calendar tooltip.
 import QtQuick
@@ -13,6 +17,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs
+import qs.common
 import "Dates.js" as Dates
 
 Scope {
@@ -22,8 +27,23 @@ Scope {
     property date shown: new Date()          // a day of the month the card shows
     readonly property date today: Dates.day(clock.date)
 
-    function show() { shown = today; events.load(today); open = true }
-    function hide() { open = false }
+    function show() {
+        if (!(open && peek.active)) { shown = today; events.load(today) }   // pinning keeps the month
+        peek.pin()
+        open = true
+    }
+    function hide() { open = false; peek.reset() }
+
+    // Hover preview from the bar (see common/Peek.qml).
+    Peek { id: peekState; cardHovered: cardHover.hovered }
+    property alias peek: peekState             // read by the bar (PeekLink)
+    function peekOpen(screen, owner) {
+        if (open && !peek.active) return              // open normally: leave it
+        if (!open) { shown = today; events.load(today) }
+        peek.take(screen, owner)
+        open = true
+    }
+    function peekClose(owner) { if (peek.active && peek.owner === owner) hide() }
     function openApp(day) { hide(); app.show(day || today) }
 
     function handle(key) {
@@ -40,7 +60,12 @@ Scope {
 
     IpcHandler {
         target: "calendar"
-        function toggle(): void { if (cc.open) cc.hide(); else if (app.open) app.hide(); else cc.show() }
+        // A peek counts as "not open": the click pins it instead of closing it.
+        function toggle(): void {
+            if (cc.open && !cc.peek.active) cc.hide()
+            else if (!cc.open && app.open) app.hide()
+            else cc.show()
+        }
         function open(): void { cc.show() }
         function close(): void { cc.hide(); app.hide() }
         // The full calendar app; `day` = "YYYY-MM-DD" opens it on that day.
@@ -75,15 +100,23 @@ Scope {
 
     PanelWindow {
         visible: cc.open
+        screen: cc.peek.screen                       // a peek opens on the bar's screen
         color: "transparent"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal          // below the bar
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-calendar"
-        WlrLayershell.keyboardFocus: cc.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A peek takes no keys, and only the card takes clicks (mask).
+        WlrLayershell.keyboardFocus: cc.open && !cc.peek.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        mask: cc.peek.active ? cardRegion : null
+        Region { id: cardRegion; item: card }
 
         MouseArea { anchors.fill: parent; onClicked: cc.hide() }     // a click elsewhere closes
         onVisibleChanged: if (visible) card.forceActiveFocus()
+        Connections {                                // pinned: the keys go to the card
+            target: cc.peek
+            function onActiveChanged() { if (!cc.peek.active && cc.open) card.forceActiveFocus() }
+        }
 
         Rectangle {
             id: card
@@ -97,6 +130,7 @@ Scope {
             focus: true
 
             MouseArea { anchors.fill: parent }       // clicks inside don't close
+            HoverHandler { id: cardHover }
 
             Rectangle {                              // accent line on top
                 anchors { left: parent.left; right: parent.right; top: parent.top }

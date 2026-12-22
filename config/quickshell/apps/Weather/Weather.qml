@@ -10,6 +10,10 @@
 // behind the scenes. The data and the icon / text of every weather code come
 // from modules/weather/weather (one source for bar, card and terminal).
 //
+// Hover: with the Quickshell bar, resting the mouse on the weather shows this
+// card as a "peek" (no keys, closes when the mouse leaves; common/Peek.qml);
+// a click pins it.
+//
 // Fallback without Quickshell: hovering the weather in the bar shows the
 // whole forecast in Waybar's tooltip.
 import QtQuick
@@ -17,6 +21,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs
+import qs.common
 
 Scope {
     id: wx
@@ -26,15 +31,28 @@ Scope {
     property real fetchedAt: 0            // ms; 0 = never
 
     function show() {
+        peek.pin()                        // a click on a peek keeps it open, with keys
         open = true
         if (Date.now() - fetchedAt > 10 * 60 * 1000) refresh()
     }
-    function hide() { open = false }
+    function hide() { open = false; peek.reset() }
     function refresh() { if (!fetch.running) fetch.running = true }
+
+    // Hover preview from the bar (see common/Peek.qml).
+    Peek { id: peekState; cardHovered: cardHover.hovered }
+    property alias peek: peekState             // read by the bar (PeekLink)
+    function peekOpen(screen, owner) {
+        if (open && !peek.active) return              // open normally: leave it
+        peek.take(screen, owner)
+        open = true
+        if (Date.now() - fetchedAt > 10 * 60 * 1000) refresh()
+    }
+    function peekClose(owner) { if (peek.active && peek.owner === owner) hide() }
 
     IpcHandler {
         target: "weather"
-        function toggle(): void { if (wx.open) wx.hide(); else wx.show() }
+        // A peek counts as "not open": the click pins it instead of closing it.
+        function toggle(): void { if (wx.open && !peek.active) wx.hide(); else wx.show() }
         function open(): void { wx.show() }
         function close(): void { wx.hide() }
         function refresh(): void { wx.refresh() }
@@ -61,12 +79,20 @@ Scope {
 
     PanelWindow {
         visible: wx.open
+        screen: peek.screen                          // a peek opens on the bar's screen
         color: "transparent"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Normal          // below the bar
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-weather"
-        WlrLayershell.keyboardFocus: wx.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A peek takes no keys, and only the card takes clicks (mask).
+        WlrLayershell.keyboardFocus: wx.open && !peek.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        mask: peek.active ? cardRegion : null
+        Region { id: cardRegion; item: card }
+        Connections {                                // pinned: the keys go to the card
+            target: peek
+            function onActiveChanged() { if (!peek.active && wx.open) card.forceActiveFocus() }
+        }
 
         MouseArea { anchors.fill: parent; onClicked: wx.hide() }     // a click elsewhere closes
 
@@ -82,6 +108,7 @@ Scope {
             focus: true
 
             MouseArea { anchors.fill: parent }       // clicks inside don't close
+            HoverHandler { id: cardHover }
 
             Rectangle {                              // accent line on top, like the quick panel
                 anchors { left: parent.left; right: parent.right; top: parent.top }

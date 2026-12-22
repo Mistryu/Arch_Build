@@ -29,6 +29,7 @@ Singleton {
     readonly property color blue:               c.blue ?? "#7aa2f7"
     readonly property color cyan:               c.cyan ?? "#7dcfff"
     readonly property color magenta:            c.magenta ?? "#bb9af7"
+    readonly property color orange:             c.orange ?? "#ff9e64"     // "warning" in the bar
 
     readonly property string font: "JetBrainsMono Nerd Font"
 

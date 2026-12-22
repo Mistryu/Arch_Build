@@ -1,0 +1,202 @@
+// One bar on one screen (Bar.qml makes one per screen). Same items, order,
+// clicks and look as Waybar (config/waybar/config.jsonc and style.css,
+// design B "underline"); the comments name the Waybar module each item copies.
+// Every click runs the command written in Waybar's config, as it is written.
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs
+
+PanelWindow {
+    id: win
+
+    required property var modelData              // the screen (Variants)
+    required property var bar                     // Bar.qml: the data
+    readonly property bool top: bar.position === "top"
+
+    screen: modelData
+    anchors { left: true; right: true; top: win.top; bottom: !win.top }
+    implicitHeight: bar.size
+    exclusiveZone: bar.size                       // windows stay clear of it
+    color: Theme.darkerBackground                 // Waybar's @bg
+    WlrLayershell.layer: WlrLayer.Top             // "layer": "top": fullscreen windows cover it
+    WlrLayershell.namespace: "quickshell-bar"
+
+    Component.onCompleted: bar.windows++
+    Component.onDestruction: bar.windows--
+
+    // The thin line between bar and windows (design B).
+    Rectangle {
+        anchors { left: parent.left; right: parent.right }
+        y: win.top ? parent.height - 2 : 0
+        height: 2
+        color: Theme.border
+    }
+
+    // Items sit above the line (top bar) or below it (bottom bar).
+    Item {
+        id: strip
+        anchors { left: parent.left; right: parent.right }
+        y: win.top ? 0 : 2
+        height: parent.height - 2
+
+        // ---- Left: launcher, workspaces -----------------------------------
+        Row {
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+
+            Chip {                                // custom/launcher
+                text: "\uf303"                    // Arch logo
+                color: Theme.accent; fontSize: 15
+                tip: "Apps (SUPER+SPACE)"; below: win.top
+                onLeftClicked: win.bar.run("uwsm app -- ~/.local/bin/launcher")
+            }
+            Workspaces {                          // hyprland/workspaces
+                screen: win.screen
+                height: parent.height
+            }
+        }
+
+        // ---- Centre: clock, weather, notifications, toggles, privacy --------
+        Row {
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom }
+
+            Chip {                                // clock: hover = calendar card, wheel = months
+                text: win.bar.clockText
+                peekApp: win.bar.calendar; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call calendar toggle")
+                onRightClicked: win.bar.clockAlt = !win.bar.clockAlt
+                onScrolled: steps => {
+                    const c = win.bar.calendar
+                    if (c && c.open) c.handle(steps > 0 ? "l" : "h")
+                }
+            }
+            Chip {                                // custom/weather: hover = forecast card
+                text: win.bar.weatherText
+                peekApp: win.bar.weather; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("~/.local/bin/weather window")
+                onRightClicked: if (win.bar.weather) win.bar.weather.refresh()     // Waybar: update now
+            }
+            Chip {                                // custom/notifications (swaync)
+                text: win.bar.notesIcon
+                color: (win.bar.notes.alt ?? "").startsWith("dnd") ? Theme.yellow : Theme.foreground
+                tip: win.bar.notes.tooltip ?? ""; below: win.top
+                onLeftClicked: win.bar.run("swaync-client -t -sw")
+                onRightClicked: win.bar.run("swaync-client -d -sw")
+            }
+            Chip {                                // custom/stay-awake
+                text: win.bar.stayAwake.text
+                color: win.bar.stayAwake.cls === "on" ? Theme.yellow : Theme.foreground
+                tip: win.bar.stayAwake.tooltip; below: win.top
+                onLeftClicked: win.bar.run("~/.local/bin/stay-awake toggle")
+            }
+            Chip {                                // custom/night-light
+                text: win.bar.nightLight.text
+                color: win.bar.nightLight.cls === "on" ? Theme.yellow : Theme.foreground
+                tip: win.bar.nightLight.tooltip; below: win.top
+                onLeftClicked: win.bar.run("~/.local/bin/night-light toggle")
+            }
+            Chip {                                // privacy: only while mic / screen are used
+                text: (win.bar.screenUsers ? "󰍹" : "") + (win.bar.screenUsers && win.bar.micUsers ? " " : "")
+                      + (win.bar.micUsers ? "󰍬" : "")
+                color: Theme.red
+                tip: (win.bar.screenUsers ? "Screen shared with: " + win.bar.screenUsers : "")
+                     + (win.bar.screenUsers && win.bar.micUsers ? "\n" : "")
+                     + (win.bar.micUsers ? "Microphone used by: " + win.bar.micUsers : "")
+                below: win.top
+                onLeftClicked: win.bar.run("qs ipc call settings find recording || uwsm app -- pavucontrol --tab=2")
+            }
+            Chip {                                // custom/camera: only while in use
+                text: win.bar.camera.text
+                color: Theme.red
+                tip: win.bar.camera.tooltip; below: win.top
+                onLeftClicked: win.bar.run("qs ipc call quickpanel open")
+            }
+        }
+
+        // ---- Right: updates ... quick panel --------------------------------
+        Row {
+            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+
+            Chip {                                // custom/updates: only when updates wait
+                text: win.bar.updates.text ? "󰚰 " + win.bar.updates.text : ""
+                color: win.bar.updates.cls === "security" ? Theme.red
+                     : win.bar.updates.cls === "error" ? Theme.orange : Theme.foreground
+                tip: win.bar.updates.tooltip; below: win.top
+                onLeftClicked: win.bar.run("uwsm app -- kitty --hold --class updates -e ~/.local/bin/sysup")
+                onRightClicked: win.bar.run("~/.local/bin/sysup check")
+            }
+            Tray {                                // group/tray-drawer
+                window: win
+                below: win.top
+                height: parent.height
+            }
+            Chip {                                // hyprland/language
+                text: win.bar.layout
+                onLeftClicked: win.bar.run("hyprctl switchxkblayout all next")
+            }
+            Chip {                                // wireplumber (speaker)
+                text: win.bar.sink ? win.bar.speakerIcon : ""
+                color: win.bar.mutedOf(win.bar.sink) ? Theme.orange : Theme.foreground
+                tip: win.bar.nodeName(win.bar.sink) + ": " + win.bar.volumeOf(win.bar.sink) + "%"; below: win.top
+                onLeftClicked: win.bar.run("qs ipc call settings page sound || uwsm app -- pavucontrol --tab=3")
+                onRightClicked: win.bar.run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
+                onScrolled: steps => win.bar.run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%" + (steps > 0 ? "+" : "-"))
+            }
+            Chip {                                // wireplumber#mic
+                text: win.bar.source ? (win.bar.mutedOf(win.bar.source) ? "󰍭" : "󰍬") : ""
+                color: win.bar.mutedOf(win.bar.source) ? Theme.orange : Theme.foreground
+                tip: win.bar.nodeName(win.bar.source) + ": " + win.bar.volumeOf(win.bar.source) + "%"; below: win.top
+                onLeftClicked: win.bar.run("qs ipc call settings find microphone || uwsm app -- pavucontrol --tab=4")
+                onRightClicked: win.bar.run("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
+                onScrolled: steps => win.bar.run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%" + (steps > 0 ? "+" : "-"))
+            }
+            Chip {                                // bluetooth: hidden without an adapter (VM)
+                readonly property var bt: win.bar.bt
+                text: !bt ? "" : !bt.enabled ? "󰂲" : win.bar.btConnected.length ? "󰂱" : "󰂯"
+                tip: !bt ? "" : win.bar.btConnected.length
+                     ? "Connected: " + win.bar.btConnected.map(d => d.name).join(", ")
+                     : "Bluetooth: " + (bt.enabled ? "on" : "off")
+                below: win.top
+                onLeftClicked: win.bar.run("uwsm app -- blueman-manager")
+            }
+            Chip {                                // network
+                text: win.bar.netIcon
+                tip: win.bar.netTip; below: win.top
+                onTipWanted: win.bar.readNet()
+                onLeftClicked: win.bar.run("uwsm app -- nm-connection-editor")
+            }
+            Chip {                                // cpu: hover = health card
+                text: "\uf4bc " + win.bar.cpuUsage + "%"
+                peekApp: win.bar.health; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call health toggle || uwsm app -- kitty -e btop")
+                onRightClicked: win.bar.run("uwsm app -- kitty -e btop")
+            }
+            Chip {                                // memory: hover = health card
+                text: "\uefc5 " + win.bar.memPercent + "%"
+                peekApp: win.bar.health; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call health toggle || uwsm app -- kitty -e btop")
+                onRightClicked: win.bar.run("uwsm app -- kitty -e btop")
+            }
+            Chip {                                // custom/mode
+                text: win.bar.mode.text
+                color: win.bar.mode.cls === "performance" || win.bar.mode.cls === "saver" ? Theme.yellow : Theme.foreground
+                tip: win.bar.mode.tooltip; below: win.top
+                onLeftClicked: win.bar.run("~/.local/bin/modectl toggle")
+                onRightClicked: win.bar.run("~/.local/bin/modectl toggle-saver")
+            }
+            Chip {                                // battery: hidden without one
+                text: win.bar.batteryText
+                color: win.bar.batteryPercent <= 10 ? Theme.red
+                     : win.bar.batteryPercent <= 20 ? Theme.orange : Theme.foreground
+                tip: win.bar.batteryTip; below: win.top
+                onLeftClicked: win.bar.run("qs ipc call quickpanel open")
+            }
+            Chip {                                // custom/quickpanel
+                text: "\uf1de"                    // sliders
+                color: Theme.accent; fontSize: 15; pad: 12
+                tip: "Quick panel (SUPER+A)"; below: win.top
+                onLeftClicked: win.bar.run("qs ipc call quickpanel toggle")
+            }
+        }
+    }
+}

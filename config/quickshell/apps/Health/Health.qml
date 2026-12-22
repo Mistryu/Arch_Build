@@ -9,6 +9,10 @@
 // Light: the numbers come from ./health-data, which only runs while the
 // panel is open (a new reading every 2 s) and is stopped when it closes.
 //
+// Hover: with the Quickshell bar, resting the mouse on CPU or RAM shows this
+// card as a "peek" (no keys, closes when the mouse leaves; common/Peek.qml);
+// a click pins it. The readings run only while it is shown, peek or not.
+//
 // Fallback without Quickshell, and for everything this does not show: btop
 // (SUPER+SHIFT+T, or a right click on CPU / RAM in the bar).
 import QtQuick
@@ -16,6 +20,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs
+import qs.common
 
 Scope {
     id: hp
@@ -29,8 +34,19 @@ Scope {
     property string message: ""
     readonly property var rows: !d ? [] : (sort === "cpu" ? d.procs.by_cpu : d.procs.by_mem)
 
-    function show() { message = ""; ask = null; open = true }
-    function hide() { open = false; ask = null }
+    function show() { if (!open) { message = ""; ask = null } peek.pin(); open = true }
+    function hide() { open = false; ask = null; peek.reset() }
+
+    // Hover preview from the bar (see common/Peek.qml).
+    Peek { id: peekState; cardHovered: cardHover.hovered }
+    property alias peek: peekState             // read by the bar (PeekLink)
+    function peekOpen(screen, owner) {
+        if (open && !peek.active) return              // open normally: leave it
+        if (!open) { message = ""; ask = null }
+        peek.take(screen, owner)
+        open = true
+    }
+    function peekClose(owner) { if (peek.active && peek.owner === owner) hide() }
 
     // ---- Formatting ----
     function size(bytes) {
@@ -132,7 +148,8 @@ Scope {
 
     IpcHandler {
         target: "health"
-        function toggle(): void { if (hp.open) hp.hide(); else hp.show() }
+        // A peek counts as "not open": the click pins it instead of closing it.
+        function toggle(): void { if (hp.open && !hp.peek.active) hp.hide(); else hp.show() }
         function open(): void { hp.show() }
         function close(): void { hp.hide() }
         // For checking without looking.
@@ -154,9 +171,17 @@ Scope {
         exclusionMode: ExclusionMode.Normal          // below the bar
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-health"
-        WlrLayershell.keyboardFocus: hp.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A peek takes no keys, and only the card takes clicks (mask).
+        WlrLayershell.keyboardFocus: hp.open && !hp.peek.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        mask: hp.peek.active ? cardRegion : null
+        Region { id: cardRegion; item: card }
+        screen: hp.peek.screen                       // a peek opens on the bar's screen
 
         MouseArea { anchors.fill: parent; onClicked: hp.hide() }     // a click elsewhere closes
+        Connections {                                // pinned: the keys go to the card
+            target: hp.peek
+            function onActiveChanged() { if (!hp.peek.active && hp.open) card.forceActiveFocus() }
+        }
 
         Rectangle {
             id: card
@@ -172,6 +197,7 @@ Scope {
             Keys.onPressed: e => e.accepted = hp.handle(hp.keyName(e))
 
             MouseArea { anchors.fill: parent }       // clicks inside don't close
+            HoverHandler { id: cardHover }
             Rectangle {                              // accent line on top, like the other cards
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: 3; color: Theme.accent
