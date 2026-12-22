@@ -1,0 +1,15 @@
+# device-watch: a notification with buttons for every new USB stick, disk, SD
+# card, phone, ... (modules/devices/devicectl). Linked to
+# ~/.config/systemd/user/ and enabled by install-config.sh (USER_UNITS).
+[Unit]
+Description=Notice new devices and offer what to do with them
+PartOf=graphical-session.target
+After=graphical-session.target swaync.service
+
+[Service]
+ExecStart=%h/.local/bin/devicectl watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

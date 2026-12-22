@@ -232,6 +232,10 @@ end
 -- Hyprland's PATH.
 bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/power-menu"))
 
+-- Devices (modules/devices): USB sticks, disks, SD cards, phones: open, read
+-- only, unlock, eject. New ones also announce themselves with a notification.
+bind("SUPER + CTRL + D", "Devices (open / eject USB sticks, phones)", hl.dsp.exec_cmd("$HOME/.local/bin/devicectl menu"))
+
 -- Lock now (modules/lock): goes through hypridle's lock_cmd, no grace period.
 -- lock-screen: through hypridle, or hyprlock directly if hypridle isn't running.
 bind("SUPER + CTRL + L", "Lock screen", hl.dsp.exec_cmd("$HOME/.local/bin/lock-screen"))

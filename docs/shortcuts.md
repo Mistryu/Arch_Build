@@ -88,6 +88,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+I | Next keyboard layout (US ↔ PL) |
 | SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
 | SUPER+CTRL+V | Clipboard history |
+| SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (j k choose, Enter / l apply, Esc / h / q cancel) |
 | SUPER+CTRL+M | System panel: CPU, memory, network, battery, storage (opens the page shown last) |
 | SUPER+CTRL+S | Settings: every setting in one window (also the gear in the quick panel) |
 | SUPER+CTRL+SPACE | Wallpaper picker (← → / h l / j k choose, g G first / last, Enter apply, Esc / q close; first card: Select picture…) |

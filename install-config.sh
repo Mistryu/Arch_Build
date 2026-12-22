@@ -122,6 +122,9 @@ LINKS=(
     # idle steps by power source; its service (enabled below)
     "modules/power/powerctl|$HOME/.local/bin/powerctl"
     "modules/power/power-watch.service|$HOME/.config/systemd/user/power-watch.service"
+    # devices: notice USB sticks, disks, phones and offer what to do; its service
+    "modules/devices/devicectl|$HOME/.local/bin/devicectl"
+    "modules/devices/device-watch.service|$HOME/.config/systemd/user/device-watch.service"
     # updates: the update script and its timer (counts updates for the bar)
     "modules/updates/sysup|$HOME/.local/bin/sysup"
     # paru settings (folder: only paru.conf; its build cache is in ~/.cache)
@@ -142,7 +145,7 @@ LINKS=(
 # session, never inside KDE Plasma (one drop-in, linked once per unit; in
 # ~/.local/share/systemd/user so it can't clash with the modules' own drop-in
 # folders in ~/.config). Harmless without Plasma.
-for unit in hyprpolkitagent swaync cliphist waybar hypridle hyprpaper hyprsunset quickshell power-watch; do
+for unit in hyprpolkitagent swaync cliphist waybar hypridle hyprpaper hyprsunset quickshell power-watch device-watch; do
     LINKS+=("modules/plasma/hyprland-only.conf|$HOME/.local/share/systemd/user/$unit.service.d/hyprland-only.conf")
 done
 
@@ -179,6 +182,7 @@ USER_UNITS=(
     hyprsunset.service    # night light schedule (modules/night-light)
     quickshell.service    # own panels / apps (config/quickshell)
     power-watch.service   # battery warnings + power profile by charger (modules/power); ends at once without a battery
+    device-watch.service  # new USB sticks, disks, phones: what to do with them (modules/devices)
     sysup-check.timer # counts waiting updates for the bar (modules/updates)
 )
 

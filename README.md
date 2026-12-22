@@ -35,6 +35,7 @@ Arch_Build/
 │   ├── privacy/              mic / screen share / camera in use: bar + quick panel
 │   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings
+│   ├── devices/              New USB sticks, disks, phones: ask what to do
 │   ├── power-menu/           Lock / sleep / log out / reboot / shut down
 │   ├── launcher/             App launcher with prefixes; calculator, window switcher
 │   ├── screenshot/           PRINT keys, satty, text from the screen (OCR)

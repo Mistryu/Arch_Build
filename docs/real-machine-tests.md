@@ -422,6 +422,19 @@ closing. To look at with mouse and eyes:
 - [ ] `x` on a program asks, y ends it; on a system process it says so.
 - [ ] A computer with 16+ cores or without a battery: layout still fine.
 
+## Devices (modules/devices)
+
+Tested by command with simulated devices, and reading a real stick. By hand:
+
+- [ ] `systemctl --user status device-watch`: active (running).
+- [ ] Plug in a stick: one notification with Open / Read only / Eject; each works.
+- [ ] Eject: "can be removed", and the stick's light goes off.
+- [ ] Pull a stick out while it is open: a red warning.
+- [ ] Encrypted (LUKS) stick: Unlock… opens a terminal that asks for the passphrase.
+- [ ] Phone (USB, file access allowed): Show files opens it in Dolphin.
+- [ ] USB keyboard, mouse, headset: a notice that says what it is.
+- [ ] SD card, USB hub, dock: nothing announced twice; after sleep no new notes.
+
 ## Settings app (config/quickshell/apps/Settings, modules/settings)
 
 Tested in the VM: every page opens, search, keys, Apply / Cancel / default
