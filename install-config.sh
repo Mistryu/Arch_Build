@@ -54,6 +54,8 @@ LINKS=(
     "config/nvim|$HOME/.config/nvim"
     # folder: only config (colours are included from ~/.local/state/theme)
     "config/kitty|$HOME/.config/kitty"
+    # Brave: start options (its profile is not in the repo)
+    "config/brave/brave-flags.conf|$HOME/.config/brave-flags.conf"
     # folder: the Quickshell apps (QML, plus small helper scripts some apps ship);
     # its service file is linked separately
     "config/quickshell|$HOME/.config/quickshell"
