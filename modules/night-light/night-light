@@ -58,10 +58,12 @@ current() {
     fi
 }
 
-# Remember the state and tell Waybar to refresh its icon.
+# Remember the state and tell the bar to refresh its icon: Waybar by its
+# signal, the Quickshell bar by IPC (whichever is not running ignores it).
 mark() {
     echo "$1" > "$state"
     pkill -RTMIN+"$signal" waybar 2>/dev/null || true
+    timeout 2 qs ipc call bar refresh night-light >/dev/null 2>&1 || true
 }
 
 case "${1:-}" in

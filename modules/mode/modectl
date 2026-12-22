@@ -62,6 +62,13 @@ mode_profile() {
     esac
 }
 
+# Tell the bar to show the new mode: Waybar by its signal, the Quickshell bar
+# (config/quickshell/apps/Bar) by IPC. Whichever is not running ignores it.
+refresh_bar() {
+    pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+    timeout 2 qs ipc call bar refresh mode >/dev/null 2>&1 || true
+}
+
 set_mode() {
     local title="${1^} mode"
     case $1 in
@@ -78,7 +85,7 @@ set_mode() {
         *) echo "modectl: unknown mode: $1 (normal, performance, saver)" >&2; exit 1 ;;
     esac
     power "$(mode_profile)"
-    pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+    refresh_bar
     notify-send -e -t 1500 -h string:x-canonical-private-synchronous:mode \
         "$title" "$msg" || true
 }
@@ -101,7 +108,7 @@ case ${1:-} in
     toggle)            if [[ $(get) == normal ]]; then set_mode performance; else set_mode normal; fi ;;
     toggle-saver)      if [[ $(get) == saver ]]; then set_mode normal; else set_mode saver; fi ;;
     normal|performance|saver) set_mode "$1" ;;
-    power)             power "$(mode_profile)"; pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true ;;
+    power)             power "$(mode_profile)"; refresh_bar ;;
     get)               get ;;
     status)            status ;;
     *)                 sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;

@@ -22,7 +22,12 @@ on()  { is_on || systemd-run --user --quiet --unit="$unit" --description="Stay a
             systemd-inhibit --what=idle --who="stay-awake" --why="Stay awake switched on" sleep infinity; }
 off() { systemctl --user stop "$unit" 2>/dev/null || true; }
 
-refresh() { pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true; }
+# Tell the bar to show the new state: Waybar by its signal, the Quickshell bar
+# (config/quickshell/apps/Bar) by IPC. Whichever is not running ignores it.
+refresh() {
+    pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+    timeout 2 qs ipc call bar refresh stay-awake >/dev/null 2>&1 || true
+}
 
 case ${1:-} in
     toggle) if is_on; then off; else on; fi; refresh ;;

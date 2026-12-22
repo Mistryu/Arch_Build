@@ -84,6 +84,12 @@ flatpak_updates() { have flatpak && flatpak remote-ls --updates --columns=applic
 security_fixes()  { have arch-audit && arch-audit -u 2>/dev/null; }  # fixed by an update
 
 # ---- check / status (bar) -----------------------------------------------------------
+# Tell the bar to show the new count: Waybar by its signal, the Quickshell bar
+# (config/quickshell/apps/Bar) by IPC. Whichever is not running ignores it.
+refresh_bar() {
+    pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+    timeout 2 qs ipc call bar refresh updates >/dev/null 2>&1 || true
+}
 cmd_check() {
     mkdir -p "$CACHE"
     local repo aur flat sec n tip class rc
@@ -94,7 +100,7 @@ cmd_check() {
         jq -cn '{text: "?", class: "error",
                  tooltip: "Could not check for updates (no network? mirror down?)\nRight-click to try again."}' \
             >"$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
-        pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+        refresh_bar
         echo "Could not check for updates (checkupdates exit $rc)" >&2
         return 0     # not an error of the timer's service: the bar shows "?"
     fi
@@ -109,7 +115,7 @@ cmd_check() {
     (( n == 0 )) && { class=none; tip="Up to date"; }
     jq -cn --arg t "$( ((n)) && echo "$n" )" --arg tt "$tip" --arg c "$class" \
         '{text: $t, tooltip: $tt, class: $c}' >"$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
-    pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
+    refresh_bar
     echo "$n updates waiting${sec:+ (security fixes among them)}"
 }
 

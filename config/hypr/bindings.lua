@@ -261,7 +261,9 @@ bind("SUPER + slash", "Cheat sheet (all shortcuts)", hl.dsp.exec_cmd("qs ipc cal
 bind("SUPER + CTRL + C", "Calculator",      hl.dsp.exec_cmd("$HOME/.local/bin/launcher calc"))
 bind("SUPER + CTRL + W", "Window switcher (all workspaces)", hl.dsp.exec_cmd("$HOME/.local/bin/launcher windows"))
 
-bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
+-- Waybar hides on SIGUSR1; when no Waybar runs (pkill finds nothing), the
+-- Quickshell bar is the bar (`settingsctl bar quickshell`): ask it instead.
+bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 -x waybar || qs ipc call bar toggle"))
 
 -- Notifications (modules/notifications). xkb names the key "comma".
 bind("SUPER + comma",              "Dismiss newest notification",            hl.dsp.exec_cmd("swaync-client --close-latest -sw"))

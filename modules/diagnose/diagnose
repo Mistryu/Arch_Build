@@ -140,6 +140,13 @@ check_services() {
         systemctl --user is-enabled --quiet "$unit" 2>/dev/null \
             || warn "$unit is not enabled: it won't start at the next login (./install-config.sh)"
         state=$(systemctl --user is-active "$unit" 2>/dev/null)
+        # One bar at a time (settingsctl bar): Waybar stays away while the
+        # Quickshell bar is chosen and running.
+        if [[ $unit == waybar.service ]] && [[ $(timeout 3 qs ipc call bar owns 2>/dev/null) == true ]]; then
+            if [[ $state == active ]]; then warn "Waybar and the Quickshell bar both run (settingsctl bar status)"
+            else ok "waybar.service is off: the Quickshell bar is the bar (settingsctl bar status)"; fi
+            continue
+        fi
         if [[ $state == active ]]; then ok "$unit is running"
         else
             bad "$unit is $state"

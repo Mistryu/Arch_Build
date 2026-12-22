@@ -2,6 +2,9 @@
 // from the active theme, modules/theme) is in style.css.
 // Docs: `man waybar` and `man waybar-<module>` (e.g. `man waybar-clock`). Reload after changes: systemctl --user reload waybar
 // Apps opened from the bar start through uwsm, like the keybindings.
+// A Quickshell copy of this bar (same items, clicks, plus hover cards) is in
+// config/quickshell/apps/Bar: that one is the default bar, this one the
+// fallback (`settingsctl bar waybar` to choose it). Change an item or a click there too: BarWindow.qml.
 {
   "layer": "top",            // fullscreen windows cover it
   // Position and height are in defaults.jsonc. Waybar keeps the FIRST value
