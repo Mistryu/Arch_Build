@@ -2,8 +2,8 @@
 #  packages.txt  -  every package of the build, in one list
 # =============================================================================
 #
-#  Read by install-base.sh now, and later by the update script and the
-#  "About this build" menu, so the system always follows this file.
+#  Read by install-base.sh and by the cheat sheet's Packages tab (SUPER+/);
+#  later also by the update script, so the system always follows this file.
 #
 #  Format
 #    - "@stage <name>" starts a stage. Each script installs only its stage:
@@ -13,10 +13,11 @@
 #                          the stage that installs them, with a one-line comment.
 #      So this file stays the full list of the build: one description per
 #      package, ready to turn into the manual / "About this build" menu.
-#    - One or more names per line. Everything after '#' is a comment.
+#    - One package per line, so each comment says what THAT package does.
+#      Everything after '#' is a comment.
 #    - Plain names come from the official Arch repos (core / extra).
 #    - "aur:<name>" comes from the AUR. These lines ARE the AUR allow-list:
-#      add one only after reading its PKGBUILD (security-plan.md, Tier 5).
+#      add one only after reading its PKGBUILD (rule in CLAUDE.md).
 #    - "flatpak:<app-id>" comes from Flathub (only for apps not in the repos).
 #
 #  Tags in the comments
@@ -25,7 +26,6 @@
 #               other programs. The cheat sheet's Packages tab splits on it
 #               (User / System). Each [user] package also gets a section in
 #               docs/package-guide.md: what it's for + its most common uses.
-#  One package per line, so each comment says what THAT package does.
 #    (decided)  already chosen in my notes
 #    (for now)  chosen, but expected to be replaced later
 #    [CHOICE]   not decided yet: the name is the default I start with, the
@@ -60,7 +60,7 @@ git                     # [user] version control: history of every file, push / 
 openssh                 # [user] ssh: log in to other machines; git push to GitHub uses it
 man-db                  # [user] `man <command>`: read a command's manual
 man-pages               # the manual pages for Linux and C basics (read with man)
-bash-completion
+bash-completion         # Tab completion for commands and their options in bash
 less                    # pager: man pages, git log (other programs open it)
 wget                    # [user] download files from the web; resumes broken downloads
 curl                    # [user] talk to web servers: download, call web APIs, test URLs
@@ -80,16 +80,20 @@ traceroute              # [user] show the network path (each hop) to a host
 whois                   # [user] who owns a domain or IP address
 lsof                    # [user] which process has a file or network port open
 usbutils                # [user] lsusb: list USB devices
+pciutils                # [user] lspci: list PCI devices (install-base.sh uses it to find the GPU)
 
 
 # --- Graphics ----------------------------------------------------------------
 #  mesa = OpenGL for Intel and AMD. install-base.sh adds the Vulkan driver
-#  for the GPU it finds. NVIDIA is not handled automatically (warning only).
-mesa
+#  for the GPU it finds (lspci), so these are NOT lines of their own:
+#    Intel: vulkan-intel (Vulkan), intel-media-driver (video decoding)
+#    AMD:   vulkan-radeon (Vulkan; video decoding is part of mesa)
+#  NVIDIA is not handled automatically (warning only).
+mesa                    # OpenGL + video decoding (VA-API) for Intel and AMD GPUs
 
 
 # --- Hyprland session --------------------------------------------------------
-hyprland
+hyprland                        # (decided) the compositor: draws windows, keys, monitors
 uwsm                            # (decided) starts Hyprland as a systemd session
 xdg-desktop-portal-hyprland     # screen sharing, screenshots for apps
 xdg-desktop-portal-gtk          # file pickers
@@ -109,11 +113,14 @@ quickshell              # (decided) 1-2 small panels next to Waybar
 qt6-svg                 # SVG icons in Quickshell
 swaync                  # (for now) notifications + centre with DND; may move to Quickshell
 libnotify               # notify-send, used by my scripts
+upower                  # battery level and charging state (quick panel, settings Power page)
 
 
 # --- Launcher, lock, idle, wallpaper, colours ---------------------------------
 rofi                    # (decided) launcher + script menus + clipboard picker (image previews)
                         # alternative: hyprlauncher (Hypr ecosystem, still 0.1.x)
+rofi-calc               # rofi plugin: calculator (SUPER+CTRL+C, prefix "=" in the launcher)
+libqalculate            # the calculation engine behind rofi-calc (qalc)
 hyprlock                # (decided) lock screen
 hypridle                # (decided) idle: dim, lock, screen off
 hyprpaper               # (decided) static wallpaper
@@ -144,7 +151,7 @@ wireplumber             # PipeWire's manager: picks devices, routes sound
 pipewire-pulse          # lets PulseAudio apps (most apps) play through PipeWire
 pipewire-alsa           # lets old ALSA apps play through PipeWire
 pipewire-jack           # lets JACK (pro audio) apps use PipeWire
-pavucontrol             # [user] [CHOICE] mixer: per-app volume, >100%, mic
+pavucontrol             # [user] mixer; fallback when Quickshell isn't running (Settings > Sound replaces it)
 playerctl               # media keys (earbuds) for any player
 
 
@@ -167,8 +174,6 @@ slurp                   # lets you drag a screen area (for grim)
 satty                   # [user] [CHOICE] screenshot editor: arrows, text, blur, crop
 tesseract               # OCR engine: CTRL+SHIFT+PRINT reads text from a screen area, locally
 tesseract-data-eng      # OCR language data, English (more: tesseract-data-<code>, see modules/screenshot)
-rofi-calc               # rofi plugin: calculator (SUPER+CTRL+C, prefix "=" in the launcher)
-libqalculate            # the calculation engine behind rofi-calc (qalc)
 
 
 # --- Files, disks, monitors, devices -----------------------------------------
@@ -177,6 +182,8 @@ kio-extras              # Dolphin: phones (MTP), network shares, thumbnails
 ffmpegthumbs            # Dolphin: video thumbnails
 kdegraphics-thumbnailers # Dolphin: PDF thumbnails
 breeze                  # Qt style so Dolphin looks right outside Plasma (set in qt6ct)
+breeze-icons            # the icon theme themectl sets (breeze / breeze-dark)
+kconfig                 # kwriteconfig6 / kreadconfig6: themectl and setup scripts edit KDE app settings
 udisks2                 # mount USB drives without root
 nwg-displays            # [user] [CHOICE] monitor layout GUI (2 monitors / projector)
 ddcutil                 # brightness of external monitors (DDC/CI)
@@ -197,7 +204,7 @@ sddm                    # (decided) login screen; pretty theme in a later stage
 # --- AUR (allow-list) --------------------------------------------------------
 #  Only packages listed here come from the AUR. Each one was reviewed
 #  (PKGBUILD read) before it was added; paru shows the PKGBUILD / diff
-#  again before every build and update. See security-plan.md, Tier 5.
+#  again before every build and update.
 aur:paru                # [user] AUR helper (by an Arch developer; source tarball, sha256-pinned)
 aur:brave-bin           # [user] (decided) Brave: maintained by Brave Software, repacks
                         # their official GitHub release (sha256-pinned). Brave

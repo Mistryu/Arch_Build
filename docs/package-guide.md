@@ -102,6 +102,11 @@ USB device list.
 - `lsusb`: every USB device with its ID
 - `lsusb -t`: as a tree (which hub, which speed)
 
+## pciutils
+PCI device list: graphics card, Wi-Fi card, NVMe drives.
+- `lspci`: every PCI device
+- `lspci -k`: with the kernel driver in use (is the right GPU / Wi-Fi driver loaded?)
+
 ## bluez-utils
 Bluetooth from the terminal (the GUI is blueman).
 - `bluetoothctl devices`: known devices
