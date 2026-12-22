@@ -53,6 +53,8 @@ KEYS = {
     "idle.battery_dim":        spec("int", 90,  0, 7200, help="on battery: dim the screen after (s); 0 = never"),
     "idle.battery_screen_off": spec("int", 330, 0, 7200, help="on battery: screen off after (s); 0 = never"),
     "idle.battery_suspend":    spec("int", 900, 0, 14400, help="on battery: sleep after (s); 0 = never"),
+    "idle.sleep_mode": spec("str", "suspend", choices=["suspend", "suspend-then-hibernate", "hibernate"],
+                            help="how the idle sleep step sleeps"),
     # --- laptop power (modules/power/powerctl; the profile itself is set by modectl)
     "power.auto_profile":    spec("bool", True, help="power profile follows the charger (in Normal mode)"),
     "power.profile_ac":      spec("str", "balanced", choices=["balanced", "performance"], help="Normal mode, plugged in"),
@@ -106,7 +108,7 @@ KEYS = {
     "bar.app":      spec("str", "quickshell", choices=["waybar", "quickshell"],
                          help="which program draws the bar (settingsctl bar ...)"),
     # --- power menu (modules/power-menu): entries to leave out, "|" between them
-    "powermenu.hide": spec("str", "", pattern=r"((Lock|Sleep|Log out|Reboot|Shut down)(\|(Lock|Sleep|Log out|Reboot|Shut down))*)?"),
+    "powermenu.hide": spec("str", "", pattern=r"((Lock|Sleep|Hibernate|Log out|Reboot|Shut down)(\|(Lock|Sleep|Hibernate|Log out|Reboot|Shut down))*)?"),
     # --- drop-down terminal (config/hypr/windows.lua): height, % of the screen
     "dropdown.height": spec("int", 45, 20, 100),
     # --- updates (modules/updates/sysup-check.timer): hours between checks

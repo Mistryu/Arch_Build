@@ -83,7 +83,7 @@ New windows open to the right / below (`force_split = 2`).
 ### System
 | Keys | Action |
 |---|---|
-| SUPER+ESCAPE | Power menu (lock, sleep, log out, reboot, shut down) |
+| SUPER+ESCAPE | Power menu (lock, sleep, hibernate, log out, reboot, shut down) |
 | SUPER+CTRL+L | Lock now |
 | SUPER+I | Next keyboard layout (US ↔ PL) |
 | SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
@@ -120,7 +120,7 @@ New windows open to the right / below (`force_split = 2`).
 | j / k (↓ ↑, Tab) | Move: categories, then the rows of a page |
 | l / Enter | Into the page |
 | h (←) / Backspace | Back to the categories (on a slider or choice: change it) |
-| h / l (← →) | Change the focused slider, switch or choice |
+| h / l (← →) | Change the focused slider, switch or choice (mouse: click a slider first, then the wheel moves it until the pointer leaves the row) |
 | Enter / Space | Switch on / off, open a list, press a button, edit a text |
 | a / CTRL+S | Apply the changes of the page (rows with a yellow bar) |
 | c / CTRL+Z | Cancel all changes that were not applied yet |
@@ -192,11 +192,12 @@ New windows open to the right / below (`force_split = 2`).
 ## Menus (rofi)
 | Where | Keys |
 |---|---|
-| Any menu | type to filter, Enter = choose, Esc = cancel, Ctrl+j / Ctrl+k (or ↓ ↑) = move |
+| Any menu with a search box | type to filter, Enter = choose, Esc = cancel, Ctrl+j / Ctrl+k (or ↓ ↑) = move |
 | App launcher | prefix `=` `@` `#` `>` + text + Enter opens calculator / windows / clipboard / actions with that text |
 | Calculator | type a sum ("15% of 80", "5 km in miles"), Enter = copy result |
 | Window switcher | Enter = go to that window (and its workspace) |
 | Clipboard history | Enter = copy back (then Ctrl+V; **Ctrl+Shift+V** in kitty), Delete = remove entry, Alt+Delete = clear all |
+| Power menu, "No / Yes" questions, screens list (no search box) | j / k (↓ ↑) = move, Enter / l = choose, Esc / h / q = cancel |
 | Power menu | Reboot / log out / shut down ask "No / Yes" (No is first) |
 | Projector menu without Quickshell (SUPER+SHIFT+P) | choose a layout, then "Go back / Keep" (Go back is first; no answer = back after 15 s) |
 

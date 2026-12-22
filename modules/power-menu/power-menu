@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# power-menu: lock / sleep / log out / reboot / shut down (rofi).
+# power-menu: lock / sleep / hibernate / log out / reboot / shut down (rofi).
 # Part of the "power-menu" module (see README.md). Key: SUPER+ESCAPE.
 set -euo pipefail
 
 # A rofi list: entries on stdin, the chosen line on stdout.
 # $1 = prompt, $2 = number of lines (the window fits the list).
-# -i: case-insensitive search, -no-custom: only entries from the list.
-pick() { rofi -dmenu -i -no-custom -p "$1" -l "$2"; }
+# menu.rasi: no search box, j / k move, l chooses, h / q cancel.
+# -no-custom: only entries from the list.
+pick() { rofi -config "$HOME/.config/rofi/menu.rasi" -dmenu -no-custom -p "$1" -l "$2"; }
+
+# Hibernate needs swap and a resume setup: logind knows.
+can_hibernate() {
+    [[ $(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+         org.freedesktop.login1.Manager CanHibernate 2>/dev/null) == *'"yes"'* ]]
+}
 
 # "No" comes first, so pressing Enter by mistake does nothing.
 confirm() { [[ "$(printf 'No\nYes\n' | pick "$1?" 2)" == "Yes" ]]; }
@@ -19,10 +26,11 @@ overrides="${XDG_CONFIG_HOME:-$HOME/.config}/arch-build/overrides/power-menu.con
 [[ -r $overrides ]] && source "$overrides"
 
 power() {
-    # Icons: Nerd Font codepoints (lock, sleep, logout, restart, power).
+    # Icons: Nerd Font codepoints (lock, sleep, hibernate, logout, restart, power).
     local choice entries=() e
-    for e in $'\U000F033E  Lock' $'\U000F04B2  Sleep' $'\U000F0343  Log out' \
+    for e in $'\U000F033E  Lock' $'\U000F04B2  Sleep' $'\U000F0717  Hibernate' $'\U000F0343  Log out' \
              $'\U000F0709  Reboot' $'\U000F0425  Shut down'; do
+        [[ $e != *"  Hibernate" ]] || can_hibernate || continue
         [[ "|$hide|" == *"|${e#*  }|"* ]] || entries+=("$e")
     done
     (( ${#entries[@]} )) || entries=($'\U000F033E  Lock')      # never an empty menu
@@ -30,15 +38,16 @@ power() {
 
     # hyprshutdown closes all apps gracefully, then ends Hyprland;
     # -p runs a command after that.
-    # Lock and Sleep need no confirmation: nothing is lost. Sleep locks first
+    # Lock, Sleep and Hibernate need no confirmation: nothing is lost. The last two lock first
     # (lock-screen --wait: works even when hypridle is not running), so it
-    # never wakes up unlocked; if locking fails, it does not suspend.
+    # never wakes up unlocked; if locking fails, nothing happens.
     # Leave a trace in the journal (journalctl -t power-menu), so an
     # unexpected log out / reboot can be traced back to this menu.
     [[ -n $choice ]] && logger -t power-menu "chosen: ${choice#* }"
     case "$choice" in
         *"Lock")      "$HOME/.local/bin/lock-screen" ;;
         *"Sleep")     "$HOME/.local/bin/lock-screen" --wait && systemctl suspend ;;
+        *"Hibernate") "$HOME/.local/bin/lock-screen" --wait && systemctl hibernate ;;
         # if/then: answering "No" is a normal end, not an error exit.
         *"Log out")   if confirm "Log out";   then hyprshutdown -t "Logging out..."; fi ;;
         *"Reboot")    if confirm "Reboot";    then hyprshutdown -t "Restarting..." -p "systemctl reboot"; fi ;;

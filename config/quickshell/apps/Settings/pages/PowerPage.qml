@@ -28,16 +28,22 @@ Page {
         if (id === "own:profile") run(["powerprofilesctl", "set", value], done)
         else if (id === "own:lid") runPrompt([Ctl.settingsctl, "system", "lid", value], done)
         else if (id === "own:power-key") runPrompt([Ctl.settingsctl, "system", "power-key", value], done)
+        else if (id === "own:hibernate-after") runPrompt([Ctl.settingsctl, "system", "hibernate-after", value], done)
         else done(false)
     }
+    // The ways to sleep this machine can do (hibernating needs swap + a resume setup).
+    readonly property var sleepWays: [{ value: "suspend", text: "Sleep" }]
+        .concat(d.sleepThenHibernate ? [{ value: "suspend-then-hibernate", text: "Sleep, then hibernate" }] : [])
+        .concat(d.hibernate ? [{ value: "hibernate", text: "Hibernate" }] : [])
+    readonly property var menuEntries: ["Lock", "Sleep"].concat(d.hibernate ? ["Hibernate"] : []).concat(["Log out", "Reboot", "Shut down"])
     readonly property var hidden: (cur("powermenu.hide") || "").split("|").filter(x => x)
     readonly property var hiddenNow: (vals["powermenu.hide"] || "").split("|").filter(x => x)
     function setEntry(name, on) {
         const list = hidden.filter(x => x !== name)
         if (!on) list.push(name)
-        if (list.length >= 5) { Ctl.say("The power menu needs at least one entry", true); return }
+        if (menuEntries.every(x => list.indexOf(x) >= 0)) { Ctl.say("The power menu needs at least one entry", true); return }
         // Keep the menu's own order.
-        const order = ["Lock", "Sleep", "Log out", "Reboot", "Shut down"]
+        const order = ["Lock", "Sleep", "Hibernate", "Log out", "Reboot", "Shut down"]
         put("powermenu.hide", order.filter(x => list.indexOf(x) >= 0).join("|"))
     }
 
@@ -122,7 +128,14 @@ Page {
         SliderRow { skey: "idle.lock"; label: "Lock after"; hint: "The idle lock can't be switched off here; use Stay awake (above) for a film or a talk"; from: 60; to: 3600; step: 30; format: page.span }
         SliderRow { skey: "idle.grace"; label: "Unlock without password for"; hint: "Right after the idle lock, any key unlocks (\"I was just reading\"). 0 = always ask"; from: 0; to: 60; step: 5; format: page.span }
         SliderRow { skey: "idle.screen_off"; label: "Screen off after"; from: 0; to: 3600; step: 30; format: page.span }
-        SliderRow { skey: "idle.suspend"; label: "Sleep after"; hint: "Suspend to RAM; the session is locked first. Left end: never (e.g. sleep only on battery)"; from: 0; to: 14400; step: 300; format: page.span }
+        SliderRow { skey: "idle.suspend"; label: "Sleep after"; hint: "The session is locked first. Left end: never (e.g. sleep only on battery)"; from: 0; to: 14400; step: 300; format: page.span }
+        PickRow {
+            skey: "idle.sleep_mode"
+            visible: page.sleepWays.length > 1
+            label: "How to sleep"
+            hint: "Plugged in and on battery. Hibernate saves your apps to the disk and turns off: no battery use, but the power button and the disk password to come back"
+            options: page.sleepWays
+        }
     }
 
     Section {
@@ -135,25 +148,36 @@ Page {
     }
 
     Section {
-        title: "Lid and power button"
+        title: "Lid, power button, hibernate"
         note: "System settings (systemd-logind): changing them asks for your password. Closing the lid or sleeping always locks first."
-        ChoiceRow {
+        PickRow {
             sid: "lid"
             pkey: "own:lid"
             label: "When the lid closes"
             hint: (page.d.lid ? "" : "No lid found on this machine. ") + "Ignore: keeps running and does NOT lock (for use with an external screen)"
             current: page.view(pkey, (page.d.logind || {})["lid"])
-            options: [{ value: "suspend", text: "Sleep" }, { value: "lock", text: "Lock" }, { value: "ignore", text: "Ignore" }]
+            options: page.sleepWays.concat([{ value: "lock", text: "Lock" }, { value: "ignore", text: "Ignore" }])
             onChosen: v => page.stage(pkey, v, (page.d.logind || {})["lid"])
         }
-        ChoiceRow {
+        PickRow {
             sid: "power-key"
             pkey: "own:power-key"
             label: "Power button"
             hint: "A short press. Holding it for several seconds always cuts the power"
             current: page.view(pkey, (page.d.logind || {})["power-key"])
-            options: [{ value: "poweroff", text: "Shut down" }, { value: "suspend", text: "Sleep" }, { value: "lock", text: "Lock" }, { value: "ignore", text: "Nothing" }]
+            options: [{ value: "poweroff", text: "Shut down" }].concat(page.sleepWays, [{ value: "lock", text: "Lock" }, { value: "ignore", text: "Nothing" }])
             onChosen: v => page.stage(pkey, v, (page.d.logind || {})["power-key"])
+        }
+        PickRow {
+            sid: "hibernate-after"
+            pkey: "own:hibernate-after"
+            visible: page.d.sleepThenHibernate === true
+            label: "Sleep, then hibernate: after"
+            hint: "How long it sleeps first, wherever \"Sleep, then hibernate\" is chosen"
+            current: page.view(pkey, page.d.hibernateAfter)
+            options: [{ value: "auto", text: "When the battery is nearly empty" }, { value: "30min", text: "30 minutes" }, { value: "1h", text: "1 hour" },
+                      { value: "2h", text: "2 hours" }, { value: "4h", text: "4 hours" }, { value: "8h", text: "8 hours" }]
+            onChosen: v => page.stage(pkey, v, page.d.hibernateAfter)
         }
     }
 
@@ -161,7 +185,7 @@ Page {
         title: "Power menu"
         note: "What SUPER+ESCAPE offers. Reboot, log out and shut down always ask \"No / Yes\" first."
         Repeater {
-            model: ["Lock", "Sleep", "Log out", "Reboot", "Shut down"]
+            model: page.menuEntries
             SwitchRow {
                 required property string modelData
                 required property int index

@@ -54,6 +54,7 @@ up still unplugged and still critical, it warns and acts again.
 | `power.low` | 15 | % for the "low" notification |
 | `power.critical` | 5 | % for the critical notification and action |
 | `power.critical_action` | `suspend` | `none`, `suspend`, `hibernate`, `poweroff` |
+| `idle.sleep_mode` | `suspend` | what the idle sleep step (`powerctl idle suspend`) does: `suspend`, `suspend-then-hibernate`, `hibernate`; plain sleep where hibernating is not set up |
 | `power.auto_profile` | true | profile follows the charger (Normal mode) |
 | `power.profile_ac` / `power.profile_battery` | `balanced` / `power-saver` | the two profiles |
 | `power.saver_at` | 0 (never) | % at which Battery saver switches itself on |

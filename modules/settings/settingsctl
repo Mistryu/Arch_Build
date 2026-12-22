@@ -18,7 +18,7 @@ only calls this script; without Quickshell you can type the same commands.
   settingsctl projector [status | internal | extend | mirror | external]
                                    whole-screen layouts (SUPER+SHIFT+P); no word = the menu. Tried like every screen change
   settingsctl hotplug added|removed <output>   a screen was plugged in / unplugged (Hyprland calls this)
-  settingsctl system <what> <value>   root-only settings, through polkit (lid, power-key)
+  settingsctl system <what> <value>   root-only settings, through polkit (lid, power-key, hibernate-after)
   settingsctl apps <category|mime> <app.desktop>   default app for a file type
   settingsctl autostart <file.desktop> on|off      an autostart entry (~/.config/autostart)
   settingsctl bar [status | waybar | quickshell]   which program draws the bar (Quickshell = default,

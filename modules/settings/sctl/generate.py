@@ -187,7 +187,8 @@ def all_files(data):
     put("power.conf", shell_vars(data, {
         "power.low": "low", "power.critical": "critical", "power.critical_action": "critical_action",
         "power.auto_profile": "auto_profile", "power.profile_ac": "profile_ac",
-        "power.profile_battery": "profile_battery", "power.saver_at": "saver_at"}))
+        "power.profile_battery": "profile_battery", "power.saver_at": "saver_at",
+        "idle.sleep_mode": "idle_sleep"}))
     kitty = [header("#")]
     if "kitty.font_size" in data:
         kitty.append(f"font_size {data['kitty.font_size']}")

@@ -206,7 +206,7 @@ def shortcuts(data):
 
 # ---- Power and lock ---------------------------------------------------------------------
 def power(data):
-    out = values(data, ["idle.dim", "idle.lock", "idle.screen_off", "idle.suspend", "idle.grace", "powermenu.hide",
+    out = values(data, ["idle.dim", "idle.lock", "idle.screen_off", "idle.suspend", "idle.sleep_mode", "idle.grace", "powermenu.hide",
                         "idle.battery_dim", "idle.battery_screen_off", "idle.battery_suspend"]
                  + [k for k in KEYS if k.startswith("power.")])
     profiles, active = [], ""
@@ -226,8 +226,10 @@ def power(data):
     out["source"] = run([str(BIN / "powerctl"), "source"]).strip() or "ac"
     out["mode"] = run([str(BIN / "modectl"), "get"]).strip()
     # Hibernate only works with swap + a resume setup: logind knows.
-    out["hibernate"] = '"yes"' in run(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
-                                       "org.freedesktop.login1.Manager", "CanHibernate"])
+    for name, method in (("hibernate", "CanHibernate"), ("sleepThenHibernate", "CanSuspendThenHibernate")):
+        out[name] = '"yes"' in run(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                                    "org.freedesktop.login1.Manager", method])
+    out["hibernateAfter"] = system.hibernate_after()
     return out
 
 

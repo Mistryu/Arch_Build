@@ -138,10 +138,12 @@ Sound has everything pavucontrol had (apps recording, camera and screen use, car
 | Battery saver now | off | `modectl saver / normal` (a mode like Performance; until log out) |
 | Dim / lock / screen off / sleep after | 150 / 300 / 330 / 1800 s | keys `idle.dim`, `idle.lock`, `idle.screen_off`, `idle.suspend` (0 = never; lock can't be never) |
 | On battery: dim / screen off / sleep after | 90 / 330 / 900 s | keys `idle.battery_dim`, `idle.battery_screen_off`, `idle.battery_suspend` (0 = never; the lock time is shared) |
+| How to sleep when idle | sleep | key `idle.sleep_mode` (`suspend`, `suspend-then-hibernate`, `hibernate`; read by `powerctl idle suspend`) |
 | Unlock without password after the idle lock | 10 s | key `idle.grace` |
 | Stay awake | off | `stay-awake on / off` (until log out) |
-| Lid close, power button | systemd's: sleep, shut down | `settingsctl system lid / power-key` (polkit; `/etc/systemd/logind.conf.d/50-arch-build-settings.conf`) |
-| Power menu entries | all five | key `powermenu.hide` |
+| Lid close, power button | systemd's: sleep, shut down | `settingsctl system lid / power-key` (polkit; `/etc/systemd/logind.conf.d/50-arch-build-settings.conf`); also `hibernate`, `suspend-then-hibernate` |
+| Sleep, then hibernate: after | when the battery is nearly empty (systemd's) | `settingsctl system hibernate-after 2h` (polkit; `/etc/systemd/sleep.conf.d/50-arch-build-settings.conf`) |
+| Power menu entries | all (Hibernate only where it works) | key `powermenu.hide` |
 
 ## Notifications
 

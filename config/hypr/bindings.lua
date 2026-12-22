@@ -224,7 +224,7 @@ end
 -- ---------------------------------------------------------------------------
 --  System
 -- ---------------------------------------------------------------------------
--- Power menu (modules/power-menu): lock, sleep, log out, reboot, shut down;
+-- Power menu (modules/power-menu): lock, sleep, hibernate, log out, reboot, shut down;
 -- the last three ask "No / Yes" first. Full path: ~/.local/bin is not in
 -- Hyprland's PATH.
 bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/power-menu"))
