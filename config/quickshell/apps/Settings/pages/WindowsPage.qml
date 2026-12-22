@@ -67,7 +67,7 @@ Page {
         SliderRow { skey: "dropdown.height"; label: "Drop-down terminal height"; hint: "Share of the screen under the bar (SUPER+`). 100 % fills it. A drop-down terminal that is already running is resized too"; from: 20; to: 100; step: 5; unit: " %" }
         ActionRow { label: "Drop-down terminal"; hint: "A kitty that slides from the top and keeps running"; button: "Show"
                     onActivated: Ctl.leave(["hyprctl", "dispatch", "hl.dsp.workspace.toggle_special(\"dropdown\")"]) }
-        ActionRow { sid: "scratchpad"; label: "Scratchpad"; hint: "A hidden workspace over the current one: SUPER+S shows it, SUPER+SHIFT+S sends a window there"; button: "Show"
+        ActionRow { sid: "scratchpad"; label: "Scratchpad"; hint: "A hidden workspace over the current one: SUPER+S shows it, SUPER+ALT+S sends a window there"; button: "Show"
                     onActivated: Ctl.leave(["hyprctl", "dispatch", "hl.dsp.workspace.toggle_special(\"scratchpad\")"]) }
     }
 

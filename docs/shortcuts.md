@@ -67,7 +67,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+E | Overview: every workspace with its windows |
 | SUPER+scroll | Next / previous workspace |
 | SUPER+S | Show / hide the scratchpad |
-| SUPER+SHIFT+S | Send window to the scratchpad |
+| SUPER+ALT+S | Send window to the scratchpad (SUPER+S shows it again) |
 | SUPER+` | Drop-down terminal (slides from the top, keeps running) |
 
 ### Groups (tabbed windows in one tile)
@@ -96,7 +96,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+SHIFT+SPACE | Theme menu (same keys as the wallpaper picker) |
 | SUPER+/ | Cheat sheet: this page (h l page, j k scroll, / search all pages, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
 | SUPER+CTRL+ALT+N | Night light on / off |
-| SUPER+F12 or SUPER+PRINT | Colour picker (copies the colour) |
+| Fn+SUPER+F12 or SUPER+PRINT | Colour picker (copies the colour) |
 
 ### Notifications
 | Keys | Action |
@@ -190,11 +190,13 @@ New windows open to the right / below (`force_split = 2`).
 ### Screenshots
 | Keys | Action |
 |---|---|
-| F12 or PRINT | Area: drag, then move / resize the frame in satty |
-| SHIFT+F12 or SHIFT+PRINT | Whole screen (copied) |
-| CTRL+F12 or CTRL+PRINT | Click a window (copied) |
-| CTRL+SHIFT+F12 or CTRL+SHIFT+PRINT | Drag an area: read its text (OCR) and copy it |
+| F12 key, SUPER+SHIFT+S or PRINT | Area: drag, then move / resize the frame in satty |
+| Fn+SHIFT+F12 or SHIFT+PRINT | Whole screen (copied) |
+| Fn+CTRL+F12 or CTRL+PRINT | Click a window (copied) |
+| Fn+CTRL+SHIFT+F12 or CTRL+SHIFT+PRINT | Drag an area: read its text (OCR) and copy it |
 | in satty: Enter / Ctrl+S / Esc | Copy / save / cancel |
+
+The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
 
 ### Hardware keys (Fn + F-row; also on the lock screen)
 | Keys | Action |

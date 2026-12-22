@@ -79,7 +79,7 @@ package ships one, otherwise in `autostart.lua`.
 ## 6. Look and feel (done 2026-11-09)
 No gaps, 2px border with a rotating theme gradient, square corners, shadow
 on, no dimming. Windows slide in / out; springy moves; workspaces cross-fade;
-scratchpad drops from the top (SUPER+S, send with SUPER+SHIFT+S); menus
+scratchpad drops from the top (SUPER+S, send with SUPER+ALT+S); menus
 fade, notifications slide from the right. kitty: JetBrains Mono 11, beam
 cursor that blinks ~4 times, cursor trail. Waybar design B, 30px.
 

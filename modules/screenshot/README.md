@@ -21,7 +21,9 @@ Links are made by `install-config.sh`; keys are in `config/hypr/bindings.lua`.
 
 ## Keys and flow
 
-F12 works like PRINT everywhere below, for laptops without that key.
+Laptops without a PRINT key: F12 works like PRINT everywhere below. On HP
+laptops the F12 key alone sends SUPER+SHIFT+S (bound to the area screenshot);
+hold Fn for a real F12 and its combinations.
 
 | Keys | Command | What happens |
 |---|---|---|

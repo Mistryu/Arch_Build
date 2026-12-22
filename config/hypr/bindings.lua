@@ -191,8 +191,9 @@ bind("SUPER + E",            "Overview (all workspaces)", hl.dsp.exec_cmd("qs ip
 
 -- Scratchpad: a hidden workspace that slides over the current one.
 bind("SUPER + S",       "Toggle scratchpad",          hl.dsp.workspace.toggle_special("scratchpad"))
--- SHIFT = "move the window" (like SUPER+SHIFT+1..0); it goes there hidden.
-bind("SUPER + SHIFT + S", "Send window to scratchpad", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+-- The window goes there hidden. Not SUPER+SHIFT+S: that is what the F12 key of
+-- HP laptops sends (see Screenshots).
+bind("SUPER + ALT + S", "Send window to scratchpad", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
 -- Drop-down terminal: a kitty that slides down from the top and keeps
 -- running between uses (rules in windows.lua). grave = the key left of 1.
 bind("SUPER + grave", "Drop-down terminal", hl.dsp.workspace.toggle_special("dropdown"))
@@ -281,8 +282,11 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 
 -- Screenshots (modules/screenshot): copied to the clipboard, not saved;
 -- save from satty with Ctrl+S.
--- F12 does the same as Print: this laptop has no Print key. (F12 no longer
--- reaches apps; the browser's developer tools also open with CTRL+SHIFT+I.)
+-- Laptops without a Print key: HP's F12 key (screenshot symbol) sends
+-- SUPER+SHIFT+S, the Windows screenshot shortcut; with Fn it sends a real F12.
+-- (F12 no longer reaches apps; the browser's developer tools also open with
+-- CTRL+SHIFT+I.)
+bind("SUPER + SHIFT + S", "Screenshot: area (HP's F12 key)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
 for _, key in ipairs({ "PRINT", "F12" }) do
     bind(key, "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
     bind("SHIFT + " .. key, "Screenshot: whole screen (copy)",             hl.dsp.exec_cmd("$HOME/.local/bin/screenshot screen"))
