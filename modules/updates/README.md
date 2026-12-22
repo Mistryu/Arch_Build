@@ -18,7 +18,7 @@ Rules it follows: `docs/update-notes.md`.
 3. **Security**: `arch-audit -u`, the known vulnerabilities this update fixes.
 4. **Update**: `sudo pacman -Syu` → **snap-pac** makes a snapper snapshot before and after; then `paru -Sua` (read each PKGBUILD diff) and `flatpak update`.
 5. **Neovim**: `Lazy! sync` (plugins) and Mason (language tools). If `config/nvim/lazy-lock.json` changed: review and commit it.
-6. **Checks**: `.pacnew` files, `hyprctl configerrors`, failed services, Quickshell running, orphans, cache trimmed to 2 versions, "reboot" if the kernel changed.
+6. **Checks**: `.pacnew` files, `hyprctl configerrors`, failed services, Quickshell running, orphans, cache trimmed to 3 versions (like paccache.timer), "reboot" if the kernel changed.
 
 Nothing changes before you answer "Update now?". `sysup check` never needs root.
 

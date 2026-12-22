@@ -31,7 +31,7 @@ declare -A CARE=(
     [hyprlock]="security: after the update lock (SUPER+CTRL+L), unlock, suspend/resume once"
     [hypridle]="after the update check that dimming, locking and sleep still happen"
     [quickshell]="alpha: after the update check 'qs log' and open the theme menu and cheat sheet once"
-    [waybar]="check docs/config-roadmap.md 'Waiting on upstream' (workspace clicks need 0.16)"
+    [waybar]="after the update click a workspace number in the bar; see docs/config-roadmap.md 'Waiting on upstream'"
     [sddm]="test the login screen at the next boot"
 )
 
@@ -136,7 +136,9 @@ cmd_update() {
     step "2. What will change"
     local repo aur flat
     repo=$(repo_updates); aur=$(aur_updates); flat=$(flatpak_updates)
-    if [[ -z $repo$aur$flat ]]; then ok "everything is up to date"; nvim_update; checks; finish; return; fi
+    if [[ -z $repo$aur$flat ]]; then ok "everything is up to date"; nvim_update; checks
+        date +%F >"$STATE/last-update"   # news up to today counts as seen
+        finish; return; fi
     [[ -n $repo ]] && { echo "  Repos:"; sed 's/^/    /' <<<"$repo"; }
     [[ -n $aur ]]  && { echo "  AUR:";   sed 's/^/    /' <<<"$aur"; }
     [[ -n $flat ]] && { echo "  Flatpak:"; sed 's/^/    /' <<<"$flat"; }
@@ -242,7 +244,7 @@ checks() {
     [[ -n $orphans ]] && warn "no longer needed (orphans): $(tr '\n' ' ' <<<"$orphans")— remove: sudo pacman -Rns \$(pacman -Qdtq)"
 
     # Keep the last 2 versions of each package in the cache (for downgrades).
-    have paccache && sudo -n true 2>/dev/null && sudo paccache -rk2 -q && ok "package cache trimmed (2 versions kept)"
+    have paccache && sudo -n true 2>/dev/null && sudo paccache -rk3 -q && ok "package cache trimmed (3 versions kept, same as paccache.timer)"
 
     [[ -d /usr/lib/modules/$(uname -r) ]] || warn "the kernel was updated: REBOOT to use it (modules of the running one are gone)"
 }

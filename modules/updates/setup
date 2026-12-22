@@ -50,7 +50,9 @@ sudo snapper -c root set-config \
     TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_QUARTERLY=0 TIMELINE_LIMIT_YEARLY=0
 echo "updates: keeps the last 10 updates, 5 hourly and 7 daily snapshots"
 
-sudo systemctl enable --now snapper-timeline.timer snapper-cleanup.timer >/dev/null 2>&1
+# Output is hidden, but a failure must say so (set -e would stop silently).
+sudo systemctl enable --now snapper-timeline.timer snapper-cleanup.timer >/dev/null 2>&1 \
+    || { echo "updates: could not enable the snapper timers (try: sudo systemctl enable --now snapper-timeline.timer snapper-cleanup.timer)" >&2; exit 1; }
 echo "updates: snapper timers on"
 
 if ! grep -Eq '^PRUNENAMES = ".*\.snapshots' /etc/updatedb.conf; then
