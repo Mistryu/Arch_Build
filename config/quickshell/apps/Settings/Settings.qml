@@ -483,6 +483,8 @@ Scope {
                 Rectangle { width: parent.width; height: 1; color: Theme.border }
                 Text {
                     x: 14; anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 28; elide: Text.ElideRight
+                    visible: !Ctl.message || implicitWidth < parent.width - 28
                     text: app.zone === "search" ? "type to search    ↓ ↑  result    Enter  go    Esc  back"
                         : app.zone === "side" ? "j k  category    l / Enter  open    /  search    Esc q  close"
                         : "j k  move    h l  change / back    Enter  switch / open    a  apply    c  cancel    u  undo / default    /  search    Esc q  close"

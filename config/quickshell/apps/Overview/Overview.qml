@@ -68,6 +68,9 @@ Scope {
 
     function take(d) {
         const keepCell = cell ? cell.key : "", keepWin = selected ? selected.address : ""
+        // Hyprland gives the panel's own size: a screen turned upright is as
+        // wide as it was high.
+        for (const m of d.monitors) if (m.transform % 2) [m.width, m.height] = [m.height, m.width]
         monitors = d.monitors
         const mon = d.monitors.find(m => m.focused) ?? d.monitors[0]
         const special = mon && mon.specialWorkspace && mon.specialWorkspace.name ? mon.specialWorkspace.name : ""
@@ -277,6 +280,7 @@ Scope {
             }
             Text {
                 anchors.right: parent.right; y: 6
+                visible: implicitWidth < parent.width - 180      // no room upright: keys only
                 text: "h j k l  workspace    Tab  window    Enter  go    Shift+h j k l  move window    Esc  close"
                 color: Theme.darkForeground
                 font.family: Theme.font; font.pixelSize: 13

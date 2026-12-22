@@ -14,6 +14,7 @@ PanelWindow {
     required property var modelData              // the screen (Variants)
     required property var bar                     // Bar.qml: the data
     readonly property bool top: bar.position === "top"
+    readonly property bool narrow: width < 1000   // a laptop screen turned upright
 
     screen: modelData
     anchors { left: true; right: true; top: win.top; bottom: !win.top }
@@ -55,6 +56,7 @@ PanelWindow {
 
         // ---- Left: launcher, workspaces -----------------------------------
         Row {
+            id: leftItems
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
 
             Chip {                                // custom/launcher
@@ -71,7 +73,9 @@ PanelWindow {
 
         // ---- Centre: clock, weather, notifications, toggles, privacy --------
         Row {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom }
+            // In the middle, but never over its neighbours (screen turned upright).
+            x: Math.max(leftItems.width, Math.min((parent.width - width) / 2, rightItems.x - width))
+            anchors { top: parent.top; bottom: parent.bottom }
 
             Chip {                                // clock: hover = calendar card, wheel = months
                 text: win.bar.clockText
@@ -97,13 +101,13 @@ PanelWindow {
                 onRightClicked: win.bar.run("swaync-client -d -sw")
             }
             Chip {                                // custom/stay-awake
-                text: win.bar.stayAwake.text
+                text: win.narrow ? "" : win.bar.stayAwake.text      // also in the quick panel
                 color: win.bar.stayAwake.cls === "on" ? Theme.yellow : Theme.foreground
                 tip: win.bar.stayAwake.tooltip; below: win.top
                 onLeftClicked: win.bar.run("~/.local/bin/stay-awake toggle")
             }
             Chip {                                // custom/night-light
-                text: win.bar.nightLight.text
+                text: win.narrow ? "" : win.bar.nightLight.text
                 color: win.bar.nightLight.cls === "on" ? Theme.yellow : Theme.foreground
                 tip: win.bar.nightLight.tooltip; below: win.top
                 onLeftClicked: win.bar.run("~/.local/bin/night-light toggle")
@@ -128,6 +132,7 @@ PanelWindow {
 
         // ---- Right: updates ... quick panel --------------------------------
         Row {
+            id: rightItems
             anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
 
             Chip {                                // custom/updates: only when updates wait

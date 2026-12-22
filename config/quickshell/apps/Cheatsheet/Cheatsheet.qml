@@ -217,7 +217,7 @@ Scope {
             Text {
                 anchors.right: parent.right; anchors.rightMargin: 24
                 anchors.verticalCenter: tabs.verticalCenter
-                visible: !sheet.onPackages
+                visible: !sheet.onPackages && (keySearch.active || implicitWidth < card.width - tabs.width - 72)
                 text: keySearch.active ? "/ " + keySearch.query + (keySearch.typing ? "▏" : "")
                                        : "/  search    h l  page    j k  scroll    g G  top / end    Esc  close"
                 color: keySearch.typing ? Theme.foreground : Theme.muted
