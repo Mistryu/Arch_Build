@@ -1,6 +1,6 @@
-// Waybar config (module 7, 2026-10-31). Function first; the look is in
-// style.css and gets themed later. Docs: `man waybar` and `man waybar-<module>`
-// (e.g. `man waybar-clock`). Reload after changes: systemctl --user reload waybar
+// Waybar config (module 7, 2026-10-31). Function here; the look (colours
+// from the active theme, modules/theme) is in style.css.
+// Docs: `man waybar` and `man waybar-<module>` (e.g. `man waybar-clock`). Reload after changes: systemctl --user reload waybar
 // Apps opened from the bar start through uwsm, like the keybindings.
 {
   "layer": "top",            // fullscreen windows cover it
@@ -135,11 +135,12 @@
   },
 
   // Camera in use (apps that open /dev/video* themselves; Pipewire cameras
-  // show as screen share above). Hidden when no app uses it.
+  // show as screen share above). Hidden when no app uses it. Checked every
+  // 5 s: each run scans all /proc/*/fd, so a shorter interval costs more CPU.
   "custom/camera": {
     "exec": "~/.local/bin/privacy camera",
     "return-type": "json",
-    "interval": 3,
+    "interval": 5,
     "hide-empty-text": true,
     "on-click": "qs ipc call quickpanel open"              // the panel names the app
   },
@@ -222,15 +223,6 @@
     "on-click-right": "uwsm app -- kitty -e btop"
   },
 
-  // Quick panel (config/quickshell/apps/QuickPanel): Wi-Fi, Bluetooth, sound,
-  // toggles, media, tools. Also SUPER+A. Without Quickshell the click does
-  // nothing; the items to its left still work (fallback).
-  "custom/quickpanel": {
-    "format": "\uf1de",                                   // sliders (Nerd Font)
-    "tooltip-format": "Quick panel (SUPER+A)",
-    "on-click": "qs ipc call quickpanel toggle"
-  },
-
   // Normal / Performance mode (modules/mode): click switches (also
   // SUPER+CTRL+P). Performance = no animations / blur / shadows, power
   // profile "performance". modectl refreshes it with signal 11 (RTMIN+11).
@@ -252,5 +244,14 @@
     "tooltip-format": "{timeTo}",
     "interval": 10,
     "on-click": "qs ipc call quickpanel open"              // battery and time left in its header
+  },
+
+  // Quick panel (config/quickshell/apps/QuickPanel): Wi-Fi, Bluetooth, sound,
+  // toggles, media, tools. Also SUPER+A. Without Quickshell the click does
+  // nothing; the items to its left still work (fallback).
+  "custom/quickpanel": {
+    "format": "\uf1de",                                   // sliders (Nerd Font)
+    "tooltip-format": "Quick panel (SUPER+A)",
+    "on-click": "qs ipc call quickpanel toggle"
   }
 }

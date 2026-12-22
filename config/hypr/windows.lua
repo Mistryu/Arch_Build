@@ -1,13 +1,12 @@
 -- windows.lua: window rules and workspace rules.
 --
--- Status: Hyprland's auto-generated default, copied unchanged on 2026-10-27
--- (only split by topic). Not reviewed yet: module 4/6 replaces it with my own
--- choices, so `git diff` will show default -> mine.
+-- The first rules are Hyprland's useful defaults; the sections below are
+-- my own (floating dialogs, layouts per workspace, drop-down terminal).
 
 -- See https://wiki.hypr.land/Configuring/Basics/Window-Rules/
 -- and https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
 
--- Example window rules that are useful
+-- Default rules (kept from Hyprland's sample config)
 
 local suppressMaximizeRule = hl.window_rule({
     -- Ignore maximize requests from all apps. You'll probably like this.
@@ -32,14 +31,6 @@ hl.window_rule({
 
     no_focus = true,
 })
-
--- Layer rules also return a handle.
--- local overlayLayerRule = hl.layer_rule({
---     name  = "no-anim-overlay",
---     match = { namespace = "^my-overlay$" },
---     no_anim = true,
--- })
--- overlayLayerRule:set_enabled(false)
 
 -- Hyprland-run windowrule
 hl.window_rule({

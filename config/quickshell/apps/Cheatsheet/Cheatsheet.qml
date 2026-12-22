@@ -230,7 +230,7 @@ Scope {
                 color: Theme.border
             }
 
-            // Boxes in lanes (columns): each box goes to the shortest lane.
+            // The Packages tab (its own boxes, see PackagesView.qml).
             PackagesView {
                 id: pkgView
                 visible: sheet.onPackages
@@ -250,6 +250,7 @@ Scope {
                 onChosen: result => sheet.reveal(result)
             }
 
+            // Boxes in lanes (columns): each box goes to the shortest lane.
             Flickable {
                 id: scroller
                 visible: !sheet.onPackages && !keySearch.active

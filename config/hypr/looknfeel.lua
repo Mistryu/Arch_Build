@@ -1,8 +1,8 @@
 -- looknfeel.lua: gaps, borders, rounding, shadows, blur, animations, layouts.
 --
--- Status: Hyprland's auto-generated default, copied unchanged on 2026-10-27
--- (only split by topic). Not reviewed yet: module 6 replaces it with my own
--- choices, so `git diff` will show default -> mine.
+-- Started from Hyprland's default (2026-10-27); the choices marked "decided"
+-- or "My choices" below are my own, the rest is still the default.
+-- Colours come from the theme (modules/theme), see the dofile() below.
 
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 hl.config({
@@ -104,24 +104,6 @@ hl.layer_rule({ name = "swaync-centre-slide", match = { namespace = "^swaync-con
 hl.layer_rule({ name = "swaync-popup-slide",  match = { namespace = "^swaync-notification-window$" }, animation = "slide right" })
 
 -- (Normal / Performance mode is applied at the very end of hyprland.lua.)
-
--- Ref https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
--- "Smart gaps" / "No gaps when only"
--- uncomment all if you wish to use that.
--- hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
--- hl.workspace_rule({ workspace = "f[1]",   gaps_out = 0, gaps_in = 0 })
--- hl.window_rule({
---     name  = "no-gaps-wtv1",
---     match = { float = false, workspace = "w[tv1]" },
---     border_size = 0,
---     rounding    = 0,
--- })
--- hl.window_rule({
---     name  = "no-gaps-f1",
---     match = { float = false, workspace = "f[1]" },
---     border_size = 0,
---     rounding    = 0,
--- })
 
 -- See https://wiki.hypr.land/Configuring/Layouts/Dwindle-Layout/ for more
 hl.config({

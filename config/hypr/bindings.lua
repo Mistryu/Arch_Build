@@ -1,8 +1,9 @@
 -- bindings.lua: keybindings (hl.bind). Every bind gets a description
 -- (shown by `hyprctl binds`, and by the SUPER+/ cheat sheet).
 -- Wiki: https://wiki.hypr.land/Configuring/Basics/Binds/
--- Module 4, round 1 (2026-10-31): Omarchy 4's basic keys, native Hyprland
--- only (no scripts). Source: basecamp/omarchy, default/hypr/bindings/*.lua.
+-- Started (2026-10-31) from Omarchy 4's basic keys (basecamp/omarchy,
+-- default/hypr/bindings/*.lua); the keys for my own scripts and apps
+-- (menus, lock, clipboard, ...) were added since.
 --
 -- KEY LAYERS (the rule that keeps system and app keys from clashing)
 --   System: SUPER + ...  and hardware keys (volume, brightness, Print).
@@ -228,11 +229,11 @@ end
 -- Hyprland's PATH.
 bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/power-menu"))
 
--- Rarely used: only two layouts, so one key cycles through them.
 -- Lock now (modules/lock): goes through hypridle's lock_cmd, no grace period.
 -- lock-screen: through hypridle, or hyprlock directly if hypridle isn't running.
 bind("SUPER + CTRL + L", "Lock screen", hl.dsp.exec_cmd("$HOME/.local/bin/lock-screen"))
 
+-- Rarely used: only two layouts, so one key cycles through them.
 bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 
 -- Clipboard history (modules/clipboard). Enter copies the entry

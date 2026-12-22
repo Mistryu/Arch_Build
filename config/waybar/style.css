@@ -40,7 +40,7 @@ window#waybar {
 #wireplumber.muted,
 #battery.warning           { color: @warning; }
 #battery.critical          { color: @critical; }
-#custom-mode.performance   { color: @on; }       /* "something is switched on" */
+#custom-mode.performance   { color: @on; }
 #custom-mode.saver         { color: @on; }       /* Battery saver: same colour, leaf icon */
 #custom-updates.security   { color: @critical; }   /* an update fixes a known vulnerability */
 #custom-updates.error      { color: @warning; }    /* the check failed (offline): "?" */
