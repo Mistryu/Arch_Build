@@ -46,6 +46,7 @@ Rectangle {
     readonly property bool changed: changedExtra || (skey !== "" && page ? page.changedKeys.indexOf(skey) >= 0 : false)
     readonly property bool kb: Nav.current === row
     readonly property alias slotItem: slot
+    readonly property alias hovered: hover.hovered
 
     signal activated()
     signal adjusted(int d)
