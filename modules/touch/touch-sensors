@@ -26,6 +26,9 @@ STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"), "hypr-to
 FLAG = ROOT + "/sys/devices/platform/hp-wmi/tablet"
 # Two limits, so a hinge standing right at one doesn't switch to and fro.
 FOLDED, UNFOLDED = 210, 190
+# The sensor counts on past the ends: folded right over it goes 359, 0, 6, and
+# with the lid shut 1, 0, 359. Only where it came from tells the two apart.
+NEAR_ZERO, NEAR_FULL = 45, 315
 TURN = {"normal": 0, "left-up": 1, "bottom-up": 2, "right-up": 3}
 SETTLE = 0.7                                             # seconds a position must last
 
@@ -54,10 +57,14 @@ def hinge():
     return None
 
 
-def folded(before):
-    """True / False, or None when nothing can tell."""
+def folded(before, last=None):
+    """True / False, or None when nothing can tell. last: the angle before."""
     angle = hinge()
     if angle is not None:
+        if before and angle < NEAR_ZERO:
+            return True
+        if not before and angle > NEAR_FULL and last is not None and (last < NEAR_ZERO or last > NEAR_FULL):
+            return False
         return angle >= (UNFOLDED if before else FOLDED)
     flag = read(FLAG)
     return None if flag not in ("0", "1") else flag == "1"
@@ -115,9 +122,12 @@ class Orientation:
 
 def watch_fold(orientation):
     """Own thread: reading a sensor can block for seconds after sleep."""
-    state, since, pending = False, 0, None
+    state, since, pending, last = False, 0, None, None
     while True:
-        now = folded(state)
+        now = folded(state, last)
+        # While a change settles, keep the angle it started from.
+        if now == state:
+            last = hinge()
         if now is not None and now != state:
             if pending != now:
                 pending, since = now, time.monotonic()

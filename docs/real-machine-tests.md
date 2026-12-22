@@ -455,6 +455,7 @@ swipes with simulated touches, and the look. By hand:
       shows a hinge angle and HasAccelerometer true; also after sleep.
 - [ ] Turn the laptop in touch mode: the picture follows the right way round
       (wrong way: swap 1 and 3 in TURN, modules/touch/touch-sensors).
+- [ ] Folded all the way over (hinge past 360), turn it every way: touch mode stays on.
 - [ ] Dock "Turn: auto" locks and unlocks it.
 - [ ] Rotate: touches still land under the finger in all four positions.
 - [ ] Lock while folded: unfolding lets you type the password.
