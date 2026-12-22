@@ -281,13 +281,17 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 
 -- Screenshots (modules/screenshot): copied to the clipboard, not saved;
 -- save from satty with Ctrl+S.
-bind("PRINT",         "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
-bind("SHIFT + PRINT", "Screenshot: whole screen (copy)",             hl.dsp.exec_cmd("$HOME/.local/bin/screenshot screen"))
-bind("CTRL + PRINT",  "Screenshot: click a window (copy)",           hl.dsp.exec_cmd("$HOME/.local/bin/screenshot window"))
--- Not ALT+PRINT: xkb turns Alt+Print into Sys_Req, which Hyprland would not match.
-bind("CTRL + SHIFT + PRINT", "Read text from an area (OCR, copy)",   hl.dsp.exec_cmd("$HOME/.local/bin/screenshot ocr"))
+-- F12 does the same as Print: this laptop has no Print key. (F12 no longer
+-- reaches apps; the browser's developer tools also open with CTRL+SHIFT+I.)
+for _, key in ipairs({ "PRINT", "F12" }) do
+    bind(key, "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
+    bind("SHIFT + " .. key, "Screenshot: whole screen (copy)",             hl.dsp.exec_cmd("$HOME/.local/bin/screenshot screen"))
+    bind("CTRL + " .. key, "Screenshot: click a window (copy)",           hl.dsp.exec_cmd("$HOME/.local/bin/screenshot window"))
+    -- Not ALT+PRINT: xkb turns Alt+Print into Sys_Req, which Hyprland would not match.
+    bind("CTRL + SHIFT + " .. key, "Read text from an area (OCR, copy)",   hl.dsp.exec_cmd("$HOME/.local/bin/screenshot ocr"))
 
-bind("SUPER + PRINT", "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
+    bind("SUPER + " .. key, "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
+end
 
 
 -- ---------------------------------------------------------------------------

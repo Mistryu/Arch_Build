@@ -21,6 +21,8 @@ Links are made by `install-config.sh`; keys are in `config/hypr/bindings.lua`.
 
 ## Keys and flow
 
+F12 works like PRINT everywhere below, for laptops without that key.
+
 | Keys | Command | What happens |
 |---|---|---|
 | PRINT | `screenshot region` | The screen freezes and opens in satty with the **crop** tool: drag a frame, then **move it or pull its handles** (like KDE Spectacle). Enter = copy, Ctrl+S = save, Esc = cancel. |

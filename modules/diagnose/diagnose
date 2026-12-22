@@ -334,7 +334,7 @@ manual = set()
 for line in open(sys.argv[1], encoding="utf-8"):
     if not line.startswith("|"):
         continue
-    for token in re.findall(r"(?:(?:SUPER|CTRL|ALT|SHIFT)\+)+[^\s|]+|^ PRINT\b", line.split("|")[1]):
+    for token in re.findall(r"(?:(?:SUPER|CTRL|ALT|SHIFT)\+)+[^\s|]+|\b(?:PRINT|F[0-9]+)\b", line.split("|")[1]):
         *mods, key = token.strip().split("+")
         # "h/j/k/l" stands for four keys; "/" alone is a key.
         for k in key.split("/") if len(key) > 1 else [key]:
@@ -344,7 +344,7 @@ for name, what in now.items():
     if name not in manual and not grouped(name):
         print("missing|%s (%s)" % (name, what))
 for name in sorted(manual):
-    if name.startswith("SUPER") and name not in now and re.search(r"\+([A-Z]|SPACE|RETURN|TAB|ESCAPE|PRINT|COMMA|SLASH)$", name):
+    if name.startswith("SUPER") and name not in now and re.search(r"\+([A-Z]|SPACE|RETURN|TAB|ESCAPE|PRINT|F[0-9]+|COMMA|SLASH)$", name):
         print("gone|" + name)
 print("count|%d" % len(now))' "$REPO/docs/shortcuts.md"
 }

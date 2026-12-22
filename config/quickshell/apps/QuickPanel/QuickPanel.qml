@@ -657,8 +657,8 @@ Scope {
                             id: tools
                             width: parent.width
                             spacing: (width - 7 * 38) / 6
-                            IconButton { id: t1; icon: "󰹑"; tip: "Screenshot of an area (PRINT)"; onActivated: panel.closeAndRun([panel.bin + "screenshot", "region"]) }
-                            IconButton { id: t2; icon: "󰈊"; tip: "Colour picker (SUPER+PRINT)"; onActivated: panel.closeAndRun(["hyprpicker", "-a"]) }
+                            IconButton { id: t1; icon: "󰹑"; tip: "Screenshot of an area (F12 or PRINT)"; onActivated: panel.closeAndRun([panel.bin + "screenshot", "region"]) }
+                            IconButton { id: t2; icon: "󰈊"; tip: "Colour picker (SUPER+F12)"; onActivated: panel.closeAndRun(["hyprpicker", "-a"]) }
                             IconButton { id: t3; icon: "󰅌"; tip: "Clipboard history (SUPER+CTRL+V)"; onActivated: panel.closeAndRun([panel.bin + "clipboard-menu"]) }
                             IconButton { id: t4; icon: "󰏘"; tip: "Theme menu (SUPER+CTRL+SHIFT+SPACE)"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "themes", "open"]) }
                             IconButton { id: t5; icon: "󰌌"; tip: "Cheat sheet (SUPER+/)"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "cheatsheet", "open"]) }
