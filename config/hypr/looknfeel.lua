@@ -134,6 +134,13 @@ hl.config({
 ----------------
 
 hl.config({
+    render = {
+        -- Don't switch the screen to HDR for fullscreen apps (default: 1). The
+        -- switch turns it black for a second, makes colours warmer and warns
+        -- about "wide color gamut", because the screen runs in 8-bit.
+        -- HDR videos are shown in normal colours instead.
+        cm_auto_hdr = 0,
+    },
     misc = {
         force_default_wallpaper = -1,    -- Set to 0 or 1 to disable the anime mascot wallpapers
         disable_hyprland_logo   = false, -- If true disables the random hyprland logo / anime girl background. :(
