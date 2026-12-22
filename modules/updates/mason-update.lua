@@ -5,6 +5,12 @@
 
 local function say(msg) io.stdout:write(msg .. "\n") end
 
+-- Quit from anywhere. Mason calls our callbacks from its background loop,
+-- where Neovim refuses commands like :qall (error E5560, invisible here):
+-- vim.schedule runs the quit on the main loop instead. Without it the update
+-- always sat until the 10-minute timeout.
+local function quit() vim.schedule(function() vim.cmd("qall!") end) end
+
 -- Never hang the update: give up after 10 minutes. Armed FIRST, so it also
 -- covers everything below (loading Mason, the registry download).
 vim.defer_fn(function() say("Mason: timed out"); vim.cmd("qall!") end, 600000)
@@ -25,7 +31,7 @@ reg.refresh(function()
     local pending = 0
     local function done()
         pending = pending - 1
-        if pending == 0 then vim.cmd("qall!") end
+        if pending == 0 then quit() end
     end
     for _, pkg in ipairs(reg.get_installed_packages()) do
         local have, newest = pkg:get_installed_version(), pkg:get_latest_version()
@@ -40,6 +46,6 @@ reg.refresh(function()
     end
     if pending == 0 then
         say("Mason: all tools up to date")
-        vim.cmd("qall!")
+        quit()
     end
 end)
