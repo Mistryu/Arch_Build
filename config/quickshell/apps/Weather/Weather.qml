@@ -138,36 +138,55 @@ Scope {
                     font.family: Theme.font; font.pixelSize: 13
                 }
 
-                // ---- Now ----
-                Row {
+                // ---- Now ---- (right: the city; as wide as the lists below)
+                Item {
                     visible: !!(wx.d && wx.d.now)
-                    spacing: 16
+                    width: 600
+                    height: nowRow.height
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: wx.d?.now?.icon ?? ""
-                        color: wx.tint(wx.d?.now?.colour)
-                        font.family: Theme.font; font.pixelSize: 54
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: (wx.d?.now?.temp ?? "") + "C"
+                        // Level with the description, in the space it leaves free.
+                        y: nowText.y
+                        anchors.right: parent.right
+                        width: parent.width - nowText.x - nowTitle.width - 16
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: wx.d?.city ?? ""
                         color: Theme.foreground
-                        font.family: Theme.font; font.pixelSize: 40; font.bold: true
+                        font.family: Theme.font; font.pixelSize: 15; font.bold: true
                     }
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 3
-                        readonly property var n: wx.d?.now ?? {}
+                    Row {
+                        id: nowRow
+                        spacing: 16
                         Text {
-                            text: parent.n.text ?? ""
-                            color: Theme.foreground
-                            font.family: Theme.font; font.pixelSize: 15; font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: wx.d?.now?.icon ?? ""
+                            color: wx.tint(wx.d?.now?.colour)
+                            font.family: Theme.font; font.pixelSize: 54
                         }
-                        Small { text: "Feels like " + parent.n.feels + "C" }
-                        Small { text: "Today: low " + parent.n.min + ", high " + parent.n.max }
-                        Small { text: " " + parent.n.wind + " km/h " + parent.n.dir + ", gusts " + parent.n.gusts
-                                      + "    " + parent.n.humidity + "%    " + parent.n.rain }
-                        Small { text: " " + parent.n.sunrise + "    " + parent.n.sunset }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: (wx.d?.now?.temp ?? "") + "C"
+                            color: Theme.foreground
+                            font.family: Theme.font; font.pixelSize: 40; font.bold: true
+                        }
+                        Column {
+                            id: nowText
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 3
+                            readonly property var n: wx.d?.now ?? {}
+                            Text {
+                                id: nowTitle
+                                text: parent.n.text ?? ""
+                                color: Theme.foreground
+                                font.family: Theme.font; font.pixelSize: 15; font.bold: true
+                            }
+                            Small { text: "Feels like " + parent.n.feels + "C" }
+                            Small { text: "Today: low " + parent.n.min + ", high " + parent.n.max }
+                            Small { text: " " + parent.n.wind + " km/h " + parent.n.dir + ", gusts " + parent.n.gusts
+                                          + "    " + parent.n.humidity + "%    " + parent.n.rain }
+                            Small { text: " " + parent.n.sunrise + "    " + parent.n.sunset }
+                        }
                     }
                 }
 

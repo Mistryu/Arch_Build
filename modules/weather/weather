@@ -11,18 +11,21 @@
 #   weather data       everything as one JSON object, for the Quickshell
 #                      forecast card (config/quickshell/apps/Weather)
 #   weather window     open / close that card (the bar's left click)
+#   weather where      the place in use, how it was found, how exact it is
 #
 # Without Quickshell the click does nothing; hovering the bar item still shows
 # the whole forecast in the tooltip (that is the fallback).
 #
-# Location: first line of ~/.config/weather/location, either a city
-# ("Berlin") or coordinates ("52.52,13.41"). That file is in .gitignore: the
-# repo is public. There is NO guessing from your IP address: without the
-# file the bar shows a hint instead of weather.
+# Location: first line of ~/.config/weather/location: a city ("Berlin"),
+# coordinates ("52.52,13.41"), or the word "auto" = detect it from the Wi-Fi
+# networks around you (detect_place below; README.md says what is sent). That
+# file is in .gitignore: the repo is public. Nothing is detected unless you
+# write "auto": without the file the bar shows a hint instead of weather.
 #
 # How it works, in three steps:
 #   1. find_place   city -> latitude/longitude (Open-Meteo's geocoding API),
-#                   asked once and remembered in ~/.cache/weather/place.json
+#                   asked once and remembered in ~/.cache/weather/place.json;
+#                   "auto" -> asked again on another network or after 6 hours
 #   2. get_weather  one request: current weather + hourly + daily forecast
 #   3. jq           draws it: $jq_common knows every weather code (icon, text,
 #                   colour); $jq_bar (Waybar) and $jq_data (the card) use it.
@@ -43,15 +46,97 @@ place_file="$cache_dir/place.json"
 # in the URL, --max-time so a dead connection can't hang the bar.
 fetch() { curl -sfG --max-time 10 --proto '=https' "$@"; }
 
+# --- Step 1a: "auto" ---------------------------------------------------------
+# Asks BeaconDB (https://beacondb.net, an open database of Wi-Fi networks)
+# where the networks around us are. It gets their hardware addresses and signal
+# strength, not their names; networks that opted out (name ending in _nomap)
+# and hidden ones are left out. If it knows none of them it answers with a
+# rough guess from the IP address (source "ip").
+detect_max_age=$((6 * 3600))   # seconds before the same network is asked again
+
+detect_place() {
+    local network now cached="" request answer place
+    now=$(date +%s)
+    # The connection in use, by its NetworkManager id: another one = we moved.
+    network=$(nmcli -t -f UUID,TYPE connection show --active 2>/dev/null \
+        | awk -F: '$2 ~ /wireless|ethernet/ { print $1; exit }')
+
+    if [[ -r $place_file ]]; then
+        cached=$(jq -ce 'select(.query == "auto" and .lat and .lon)' "$place_file" 2>/dev/null) || cached=""
+    fi
+    if [[ -n $cached ]] && jq -e --arg n "$network" --argjson now "$now" --argjson max "$detect_max_age" \
+        '.network == $n and ($now - .time) < $max' <<<"$cached" >/dev/null; then
+        printf '%s\n' "$cached"
+        return 0
+    fi
+
+    # One line per network: "AA:BB:CC:DD:EE:FF:74:2462 MHz:name". nmcli gives
+    # the signal as 0-100; BeaconDB wants dBm (about signal / 2 - 100).
+    request=$(timeout 15 nmcli -t -e no -f BSSID,SIGNAL,FREQ,SSID device wifi list 2>/dev/null | jq -Rnc '
+        [inputs | capture("^(?<mac>[0-9A-Fa-f:]{17}):(?<signal>[0-9]+):(?<freq>[0-9]+) MHz:(?<name>.*)$")?
+         | select(.name != "" and (.name | test("_nomap$|_optout"; "i") | not))
+         | {macAddress: (.mac | ascii_downcase), frequency: (.freq | tonumber),
+            signalStrength: ((.signal | tonumber) / 2 - 100 | round)}]
+        | {considerIp: true, wifiAccessPoints: .}')
+
+    # Rounded to 2 decimals (about 1 km): enough for weather, and neither the
+    # cache nor Open-Meteo gets the exact spot.
+    answer=$(curl -sf --max-time 10 --proto '=https' -A 'weather-script/1.0' \
+        -H 'Content-Type: application/json' --data-binary "$request" \
+        https://api.beacondb.net/v1/geolocate)
+    place=$(jq -ce --arg n "$network" --argjson now "$now" 'select(.location.lat and .location.lng)
+        | {query: "auto", name: "Detected location", network: $n, time: $now,
+           source: (if .fallback then "ip" else "wifi" end), accuracy: (.accuracy // 0 | round),
+           lat: (.location.lat * 100 | round / 100), lon: (.location.lng * 100 | round / 100)}' \
+        <<<"$answer" 2>/dev/null) || place=""
+
+    # No answer: the last known place is better than nothing. Only a rough
+    # guess, but this same network was found by Wi-Fi before: keep that.
+    if [[ -n $cached ]] && { [[ -z $place ]] || jq -e --argjson new "$place" \
+        '.source == "wifi" and $new.source == "ip" and .network == $new.network' <<<"$cached" >/dev/null; }; then
+        printf '%s\n' "$cached"
+        return 0
+    fi
+    if [[ -z $place ]]; then
+        echo "Location not detected (no connection?). Or write your city into ~/.config/weather/location"
+        return 1
+    fi
+    mkdir -p "$cache_dir" && printf '%s\n' "$place" >"$place_file"
+    printf '%s\n' "$place"
+}
+
 # --- Step 1: where? ----------------------------------------------------------
-# Prints {"query", "name", "lat", "lon"} or, on failure, a message for the
-# user (and returns 1).
+# Prints {"query", "name", "city", "lat", "lon"} or, on failure, a message for
+# the user (and returns 1). "city" (shown in the card) is missing if unknown.
 find_place() {
+    local place city
+    place=$(locate) || { echo "$place"; return 1; }
+    # Coordinates have no name yet: ask OpenStreetMap once and remember it. No
+    # answer is no problem: the weather works, and the next refresh asks again.
+    if ! jq -e '.city' <<<"$place" >/dev/null; then
+        city=$(fetch -A 'weather-script/1.0' "https://nominatim.openstreetmap.org/reverse" \
+            -d "lat=$(jq -r '.lat * 100 | round / 100' <<<"$place")" \
+            -d "lon=$(jq -r '.lon * 100 | round / 100' <<<"$place")" \
+            -d zoom=10 -d format=jsonv2 -d accept-language=en \
+            | jq -r '.address | .city // .town // .village // .municipality // empty' 2>/dev/null)
+        if [[ -n $city ]]; then
+            place=$(jq -c --arg c "$city" '.city = $c' <<<"$place")
+            printf '%s\n' "$place" >"$place_file"
+        fi
+    fi
+    printf '%s\n' "$place"
+}
+
+locate() {
     local query="" answer place
     [[ -r $location_file ]] && query=$(head -n1 "$location_file")
     if [[ -z $query ]]; then
-        echo "No location set. Write your city into ~/.config/weather/location"
+        echo "No location set. Write your city, or \"auto\" to detect it, into ~/.config/weather/location"
         return 1
+    fi
+    if [[ $query =~ ^[[:space:]]*[Aa]uto[[:space:]]*$ ]]; then
+        detect_place
+        return
     fi
 
     # Asked before? "query" in the cache is the line it was made from, so
@@ -76,7 +161,7 @@ find_place() {
         # a failure.
         place=$(jq -ce --arg q "$query" '.results[0] // empty
             | {query: $q, name: ([.name, .country] | map(select(. != null)) | join(", ")),
-               lat: .latitude, lon: .longitude}' <<<"$answer" 2>/dev/null) || {
+               city: .name, lat: .latitude, lon: .longitude}' <<<"$answer" 2>/dev/null) || {
             echo "Location not found. Check ~/.config/weather/location (a city or \"latitude,longitude\")"
             return 1
         }
@@ -89,11 +174,11 @@ find_place() {
 # --- Step 2: the weather -----------------------------------------------------
 # One request for everything. timezone=auto: all times in the place's own
 # local time. Units are Open-Meteo's defaults: °C, km/h, mm.
-# Prints the JSON (with the place name added as .place) or a message.
+# Prints the JSON (with the city name added as .city) or a message.
 get_weather() {
-    local place lat lon name data
+    local place lat lon city data
     place=$(find_place) || { echo "$place"; return 1; }
-    lat=$(jq -r .lat <<<"$place"); lon=$(jq -r .lon <<<"$place"); name=$(jq -r .name <<<"$place")
+    lat=$(jq -r .lat <<<"$place"); lon=$(jq -r .lon <<<"$place"); city=$(jq -r '.city // ""' <<<"$place")
 
     data=$(fetch "https://api.open-meteo.com/v1/forecast" \
         -d "latitude=$lat" -d "longitude=$lon" -d timezone=auto -d forecast_days=7 \
@@ -104,7 +189,7 @@ get_weather() {
         return 1
     }
     # -e: fail if the answer isn't the JSON we expect (no .current in it).
-    jq -ce --arg place "$name" 'select(.current and .hourly and .daily) | .place = $place' <<<"$data" 2>/dev/null || {
+    jq -ce --arg city "$city" 'select(.current and .hourly and .daily) | .city = $city' <<<"$data" 2>/dev/null || {
         echo "Weather unavailable (unexpected answer from Open-Meteo)"
         return 1
     }
@@ -239,6 +324,7 @@ jq_data='
 .current as $c | .daily as $d | wmo($c.weather_code; $c.is_day) as $now
 | {
     updated: $c.time,
+    city: .city,
     now: {icon: $now.icon, colour: $now.colour, text: $now.text,
           temp: ($c.temperature_2m | deg), feels: ($c.apparent_temperature | deg),
           wind: ($c.wind_speed_10m | round), gusts: ($c.wind_gusts_10m | round),
@@ -255,6 +341,13 @@ jq_data='
 case ${1:-} in
     window)
         qs ipc call weather toggle >/dev/null 2>&1 || true
+        ;;
+    where)
+        place=$(find_place) || { echo "$place"; exit 1; }
+        jq -r '"\(.city // .name): \(.lat), \(.lon)",
+            if .source == "wifi" then "found by Wi-Fi, within about \(.accuracy) m"
+            elif .source == "ip" then "rough guess from the IP address, within about \(.accuracy / 1000 | round) km (the Wi-Fi networks here are not in BeaconDB)"
+            else "from ~/.config/weather/location" end' <<<"$place"
         ;;
     data)
         if data=$(get_weather); then
@@ -274,7 +367,7 @@ case ${1:-} in
         fi
         ;;
     *)
-        echo "Usage: weather [data | window]" >&2
+        echo "Usage: weather [data | window | where]" >&2
         exit 1
         ;;
 esac
