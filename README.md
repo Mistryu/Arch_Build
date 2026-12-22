@@ -72,7 +72,7 @@ installing, download your own into:
 | Folder | For |
 |---|---|
 | `~/Pictures/Wallpapers/` | desktop wallpapers (SUPER+CTRL+SPACE picker; modules/wallpaper) |
-| `~/Pictures/Live_wallpepers/` | videos / images for the login screen (`login-theme`, modules/login) |
+| `~/Pictures/Live_wallpapers/` | videos / images for the login screen (`login-theme`, modules/login) |
 
 `install-config.sh` creates both folders empty and reminds you when they are.
 
@@ -128,3 +128,10 @@ one-line description, so it doubles as the manual of what is installed and why.
 | GPU | Vulkan driver for Intel / AMD (NVIDIA: warning only) |
 | AUR | paru (AUR helper, built after you read its PKGBUILD), then Brave (`brave-bin`) |
 | Folders | `~/Documents`, `~/Downloads`, ... (xdg-user-dirs) |
+
+## Licence
+
+MIT (see `LICENSE`): use, copy, change and share it freely; keep the
+copyright notice. Wallpapers and login videos are not part of the repo and
+keep their own licences. Ideas taken from other setups (pocket-dots, end-4,
+Omarchy) were rewritten here; no code was copied from them.
