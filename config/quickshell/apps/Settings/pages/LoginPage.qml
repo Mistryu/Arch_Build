@@ -47,7 +47,7 @@ Page {
 
     Section {
         title: "Background and style"
-        note: "Videos and pictures in " + (d.folder || "~/Pictures/Live_wallpepers") + " and the wallpaper folder (not part of the repo)."
+        note: "Videos and pictures in " + (d.folder || "~/Pictures/Live_wallpapers") + " and the wallpaper folder (not part of the repo)."
         PickRow {
             sid: "login-bg"
             label: "Background"

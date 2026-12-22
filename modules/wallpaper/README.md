@@ -86,7 +86,7 @@ The shader is compiled once by `wallpaper shader` (`qsb` from
 in the repo. After editing `transition.frag`: restart Quickshell.
 
 Live (video) wallpapers on the desktop are not supported: hyprpaper shows
-pictures only. `~/Pictures/Live_wallpepers/` is for the login screen.
+pictures only. `~/Pictures/Live_wallpapers/` is for the login screen.
 
 ## Credit
 

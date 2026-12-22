@@ -297,7 +297,7 @@ def startup(data):
 # ---- Login screen -----------------------------------------------------------------------
 def login(data):
     pictures = run(["xdg-user-dir", "PICTURES"]).strip() or str(HOME / "Pictures")
-    folder = pictures + "/Live_wallpepers"
+    folder = pictures + "/Live_wallpapers"
     exts = (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".mkv", ".mov", ".m4v")
     files = sorted(f for f in glob.glob(folder + "/*") + glob.glob(pictures + "/Wallpapers/*") if f.lower().endswith(exts))
     conf = {}

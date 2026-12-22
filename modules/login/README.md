@@ -19,7 +19,7 @@ background, and colours generated from that background (matugen, through
 ## Use
 
 ```bash
-login-theme try ~/Pictures/Live_wallpepers     # every image / video, one window each
+login-theme try ~/Pictures/Live_wallpapers     # every image / video, one window each
 login-theme test some-video.mp4               # just one
 login-theme set some-video.mp4                # make it the real login screen (sudo)
 login-theme test some-video.mp4 style=card shift=0.3   # try settings for one run

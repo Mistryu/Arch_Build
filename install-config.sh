@@ -421,7 +421,7 @@ step "Done"
 # The folders are made empty here; the files come from the user.
 # Pictures folder: the one xdg-user-dirs knows (it may be translated), else ~/Pictures.
 pics=$(xdg-user-dir PICTURES 2>/dev/null) || pics=$HOME/Pictures
-for d in "$pics/Wallpapers" "$pics/Live_wallpepers"; do
+for d in "$pics/Wallpapers" "$pics/Live_wallpapers"; do
     run mkdir -p "$d"
     if [[ -z $(find "$d" -maxdepth 1 -type f -print -quit 2>/dev/null) ]]; then
         warn "$d is empty: download your own wallpapers / videos into it (they are not in the repo)"
