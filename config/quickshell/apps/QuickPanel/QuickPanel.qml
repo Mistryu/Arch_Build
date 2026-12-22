@@ -662,7 +662,7 @@ Scope {
                             IconButton { id: t3; icon: "󰅌"; tip: "Clipboard history (SUPER+CTRL+V)"; onActivated: panel.closeAndRun([panel.bin + "clipboard-menu"]) }
                             IconButton { id: t4; icon: "󰏘"; tip: "Theme menu (SUPER+CTRL+SHIFT+SPACE)"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "themes", "open"]) }
                             IconButton { id: t5; icon: "󰌌"; tip: "Cheat sheet (SUPER+/)"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "cheatsheet", "open"]) }
-                            IconButton { id: t6; icon: "󰍛"; tip: "System health: CPU, memory, disks, processes"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "health", "toggle"]) }
+                            IconButton { id: t6; icon: "󰍛"; tip: "System: CPU, memory, network, battery, storage (SUPER+CTRL+M)"; onActivated: panel.closeAndRun(["qs", "ipc", "call", "system", "open", ""]) }
                             IconButton { id: t7; icon: "󰍹"; tip: "Screens / projector (SUPER+SHIFT+P)"; onActivated: panel.closeAndRun([panel.bin + "settingsctl", "projector"]) }
                         }
                         Text {

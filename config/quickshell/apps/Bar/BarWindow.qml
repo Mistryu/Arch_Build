@@ -159,22 +159,22 @@ PanelWindow {
                 below: win.top
                 onLeftClicked: win.bar.run("uwsm app -- blueman-manager")
             }
-            Chip {                                // network
+            Chip {                                // network: hover = system panel
                 text: win.bar.netIcon
-                tip: win.bar.netTip; below: win.top
-                onTipWanted: win.bar.readNet()
-                onLeftClicked: win.bar.run("uwsm app -- nm-connection-editor")
+                peekApp: win.bar.system; peekPage: "network"; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call system toggle network || uwsm app -- nm-connection-editor")
+                onRightClicked: win.bar.run("uwsm app -- nm-connection-editor")
             }
-            Chip {                                // cpu: hover = health card
+            Chip {                                // cpu: hover = system panel
                 text: "\uf4bc " + win.bar.cpuUsage + "%"
-                peekApp: win.bar.health; screen: win.screen; peekBlocked: win.bar.anyPinned
-                onLeftClicked: win.bar.run("qs ipc call health toggle || uwsm app -- kitty -e btop")
+                peekApp: win.bar.system; peekPage: "cpu"; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call system toggle cpu || uwsm app -- kitty -e btop")
                 onRightClicked: win.bar.run("uwsm app -- kitty -e btop")
             }
-            Chip {                                // memory: hover = health card
+            Chip {                                // memory: hover = system panel
                 text: "\uefc5 " + win.bar.memPercent + "%"
-                peekApp: win.bar.health; screen: win.screen; peekBlocked: win.bar.anyPinned
-                onLeftClicked: win.bar.run("qs ipc call health toggle || uwsm app -- kitty -e btop")
+                peekApp: win.bar.system; peekPage: "memory"; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call system toggle memory || uwsm app -- kitty -e btop")
                 onRightClicked: win.bar.run("uwsm app -- kitty -e btop")
             }
             Chip {                                // custom/mode
@@ -184,12 +184,13 @@ PanelWindow {
                 onLeftClicked: win.bar.run("~/.local/bin/modectl toggle")
                 onRightClicked: win.bar.run("~/.local/bin/modectl toggle-saver")
             }
-            Chip {                                // battery: hidden without one
+            Chip {                                // battery: hidden without one; hover = system panel
                 text: win.bar.batteryText
                 color: win.bar.batteryPercent <= 10 ? Theme.red
                      : win.bar.batteryPercent <= 20 ? Theme.orange : Theme.foreground
-                tip: win.bar.batteryTip; below: win.top
-                onLeftClicked: win.bar.run("qs ipc call quickpanel open")
+                peekApp: win.bar.system; peekPage: "battery"; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call system toggle battery")
+                onRightClicked: win.bar.run("qs ipc call quickpanel open")
             }
             Chip {                                // custom/quickpanel
                 text: "\uf1de"                    // sliders

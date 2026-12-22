@@ -1,0 +1,677 @@
+#!/usr/bin/env python3
+"""system-data: the numbers for the system panel (System.qml), as JSON lines.
+
+  system-data live            readings until stopped: every second, for the page
+                              whose name was last written to stdin (cpu, memory,
+                              network, battery, storage)
+  system-data once <page>     one reading of a page
+  system-data storage         what fills the disk (a few seconds of `du`)
+  system-data speedtest       download, upload and response time of the internet
+                              connection, measured against speed.cloudflare.com
+  system-data end <term|kill> <name> <pid>...   end processes of this name
+
+The panel runs `live` only while it is open: nothing is measured while nobody
+looks. Everything comes from /proc, /sys, NetworkManager and UPower: no root
+and no extra packages. What a machine does not have (fan, battery, temperature
+sensor) is null or left out, and the panel hides it.
+"""
+import glob
+import http.client
+import json
+import os
+import re
+import select
+import signal
+import ssl
+import subprocess
+import sys
+import threading
+import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+
+PAGE = os.sysconf("SC_PAGE_SIZE")
+TICKS = os.sysconf("SC_CLK_TCK")
+ME = os.getuid()
+HOME = os.path.expanduser("~")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "system-panel")
+TOP = 6                                    # programs per list
+PAGES = ("cpu", "memory", "network", "battery", "storage")
+REAL_FS = {"ext4", "ext3", "ext2", "btrfs", "xfs", "f2fs", "exfat", "ntfs", "ntfs3", "zfs", "bcachefs", "vfat"}
+CPU_SENSORS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "acpitz", "thinkpad")
+PING_TO = "1.1.1.1"                        # "the internet" for response time and loss
+SPEED_HOST = "speed.cloudflare.com"
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return default
+
+
+def number(path, default=None):
+    try:
+        return int(read(path))
+    except ValueError:
+        return default
+
+
+def run(*cmd, timeout=5):
+    try:
+        env = dict(os.environ, LC_ALL="C.UTF-8")
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# ---- CPU -------------------------------------------------------------------------
+def cpu_times():
+    """{"cpu": (busy, total), "cpu0": ...} in clock ticks since boot."""
+    out = {}
+    for line in read("/proc/stat").splitlines():
+        if not line.startswith("cpu"):
+            break
+        name, *nums = line.split()
+        nums = [int(n) for n in nums]
+        idle = nums[3] + nums[4]                    # idle + waiting for the disk
+        out[name] = (sum(nums[:8]) - idle, sum(nums[:8]))
+    return out
+
+
+def percent(old, new):
+    busy, total = new[0] - old[0], new[1] - old[1]
+    return round(100 * busy / total, 1) if total > 0 else 0.0
+
+
+def cpu_list(text):
+    """"0-3,8" -> {0, 1, 2, 3, 8}"""
+    out = set()
+    for part in filter(None, text.split(",")):
+        a, _, b = part.partition("-")
+        out |= set(range(int(a), int(b or a) + 1))
+    return out
+
+
+def cpu_kinds():
+    """Intel hybrid chips: which cores are fast (P) and which efficient (E)."""
+    fast, eco = cpu_list(read("/sys/devices/cpu_core/cpus")), cpu_list(read("/sys/devices/cpu_atom/cpus"))
+    return (fast, eco) if fast and eco else (set(), set())
+
+
+def cpu_model():
+    m = re.search(r"^model name\s*:\s*(.*)$", read("/proc/cpuinfo"), re.M)
+    return re.sub(r"\((R|TM)\)|\bCPU\b|@.*", "", m.group(1)).strip() if m else ""
+
+
+def cpu_temp():
+    """°C from the first CPU sensor found, else None."""
+    sensors = {read(d + "/name"): d for d in glob.glob("/sys/class/hwmon/hwmon*")}
+    for name in CPU_SENSORS:
+        if name in sensors:
+            t = number(sensors[name] + "/temp1_input")
+            if t:
+                return round(t / 1000)
+    return None
+
+
+def fan():
+    """Speed of the fastest fan in rpm (0 = standing still), None without one."""
+    speeds = [number(p) for p in glob.glob("/sys/class/hwmon/hwmon*/fan*_input")]
+    speeds = [s for s in speeds if s is not None]
+    return max(speeds) if speeds else None
+
+
+def gpu():
+    """Load of the first graphics card that tells it (AMD), else None."""
+    for card in sorted(glob.glob("/sys/class/drm/card[0-9]/device")):
+        busy = number(card + "/gpu_busy_percent")
+        if busy is not None:
+            return {"busy": busy, "used": number(card + "/mem_info_vram_used"),
+                    "total": number(card + "/mem_info_vram_total")}
+    return None
+
+
+def cpu_page(kinds):
+    freqs = [number(p) for p in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq")]
+    freqs = [f for f in freqs if f]
+    return {"model": cpu_model(), "fast": sorted(kinds[0]), "eco": sorted(kinds[1]),
+            "ghz": round(max(freqs) / 1e6, 1) if freqs else None, "temp": cpu_temp(), "fan": fan(), "gpu": gpu(),
+            "load": [float(x) for x in read("/proc/loadavg").split()[:3]],
+            "uptime": int(float(read("/proc/uptime", "0").split()[0]))}
+
+
+# ---- Memory ----------------------------------------------------------------------
+def memory():
+    m = {}
+    for line in read("/proc/meminfo").splitlines():
+        key, value = line.split(":")
+        m[key] = int(value.split()[0]) * 1024       # kB -> bytes
+    total, avail = m.get("MemTotal", 0), m.get("MemAvailable", 0)
+    free = min(m.get("MemFree", 0), avail)
+    # used + cache + free = total: "cache" is given back as soon as a program needs it.
+    return {"total": total, "used": total - avail, "cache": avail - free, "free": free,
+            "swap_total": m.get("SwapTotal", 0), "swap_used": m.get("SwapTotal", 0) - m.get("SwapFree", 0)}
+
+
+def pressure():
+    """% of the last 10 seconds in which programs had to wait for memory."""
+    m = re.search(r"some avg10=([\d.]+)", read("/proc/pressure/memory"))
+    return float(m.group(1)) if m else None
+
+
+# ---- Programs ----------------------------------------------------------------------
+def processes():
+    """{pid: (cpu ticks, name, memory in bytes, mine?)} for every process."""
+    out = {}
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            stat = read(f"/proc/{pid}/stat")
+            # "pid (name with spaces) state ...": split after the last ")".
+            name = stat[stat.index("(") + 1:stat.rindex(")")]
+            f = stat[stat.rindex(")") + 2:].split()
+            out[int(pid)] = (int(f[11]) + int(f[12]), name, int(f[21]) * PAGE, os.stat(f"/proc/{pid}").st_uid == ME)
+        except (ValueError, IndexError, OSError):
+            continue                                # it ended while we were reading
+    return out
+
+
+def fair_memory(pid, fallback):
+    """Memory of a process with shared parts divided among those who share them
+    (PSS); readable for own processes only, others count their full size."""
+    m = re.search(r"^Pss:\s+(\d+)", read(f"/proc/{pid}/smaps_rollup"), re.M)
+    return int(m.group(1)) * 1024 if m else fallback
+
+
+def programs(old, new, seconds, by):
+    """The biggest programs, all processes of the same name together.
+    CPU in % of the whole processor, so the list adds up to the big number."""
+    procs = dict(new)
+    if by == "mem":                                 # exact numbers, but only for the big ones (it is slow)
+        for pid in sorted(new, key=lambda p: -new[p][2])[:60]:
+            ticks, name, mem, mine = new[pid]
+            procs[pid] = (ticks, name, fair_memory(pid, mem) if mine else mem, mine)
+    groups = {}
+    for pid, (ticks, name, mem, mine) in procs.items():
+        g = groups.setdefault((name, mine), {"name": name, "mine": mine, "pids": [], "cpu": 0.0, "mem": 0})
+        g["pids"].append(pid)
+        g["mem"] += mem
+        g["cpu"] += 100 * (ticks - old.get(pid, (ticks,))[0]) / TICKS / seconds / (os.cpu_count() or 1)
+    rows = sorted(groups.values(), key=lambda g: (-g[by], -g["mem"]))[:TOP]
+    for g in rows:
+        g["cpu"] = round(g["cpu"], 1)
+    return {"count": len(new), "rows": rows}
+
+
+def end(how, name, pids):
+    """End processes, but only those that still have this name and are ours
+    (a number can belong to a new program by now)."""
+    now, done = processes(), 0
+    for pid in pids:
+        p = now.get(int(pid))
+        if p and p[1] == name and p[3]:
+            try:
+                os.kill(int(pid), signal.SIGKILL if how == "kill" else signal.SIGTERM)
+                done += 1
+            except OSError:
+                pass
+    if not done:
+        print("it is already gone, or not yours", file=sys.stderr)
+    return 0 if done else 1
+
+
+# ---- Network ---------------------------------------------------------------------
+def default_route():
+    """(interface, gateway) of the way to the internet, or (None, None)."""
+    best = None
+    for line in read("/proc/net/route").splitlines()[1:]:
+        f = line.split()
+        if f[1] == "00000000" and f[7] == "00000000" and int(f[3], 16) & 1 and (best is None or int(f[6]) < best[0]):
+            gw = ".".join(str(b) for b in bytes.fromhex(f[2])[::-1])
+            best = (int(f[6]), f[0], gw if gw != "0.0.0.0" else None)
+    return best[1:] if best else (None, None)
+
+
+def net_bytes(iface):
+    base = f"/sys/class/net/{iface}/statistics/"
+    return (number(base + "rx_bytes", 0), number(base + "tx_bytes", 0)) if iface else (0, 0)
+
+
+class Network:
+    """Slow parts (NetworkManager, ping) in the background, so the numbers
+    keep coming; it only asks while the network page is shown."""
+
+    def __init__(self):
+        self.active = threading.Event()
+        self.info, self.info_for, self.info_at = {}, None, 0
+        self.pings = {"router": deque(maxlen=30), "internet": deque(maxlen=30)}
+        for who in self.pings:
+            threading.Thread(target=self.ping_loop, args=(who,), daemon=True).start()
+        threading.Thread(target=self.info_loop, daemon=True).start()
+
+    def ping_loop(self, who):
+        last = None
+        while True:
+            self.active.wait()
+            iface, gateway = default_route()
+            if (iface, gateway) != last:
+                self.pings[who].clear()
+                last = (iface, gateway)
+            to = gateway if who == "router" else PING_TO
+            if iface and to:
+                m = re.search(r"time=([\d.]+)", run("ping", "-n", "-c1", "-W1", to, timeout=3))
+                self.pings[who].append(float(m.group(1)) if m else None)
+            time.sleep(2)
+
+    def info_loop(self):
+        while True:
+            self.active.wait()
+            iface, gateway = default_route()
+            if iface and (iface != self.info_for or time.monotonic() - self.info_at > 15):
+                self.info = self.describe(iface, gateway)
+                self.info_for, self.info_at = iface, time.monotonic()
+            time.sleep(1)
+
+    @staticmethod
+    def describe(iface, gateway):
+        out = {"gateway": gateway, "wifi": os.path.isdir(f"/sys/class/net/{iface}/wireless")}
+        dns = []
+        for line in run("nmcli", "-t", "-f", "GENERAL.CONNECTION,IP4.ADDRESS,IP4.DNS", "device", "show", iface).splitlines():
+            key, _, value = line.partition(":")
+            if key == "GENERAL.CONNECTION":
+                out["name"] = value.replace("\\:", ":")
+            elif key.startswith("IP4.ADDRESS") and "ip" not in out:
+                out["ip"] = value.split("/")[0]
+            elif key.startswith("IP4.DNS"):
+                dns.append(value)
+        out["dns"] = dns
+        if out["wifi"]:
+            for line in run("nmcli", "-t", "-f", "IN-USE,CHAN,FREQ,SIGNAL,SECURITY", "device", "wifi", "list",
+                            "ifname", iface, "--rescan", "no").splitlines():
+                f = line.split(":")
+                if f[0] == "*" and len(f) >= 5:
+                    mhz = int(re.sub(r"\D", "", f[2]) or 0)
+                    out.update(channel=f[1], signal=int(f[3] or 0), security=f[4] or "none",
+                               band="2.4 GHz" if mhz < 3000 else "5 GHz" if mhz < 5925 else "6 GHz")
+        else:
+            speed = number(f"/sys/class/net/{iface}/speed")
+            out["link"] = speed if speed and speed > 0 else None        # Mbit/s
+        return out
+
+    def page(self, iface):
+        def summary(values):
+            good = [v for v in values if v is not None]
+            return {"ms": values[-1] if values else None, "avg": round(sum(good) / len(good), 1) if good else None,
+                    "loss": round(100 * (len(values) - len(good)) / len(values)) if values else None}
+        rx, tx = net_bytes(iface)
+        return {"iface": iface, "info": self.info if iface and self.info_for == iface else {},
+                "total_down": rx, "total_up": tx,
+                "router": summary(list(self.pings["router"])), "internet": summary(list(self.pings["internet"]))}
+
+
+# ---- Battery ---------------------------------------------------------------------
+def battery_dir():
+    for b in sorted(glob.glob("/sys/class/power_supply/*")):
+        if read(b + "/type") == "Battery" and read(b + "/scope") != "Device":
+            return b
+    return None
+
+
+def battery(b):
+    """Charge, power and wear of the laptop battery; energy in Wh."""
+    volt = (number(b + "/voltage_now") or 0) / 1e6
+    out = {"percent": number(b + "/capacity"), "status": read(b + "/status"), "volt": round(volt, 2),
+           "cycles": number(b + "/cycle_count"), "limit": number(b + "/charge_control_end_threshold"),
+           "plugged": any(read(p + "/online") == "1" for p in glob.glob("/sys/class/power_supply/*")
+                          if read(p + "/type") in ("Mains", "USB"))}
+    watts = number(b + "/power_now")
+    if watts is None:
+        watts = (number(b + "/current_now") or 0) * volt
+    out["watts"] = round(abs(watts) / 1e6, 1)
+    for kind, factor in (("energy", 1), ("charge", volt)):
+        full = number(f"{b}/{kind}_full")
+        if full:
+            design = number(f"{b}/{kind}_full_design") or full
+            out.update(now=round((number(f"{b}/{kind}_now") or 0) * factor / 1e6, 1),
+                       full=round(full * factor / 1e6, 1), design=round(design * factor / 1e6, 1),
+                       health=round(100 * full / design))
+            break
+    return out
+
+
+def battery_history(b, what, seconds):
+    """UPower's own records as [time, value, charging?], oldest first."""
+    path = "/org/freedesktop/UPower/devices/battery_" + re.sub(r"\W", "_", os.path.basename(b))
+    text = run("busctl", "-j", "call", "org.freedesktop.UPower", path, "org.freedesktop.UPower.Device",
+               "GetHistory", "suu", what, str(seconds), "300")
+    try:
+        rows = json.loads(text)["data"][0]
+    except (ValueError, KeyError, IndexError):
+        return []
+    # State 0 marks a restart of UPower, not a reading. 1 = charging, 4 = full, 5 = waiting to charge.
+    # "0 W while discharging" is a missing reading (after waking up), not a measurement.
+    return [[t, round(v, 1), state in (1, 4, 5)] for t, v, state in sorted(rows)
+            if state != 0 and not (what == "rate" and v == 0 and state == 2)]
+
+
+# ---- Storage ---------------------------------------------------------------------
+def disks():
+    """The system disk first, then other real disks; small boot partitions are left out."""
+    best = {}
+    for line in read("/proc/mounts").splitlines():
+        dev, mount, fs = line.split()[:3]
+        mount = mount.replace("\\040", " ")
+        if fs in REAL_FS and (dev not in best or len(mount) < len(best[dev][0])):
+            best[dev] = (mount, fs)
+    out = []
+    for mount, fs in sorted(best.values()):
+        try:
+            s = os.statvfs(mount)
+        except OSError:
+            continue
+        total = s.f_blocks * s.f_frsize
+        if total and not (fs == "vfat" and total < 4 * 2**30):
+            out.append({"mount": mount, "fs": fs, "total": total, "free": s.f_bavail * s.f_frsize,
+                        "used": total - s.f_bfree * s.f_frsize})
+    return out
+
+
+def storage_page():
+    temps = [number(d + "/temp1_input") for d in glob.glob("/sys/class/hwmon/hwmon*") if read(d + "/name") == "nvme"]
+    return {"disks": disks(), "temp": round(max(filter(None, temps), default=0) / 1000) or None}
+
+
+def du(path, depth=0):
+    """{path: bytes on disk}; stays on one filesystem, unreadable folders are skipped."""
+    out = {}
+    for line in run("nice", "du", "-xB1", f"-d{depth}", path, timeout=300).splitlines():
+        size, _, name = line.partition("\t")
+        out[name] = int(size)
+    return out
+
+
+def packages():
+    """[(name, installed size)] from pacman's own files."""
+    out = []
+    for desc in glob.glob("/var/lib/pacman/local/*/desc"):
+        text = read(desc)
+        name, size = re.search(r"%NAME%\n(.*)", text), re.search(r"%SIZE%\n(\d+)", text)
+        if name and size:
+            out.append((name.group(1), int(size.group(1))))
+    return out
+
+
+def storage_scan():
+    """What fills the system disk, in groups that never overlap."""
+    share = HOME + "/.local/share"
+    with ThreadPoolExecutor(6) as pool:
+        jobs = {k: pool.submit(du, *a) for k, a in {
+            "home": (HOME, 1), "share": (share, 1), "cache": (HOME + "/.cache", 1), "usr": ("/usr",), "opt": ("/opt",),
+            "etc": ("/etc",), "pkg": ("/var/cache/pacman/pkg",), "log": ("/var/log",), "var": ("/var",)}.items()}
+        r = {k: j.result() for k, j in jobs.items()}
+
+    def one(key, path):
+        return r[key].get(path, 0)
+
+    def largest(items):
+        return [{"name": n, "size": s} for n, s in sorted(items, key=lambda i: -i[1])[:4] if s > 0]
+    home = r["home"]
+    folders = {p: s for p, s in home.items() if p != HOME}
+    hidden = {p: s for p, s in folders.items() if os.path.basename(p).startswith(".")}
+    caches = hidden.pop(HOME + "/.cache", 0)
+    files = home.get(HOME, 0) - sum(hidden.values()) - caches
+    # App data: the folders in ~/.local/share one by one, not "~/.local" as a whole.
+    inside = {p: s for p, s in r["share"].items() if p != share}
+    data = {os.path.basename(p): s for p, s in inside.items()}
+    data.update({"~/" + os.path.basename(p): s - (sum(inside.values()) if p == HOME + "/.local" else 0)
+                 for p, s in hidden.items()})
+    swap = [line.split() for line in read("/proc/swaps").splitlines()[1:]]
+    swap = [(f[0], int(f[2]) * 1024) for f in swap if f[1] == "file"]
+
+    groups = [
+        {"id": "swap", "name": "Swap file", "size": sum(s for _, s in swap), "top": [],
+         "note": "Reserved for hibernation: it holds the memory while the laptop is off"},
+        {"id": "system", "name": "System & programs", "size": one("usr", "/usr") + one("opt", "/opt") + one("etc", "/etc"),
+         "top": largest(packages()), "note": "Largest packages"},
+        {"id": "packages", "name": "Package cache", "size": one("pkg", "/var/cache/pacman/pkg"), "top": [],
+         "note": "Downloaded packages, kept to go back to an older version"},
+        {"id": "files", "name": "My files", "size": files, "note": "Largest folders in your home",
+         "top": largest((os.path.basename(p), s) for p, s in folders.items() if p not in hidden and p != HOME + "/.cache")},
+        {"id": "data", "name": "App data", "size": sum(hidden.values()), "top": largest(data.items()),
+         "note": "Settings and data of your apps"},
+        {"id": "cache", "name": "App caches", "size": caches, "note": "Apps make these again when needed (~/.cache)",
+         "top": largest((os.path.basename(p), s) for p, s in r["cache"].items() if p != HOME + "/.cache")},
+    ]
+    known = sum(g["size"] for g in groups)
+    root = os.statvfs("/")
+    used = (root.f_blocks - root.f_bfree) * root.f_frsize
+    # /var without its own subvolumes, logs, and what only root can measure.
+    rest = max(one("var", "/var") + one("log", "/var/log"), used - known)
+    groups.append({"id": "other", "name": "Other", "size": rest, "top": [], "note": "Logs, system data, snapshots"})
+    return {"at": int(time.time()), "groups": [g for g in groups if g["size"] > 0]}
+
+
+# ---- Speed test ------------------------------------------------------------------
+class SpeedTest:
+    """Several connections at once for a few seconds each way; the first second
+    (connections speeding up) does not count. Nothing is sent but zeros."""
+    SECONDS, WARMUP, STREAMS = 6, 1.5, 6
+    DOWN, UP = 50_000_000, 20_000_000               # bytes per request
+    HEADERS = {"User-Agent": "speedtest-script/1.0"}
+
+    def __init__(self):
+        self.count, self.lock, self.stop, self.errors = 0, threading.Lock(), threading.Event(), []
+
+    def connect(self):
+        return http.client.HTTPSConnection(SPEED_HOST, timeout=8, context=ssl.create_default_context())
+
+    def say(self, **kw):
+        print(json.dumps(kw), flush=True)
+
+    def add(self, n):
+        with self.lock:
+            self.count += n
+
+    def latency(self):
+        c, times = self.connect(), []
+        for i in range(11):
+            t = time.perf_counter()
+            c.request("GET", "/__down?bytes=0", headers=self.HEADERS)
+            r = c.getresponse()
+            r.read()
+            if r.status != 200:
+                raise OSError(f"the test server answered {r.status}")
+            if i:                                   # the first one also opens the connection
+                times.append(1000 * (time.perf_counter() - t))
+        c.close()
+        times.sort()
+        return round(times[len(times) // 2], 1), round(times[-2] - times[0], 1)
+
+    def body(self):
+        block, left = bytes(65536), self.UP
+        while left > 0 and not self.stop.is_set():
+            yield block[:left]
+            self.add(min(left, len(block)))
+            left -= len(block)
+
+    def worker(self, way):
+        while not self.stop.is_set():
+            try:
+                c = self.connect()
+                while not self.stop.is_set():
+                    if way == "down":
+                        c.request("GET", f"/__down?bytes={self.DOWN}", headers=self.HEADERS)
+                    else:
+                        c.request("POST", "/__up", body=self.body(),
+                                  headers={**self.HEADERS, "Content-Length": str(self.UP)})
+                    r = c.getresponse()
+                    if r.status != 200:
+                        raise OSError(f"the test server answered {r.status}")
+                    while not self.stop.is_set():
+                        data = r.read(262144)
+                        if not data:
+                            break
+                        if way == "down":
+                            self.add(len(data))
+            except (OSError, http.client.HTTPException) as e:
+                if self.stop.is_set():
+                    return
+                self.errors.append(str(e))
+                if len(self.errors) > 3 * self.STREAMS:
+                    return
+                time.sleep(0.3)
+
+    def measure(self, way):
+        self.count, self.errors = 0, []
+        self.stop.clear()
+        for _ in range(self.STREAMS):
+            threading.Thread(target=self.worker, args=(way,), daemon=True).start()
+        start = time.perf_counter()
+        base, marks, speed = None, deque(maxlen=6), 0
+        while (now := time.perf_counter() - start) < self.SECONDS:
+            time.sleep(0.2)
+            now, count = time.perf_counter() - start, self.count
+            marks.append((now, count))
+            if base is None and now >= self.WARMUP:
+                base = (now, count)
+            live = 8e-6 * (count - marks[0][1]) / (now - marks[0][0]) if len(marks) > 1 else 0
+            self.say(phase=way, mbps=round(live, 1), progress=round(min(1, now / self.SECONDS), 2))
+            if base and now > base[0]:
+                speed = 8e-6 * (count - base[1]) / (now - base[0])
+        total = self.count
+        self.stop.set()
+        if not total:
+            raise OSError(self.errors[0] if self.errors else "no data came through")
+        return round(speed, 1), total
+
+    def run(self):
+        try:
+            self.say(phase="ping", mbps=0, progress=0)
+            ping, jitter = self.latency()
+            down, a = self.measure("down")
+            up, b = self.measure("up")
+        except (OSError, http.client.HTTPException) as e:
+            self.say(phase="error", error=str(e) or "no connection")
+            return 1
+        result = {"at": int(time.time()), "down": down, "up": up, "ping": ping, "jitter": jitter, "bytes": a + b}
+        os.makedirs(STATE, exist_ok=True)
+        with open(STATE + "/speedtest.json.new", "w") as f:
+            json.dump(result, f)
+        os.replace(STATE + "/speedtest.json.new", STATE + "/speedtest.json")
+        self.say(phase="done", **result)
+        return 0
+
+
+# ---- The readings ----------------------------------------------------------------
+class Live:
+    def __init__(self):
+        self.kinds, self.net, self.bat = cpu_kinds(), Network(), battery_dir()
+        self.procs, self.rows, self.history, self.history_at = None, None, {}, 0
+        self.rows_page, self.first = None, True
+        self.old = self.sample()
+
+    def sample(self):
+        iface = default_route()[0]
+        return {"t": time.monotonic(), "cpu": cpu_times(), "iface": iface, "net": net_bytes(iface)}
+
+    def update_programs(self, page):
+        """Every 2 seconds; at once when the page changes."""
+        now = time.monotonic()
+        if self.procs and page == self.rows_page and now - self.procs[0] < (0.9 if self.first else 1.9):
+            return
+        self.first = self.procs is None             # nothing to compare with yet: read again soon
+        new = processes()
+        old = self.procs or (now, new)
+        # After a pause on another page the old counters are stale but still
+        # right: the list shows the average since then for one reading.
+        self.rows = programs(old[1], new, max(now - old[0], 0.5), "mem" if page == "memory" else "cpu")
+        self.procs, self.rows_page = (now, new), page
+
+    def reading(self, page):
+        old, new = self.old, self.sample()
+        self.old = new
+        seconds = max(new["t"] - old["t"], 0.001)
+        same = new["iface"] is not None and new["iface"] == old["iface"]
+        cores = sorted((k for k in new["cpu"] if k != "cpu"), key=lambda k: int(k[3:]))
+        # In every reading: the numbers with a chart, so it goes on while another page is open.
+        out = {"t": round(time.time(), 2), "page": page, "has_battery": self.bat is not None, "mem": memory(),
+               "cpu": {"total": percent(old["cpu"]["cpu"], new["cpu"]["cpu"]),
+                       "cores": [percent(old["cpu"].get(c, new["cpu"][c]), new["cpu"][c]) for c in cores]},
+               "net": {"down": max(0, round((new["net"][0] - old["net"][0]) / seconds)) if same else 0,
+                       "up": max(0, round((new["net"][1] - old["net"][1]) / seconds)) if same else 0}}
+        (self.net.active.set if page == "network" else self.net.active.clear)()
+        if page in ("cpu", "memory"):
+            self.update_programs(page)
+            out["programs"] = self.rows
+        if page == "cpu":
+            out["cpu"].update(cpu_page(self.kinds))
+        elif page == "memory":
+            out["mem"]["pressure"] = pressure()
+        elif page == "network":
+            out["net"].update(self.net.page(new["iface"]))
+        elif page == "battery" and self.bat:
+            out["battery"] = battery(self.bat)
+            if time.monotonic() - self.history_at > 60 or not self.history:
+                self.history = {name: {"charge": battery_history(self.bat, "charge", s),
+                                       "rate": battery_history(self.bat, "rate", s)}
+                                for name, s in (("day", 86400), ("week", 7 * 86400))}
+                self.history_at = time.monotonic()
+                out["history"] = self.history       # only when new: it is long
+        elif page == "storage":
+            out["storage"] = storage_page()
+        return out
+
+
+def live():
+    state, page, text = Live(), "", b""
+    wait = 0.3
+    while True:
+        ready, _, _ = select.select([0], [], [], wait)
+        if ready:
+            data = os.read(0, 256)
+            if not data:                            # the panel is gone
+                return 0
+            text = (text + data)[-256:]
+            names = [w.decode(errors="replace") for w in text.split(b"\n")[:-1]]
+            text = text.split(b"\n")[-1]
+            page = next((n for n in reversed(names) if n in PAGES), page)
+        now = time.monotonic()
+        if now - state.old["t"] < 0.25:             # too short to measure a load
+            time.sleep(0.25 - (now - state.old["t"]))
+        print(json.dumps(state.reading(page), ensure_ascii=False), flush=True)
+        wait = 1.0
+
+
+def main(args):
+    what = args[0] if args else ""
+    if what == "live":
+        return live()
+    if what == "once" and len(args) == 2 and args[1] in PAGES:
+        state = Live()
+        state.reading(args[1])
+        time.sleep(2 if args[1] == "network" else 1)
+        state.history = {}
+        print(json.dumps(state.reading(args[1]), ensure_ascii=False))
+        return 0
+    if what == "storage":
+        print(json.dumps(storage_scan(), ensure_ascii=False))
+        return 0
+    if what == "speedtest":
+        return SpeedTest().run()
+    if what == "end" and len(args) >= 4 and args[1] in ("term", "kill") and all(p.isdigit() for p in args[3:]):
+        return end(args[1], args[2], args[3:])
+    print(__doc__, file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    try:
+        code = main(sys.argv[1:])
+        sys.stdout.flush()
+        os._exit(code)                              # do not wait for background threads
+    except (BrokenPipeError, KeyboardInterrupt):
+        os._exit(0)

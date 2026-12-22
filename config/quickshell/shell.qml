@@ -11,7 +11,7 @@ import qs.apps.Clock
 import qs.apps.Settings
 import qs.apps.Wallpaper
 import qs.apps.Projector
-import qs.apps.Health
+import qs.apps.System
 import qs.apps.Overview
 import qs.apps.Bar
 
@@ -25,10 +25,10 @@ ShellRoot {
     Wallpaper {}      // the picker
     WallpaperFx {}    // the effect when the wallpaper changes
     Projector {}      // second screen: laptop only / extend / mirror / external (SUPER+SHIFT+P)
-    Health { id: healthApp }   // CPU, memory, disks, processes (click CPU / RAM in the bar)
+    System { id: systemApp }   // CPU, memory, network, battery, storage (their bar items, SUPER+CTRL+M)
     Overview {}       // every workspace with its windows (SUPER+E)
     // The bar, when chosen instead of Waybar (`settingsctl bar quickshell`);
-    // otherwise it does nothing. Hovering its weather / clock / CPU / RAM
-    // shows these three apps' cards.
-    Bar { weather: weatherApp; calendar: calendarApp; health: healthApp }
+    // otherwise it does nothing. Hovering its weather, clock, network, CPU,
+    // RAM or battery shows these three apps' cards.
+    Bar { weather: weatherApp; calendar: calendarApp; system: systemApp }
 }

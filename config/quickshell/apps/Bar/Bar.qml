@@ -1,6 +1,6 @@
 // The Quickshell bar: the same items, order and clicks as Waybar
 // (config/waybar/config.jsonc), plus real hover cards (weather, calendar,
-// health). One bar per screen (BarWindow.qml).
+// system). One bar per screen (BarWindow.qml).
 //
 // This bar is the default; Waybar is the fallback (it starts by itself when
 // this bar doesn't answer: Quickshell missing, crashed or broken). Only one
@@ -24,7 +24,7 @@
 // IPC `bar`: toggle (hide / show, SUPER+SHIFT+SPACE), reload (settingsctl
 // changed bar.json), owns, refresh <item>,
 // status (what every item shows, as JSON, for checking without a screen),
-// peek <weather|calendar|health|none> (a hover card without a mouse).
+// peek <weather|calendar|system|none> (a hover card without a mouse).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -43,7 +43,7 @@ Scope {
     // The apps whose cards open on hover (set in shell.qml).
     property var weather: null
     property var calendar: null
-    property var health: null
+    property var system: null
 
     readonly property string home: Quickshell.env("HOME")
     readonly property string bin: home + "/.local/bin/"
@@ -100,7 +100,7 @@ Scope {
 
     // A card of another app is open normally (with keys): no hover cards then,
     // they would cover it.
-    readonly property bool anyPinned: [weather, calendar, health].some(a => a && a.open && !a.peek.active)
+    readonly property bool anyPinned: [weather, calendar, system].some(a => a && a.open && !a.peek.active)
 
     IpcHandler {
         target: "bar"
@@ -109,11 +109,11 @@ Scope {
         function owns(): bool { return root.owns }
         // stay-awake | night-light | mode | updates | camera | weather | all
         function refresh(item: string): void { root.refresh(item) }
-        // For checking without a mouse: open weather | calendar | health as a
+        // For checking without a mouse: open weather | calendar | system as a
         // peek, as hovering would (on the first screen); "none" closes it.
         function peek(app: string): void {
-            for (const a of [root.weather, root.calendar, root.health]) if (a) a.peekClose(root)
-            const a = { weather: root.weather, calendar: root.calendar, health: root.health }[app]
+            for (const a of [root.weather, root.calendar, root.system]) if (a) a.peekClose(root)
+            const a = { weather: root.weather, calendar: root.calendar, system: root.system }[app]
             if (a && !root.anyPinned) a.peekOpen(Quickshell.screens[0], root)
         }
         function status(): string {
@@ -230,31 +230,6 @@ Scope {
         if (!wifiNet) return "󰤮"
         return ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"][Math.min(4, Math.floor(pct(wifiNet.signalStrength) * 5))]
     }
-    // Address and Wi-Fi band are not in Quickshell's network service: asked
-    // from NetworkManager when the mouse rests on the item.
-    property string netDetails: ""
-    Process {
-        id: netRead
-        stdout: StdioCollector { onStreamFinished: root.netDetails = text.trim() }
-    }
-    function readNet() {
-        const dev = wiredDev ?? (wifiNet ? wifiDev : null)
-        if (!dev || netRead.running) return
-        netRead.command = ["sh", "-c",
-            'nmcli -g IP4.ADDRESS device show "$1" 2>/dev/null | head -n1 | cut -d/ -f1; '
-            + 'nmcli -t -f IN-USE,FREQ device wifi list ifname "$1" --rescan no 2>/dev/null | sed -n "s/^\\*://p"',
-            "sh", dev.name]
-        netRead.running = true
-    }
-    readonly property string netTip: {
-        const lines = netDetails.split("\n")
-        const ip = lines[0] || "no address"
-        if (wiredDev) return wiredDev.name + ": " + ip
-        if (!wifiNet) return "Disconnected"
-        const mhz = parseInt(lines[1])
-        return wifiNet.name + " (" + Math.round(pct(wifiNet.signalStrength) * 100) + "%"
-               + (mhz ? ", " + (mhz / 1000).toFixed(1) + " GHz" : "") + ")\n" + ip
-    }
 
     // ---- CPU and memory (/proc, every 5 s like Waybar) -----------------------
     property int cpuUsage: 0
@@ -328,7 +303,7 @@ Scope {
             cpu: cpuUsage + "%", memory: memPercent + "% " + memTip,
             mode: mode.text + " " + mode.cls,
             battery: hasBattery ? batteryText + " " + batteryTip : "none",
-            hoverCardOpen: [weather, calendar, health].filter(a => a && a.open).map(a => a.peek.active ? "peek" : "pinned")
+            hoverCardOpen: [weather, calendar, system].filter(a => a && a.open).map(a => a.peek.active ? "peek" : "pinned")
         }
     }
 }

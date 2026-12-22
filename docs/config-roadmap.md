@@ -143,10 +143,15 @@ Still open from the baseline / all-Quickshell plan: one command that switches
 every job at once (bar done, below; menus rofi <-> Quickshell, notifications
 swaync <-> Quickshell to come).
 
+Done 2026-12-22: **System panel** (`config/quickshell/apps/System`,
+SUPER+CTRL+M), in place of the older health panel: five pages (CPU, memory,
+network with a speed test, battery with history, storage as a ring) that open
+from their bar items.
+
 Done 2026-12-22: **Quickshell bar** (`config/quickshell/apps/Bar`), the
 bar part of the "baseline vs all-Quickshell" switch. Every Waybar item, in
 the same order, with the same clicks and scripts, plus real hover cards
-(calendar on the clock, forecast on the weather, health on CPU / RAM; small
+(calendar on the clock, forecast on the weather, system panel on network, CPU, RAM and battery; small
 tooltips elsewhere). `settingsctl bar quickshell | waybar | status`
 (also Settings > Appearance > Bar program). The Quickshell bar is the default
 (decided 2026-12-22); Waybar is the fallback and starts by itself whenever the Quickshell bar is missing, crashed or broken
@@ -164,7 +169,7 @@ own on battery; all settings in Power & Lock. **Monitor hotplug**
 workspaces return to their screen, never without a picture. **Projector
 menu** (Quickshell, SUPER+SHIFT+P; rofi fallback): laptop only / extend /
 mirror / external only, through `settingsctl projector` with the 15 s
-"keep?" trial. **Health panel** (Quickshell; click CPU / RAM in the bar):
+"keep?" trial. **Health panel** (now the system panel):
 cores, memory, disks, GPU, network, battery health, processes (end one
 after a question); btop stays on right click and as the fallback.
 

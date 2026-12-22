@@ -18,6 +18,7 @@ Item {
     property string tip: ""
     property bool below: true                    // the tooltip opens under the bar (top bar)
     property var peekApp: null
+    property string peekPage: ""                // which of its pages (System)
     property var screen: null
     property bool peekBlocked: false
     readonly property bool hovered: mouse.containsMouse
@@ -73,6 +74,7 @@ Item {
     // ---- Hover card (another app) -------------------------------------------
     PeekLink {
         app: chip.peekApp
+        page: chip.peekPage
         hovered: chip.hovered && chip.peekApp !== null
         screen: chip.screen
         blocked: chip.peekBlocked

@@ -404,16 +404,23 @@ Back to Waybar at any time: `settingsctl bar waybar` (also from CTRL+ALT+F3).
       `systemctl --user --failed` empty, `diagnose` happy.
 - [ ] CPU / RAM percentages roughly match Waybar / btop.
 
-## Health panel (config/quickshell/apps/Health)
+## System panel (config/quickshell/apps/System)
 
-- [ ] Click CPU or RAM in the bar: the panel opens under the bar at the
-      right; right click: btop. Everything fits on the laptop's screen.
-- [ ] Real sensors: CPU temperature and frequency per the laptop's CPU
-      (compare with btop), GPU line (AMD shows load and VRAM; Intel only the
-      name), battery health and cycles (compare with `upower -i`).
-- [ ] Many cores (16+): the core bars wrap into rows.
-- [ ] `x` on an own process asks, `y` ends it; on a root process it says so.
-- [ ] Close the panel: `pgrep -f health-data` finds nothing.
+Tested on the laptop by command: every page opens, keys, page switch, hover
+card, ending a process, speed test start / stop, nothing keeps running after
+closing. To look at with mouse and eyes:
+
+- [ ] Click network, CPU, RAM, battery in the bar: the right page opens; the
+      same item again closes it. Right click: editor, btop, btop, quick panel.
+- [ ] Rest the mouse on each of them, move from one to the next: no flicker.
+- [ ] CPU: core bars move smoothly; temperature and clock match btop.
+- [ ] Network: speed test close to speedtest.net; Wi-Fi off = "Not connected".
+- [ ] Battery: plug in the charger: "Charging", watts, green line; after some
+      days the 7-day history fills up.
+- [ ] Storage: point at the ring: the list follows; plug in a USB stick: it
+      is listed below.
+- [ ] `x` on a program asks, y ends it; on a system process it says so.
+- [ ] A computer with 16+ cores or without a battery: layout still fine.
 
 ## Settings app (config/quickshell/apps/Settings, modules/settings)
 

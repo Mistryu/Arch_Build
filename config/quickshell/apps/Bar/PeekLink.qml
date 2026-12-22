@@ -9,7 +9,8 @@ import QtQuick
 Item {
     id: link
 
-    property var app: null          // Weather / ClockCard / Health (shell.qml)
+    property var app: null          // Weather / ClockCard / System (shell.qml)
+    property string page: ""       // the page to show, for an app with several (System)
     property bool hovered: false    // the mouse is on the bar item
     property var screen: null       // the bar's screen: the card opens there
     property bool blocked: false    // another card is open normally: no peek
@@ -17,7 +18,7 @@ Item {
     Timer {
         id: openWait
         interval: 400
-        onTriggered: if (link.hovered && link.app && !link.blocked) link.app.peekOpen(link.screen, link)
+        onTriggered: if (link.hovered && link.app && !link.blocked) link.app.peekOpen(link.screen, link, link.page)
     }
     Timer {
         id: closeWait

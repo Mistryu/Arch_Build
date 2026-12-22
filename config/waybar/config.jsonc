@@ -207,22 +207,23 @@
     "tooltip-format-ethernet": "{ifname}: {ipaddr}",
     "tooltip-format-disconnected": "Disconnected",
     "interval": 5,
-    "on-click": "uwsm app -- nm-connection-editor"
+    "on-click": "qs ipc call system toggle network || uwsm app -- nm-connection-editor",
+    "on-click-right": "uwsm app -- nm-connection-editor"
   },
 
-  // CPU and RAM in %. Left click: the health panel (config/quickshell/apps/Health),
+  // CPU and RAM in %. Left click: the system panel (config/quickshell/apps/System),
   // or btop when Quickshell isn't running; right click: always btop.
   "cpu": {
     "format": "\uf4bc {usage}%",                          // CPU chip (Nerd Font)
     "interval": 5,
-    "on-click": "qs ipc call health toggle || uwsm app -- kitty -e btop",
+    "on-click": "qs ipc call system toggle cpu || uwsm app -- kitty -e btop",
     "on-click-right": "uwsm app -- kitty -e btop"
   },
   "memory": {
     "format": "\uefc5 {percentage}%",                          // RAM stick (Nerd Font fa-memory)
     "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB",
     "interval": 5,
-    "on-click": "qs ipc call health toggle || uwsm app -- kitty -e btop",
+    "on-click": "qs ipc call system toggle memory || uwsm app -- kitty -e btop",
     "on-click-right": "uwsm app -- kitty -e btop"
   },
 
@@ -246,7 +247,8 @@
     "states": { "warning": 20, "critical": 10 },
     "tooltip-format": "{timeTo}",
     "interval": 10,
-    "on-click": "qs ipc call quickpanel open"              // battery and time left in its header
+    "on-click": "qs ipc call system toggle battery",
+    "on-click-right": "qs ipc call quickpanel open"
   },
 
   // Quick panel (config/quickshell/apps/QuickPanel): Wi-Fi, Bluetooth, sound,

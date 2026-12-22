@@ -1,6 +1,7 @@
 // Hover preview ("peek") of an app's card, for the Quickshell bar.
 //
-// Resting the mouse on the bar's weather, clock or CPU / RAM shows that app's
+// Resting the mouse on the bar's weather, clock, network, CPU, RAM or
+// battery shows that app's
 // card as a peek: no keyboard focus (typing still goes to your window), and
 // only the card itself takes clicks (everything else on the screen works as
 // usual). It closes when the mouse has left both the bar item and the card.
@@ -8,7 +9,8 @@
 // "pins" a peek: it becomes the normal card with keys, Esc closes it.
 //
 // Each app that can be peeked keeps one of these and offers
-//   peekOpen(screen, owner)   show the card as a peek (ignored when it is open normally)
+//   peekOpen(screen, owner, page)   show the card as a peek (ignored when it is open normally);
+//                             `page` only matters to an app with several (System)
 //   peekClose(owner)          close it, if it is still a peek opened by that owner
 // The bar side is apps/Bar/PeekLink.qml.
 import QtQuick

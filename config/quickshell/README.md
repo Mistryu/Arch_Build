@@ -15,7 +15,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Packages: last cheat sheet tab (`apps/Cheatsheet/PackagesView.qml` + `packages-data`) | SUPER+/, then the last tab | `pacman -Qi <name>`, `pacman -Qe`, `pacman -Qdt` |
 | Calendar: card + app (`apps/Clock/`) | click the clock in the bar (`qs ipc call calendar toggle`), then Enter or a day for the app (`qs ipc call calendar app`) | Waybar's calendar tooltip (hover the clock); the `.ics` files are plain text, `khal` reads the same folders |
 | Projector menu (`apps/Projector/`) | SUPER+SHIFT+P or the display key (`settingsctl projector`, which calls `qs ipc call projector toggle`) | a rofi list on the same key; `settingsctl projector extend` + `settingsctl keep`; `nwg-displays` |
-| Health panel (`apps/Health/`) | click CPU or RAM in the bar (`qs ipc call health toggle`) | btop (the same click without Quickshell, right click, SUPER+SHIFT+T) |
+| System panel (`apps/System/`) | SUPER+CTRL+M, or click network, CPU, RAM or battery in the bar (`qs ipc call system toggle <page>`) | btop (the CPU / RAM click without Quickshell, right click, SUPER+SHIFT+T) |
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
 | Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
@@ -36,7 +36,7 @@ Keys for the apps are in `config/hypr/bindings.lua`, like all keys.
 `apps/Bar/`: a Quickshell copy of the Waybar bar, with **real hover cards**
 (Waybar can only show tooltips). This bar is the **default**, Waybar the
 **fallback**; only one of the two runs. The hover cards are the Quickshell
-apps themselves (Weather, ClockCard, Health), shown without keyboard focus.
+apps themselves (Weather, ClockCard, System), shown without keyboard focus.
 
 ```bash
 settingsctl bar status        # which one is chosen, which one runs
@@ -60,8 +60,9 @@ and height from the settings, one bar per screen, windows kept clear of it.
 SUPER+SHIFT+SPACE hides / shows whichever bar runs. Change an item or a
 click in both files (`config.jsonc` and `apps/Bar/BarWindow.qml`).
 
-**Hover:** resting the mouse on the **clock**, the **weather** or **CPU /
-RAM** shows that app's card (calendar, forecast, health) as a *peek*:
+**Hover:** resting the mouse on the **clock**, the **weather**, **network**,
+**CPU**, **RAM** or **battery** shows its card (calendar, forecast, system
+panel) as a *peek*:
 it takes no keys (typing goes on in your window), only the card itself takes
 clicks, and it closes when the mouse has left the item and the card. A click
 on the item pins it (the normal card, with its keys). While a card is pinned
@@ -120,7 +121,7 @@ would compete).
 
 IPC `bar`: `toggle` (hide / show), `reload` (re-read `bar.json`; settingsctl
 calls it), `owns` (`true` while this bar is the bar), `refresh <item>`,
-`status` (what every item shows, as JSON), `peek weather|calendar|health|none`
+`status` (what every item shows, as JSON), `peek weather|calendar|system|none`
 (a hover card without a mouse, for checking).
 
 Not the same as Waybar (yet): Waybar's own tooltips for the tray icons are
@@ -242,7 +243,7 @@ through hyprsunset when there is none); sound (volume, output choice, mic: its
 icon mutes it, per-app volume); Wi-Fi networks (click to connect,
 password field); Bluetooth devices (connect, pair, search); what's playing
 (MPRIS); the latest notifications; tools (screenshot, colour picker,
-clipboard, theme menu, cheat sheet, health panel, screens / projector).
+clipboard, theme menu, cheat sheet, system panel, screens / projector).
 
 **Notifications:** swaync stays the only notification daemon.
 `NotifyWatch.qml` only *listens* on your session bus (`busctl --user
@@ -311,32 +312,50 @@ Keys: h / l (← →, j / k, Tab) choose, 1-5 pick directly, Enter apply,
 Esc / q close; while asking: y / Enter keep, n / Esc go back. IPC:
 `projector` (`toggle`, `open`, `close`, `status`, `press <key>`).
 
-## Health panel
+## System panel
 
-`apps/Health/`: a card under the bar at the right. Left: CPU (all cores
-together, one small bar per core, frequency, temperature), RAM and swap,
-disks (used / size, free), GPU, network speed per interface, battery (charge,
-power draw, health = what is left of its design capacity, cycles). Right:
-the busiest processes, sorted by CPU or memory. Header: uptime, load,
-number of processes. What a machine lacks (battery, a temperature sensor,
-GPU load on Intel or in a VM) is left out. With the Quickshell bar it also
-opens on hover over CPU / RAM (a peek, see "Bar"; the readings run then too).
+`apps/System/`: one card under the bar at the right with five pages. Every
+bar item opens its own page (network, CPU, RAM, battery); storage has no bar
+item and is one key away. `system-data` leaves out what a machine lacks
+(battery, fan, temperature sensor), and the panel hides it.
+
+| Page | Shows |
+|---|---|
+| CPU | total load, one moving bar per core (P = fast, E = efficient), last minute, temperature, clock, fan, load, top programs |
+| Memory | used / cache / free, last minute, swap, memory shortage, top programs |
+| Network | connection, receiving / sending now and in the last minute, response time, lost packets, addresses, speed test |
+| Battery | charge, time left, watts in or out, charge and power history (24 hours / 7 days), health, cycles |
+| Storage | used / free, a ring of what uses the space with the biggest items of each group, other disks |
 
 | File | What |
 |---|---|
-| `Health.qml` | the window, both columns, keys, IPC, ending a process |
-| `Meter.qml`, `Heading.qml` | a labelled bar; a section title |
-| `health-data` | Python: one JSON line per reading, from `/proc` and `/sys` (no packages, no root; `nvidia-smi` when installed) |
+| `System.qml` | the window, page row, keys, IPC, the running processes (readings, scan, speed test) |
+| `CpuPage.qml` ... `StoragePage.qml` | one page each |
+| `Hero.qml`, `Stats.qml`, `Meter.qml`, `Heading.qml` | the big number, a row of facts, a labelled bar, a section title |
+| `Chart.qml`, `Donut.qml`, `Programs.qml` | line chart (mouse = values at that moment), ring, program list |
+| `system-data` | Python: all numbers, from `/proc`, `/sys`, NetworkManager and UPower (no packages, no root) |
 
-**Light on resources:** `health-data 2` runs only while the panel is open
-(a reading every 2 s) and is stopped when it closes; nothing is measured in
-the background.
+**Light on resources:** `system-data live` runs only while the panel is open
+(a reading every second, details only for the shown page) and stops when it
+closes. The battery history is UPower's own record.
 
-Keys: j / k (↓ ↑) choose a process, g / G first / last, c / m sort by CPU /
-memory (Tab, h / l switch), x (Delete) end it, X force (SIGKILL), b btop,
-Esc / q close. Ending always asks first (y / Enter, n / Esc); only your own
-processes can be ended, for others it says to use a terminal. IPC: `health`
-(`toggle`, `open`, `close`, `status`, `press <key>`).
+**Programs:** all processes of one name are one row. Memory shared between
+processes is divided among them (PSS), so the numbers can be added up. Ending
+asks first; only your own programs can be ended.
+
+**What goes out to the internet:** while the *network* page is shown (also on
+hover), a ping every 2 seconds to 1.1.1.1 (Cloudflare). The speed test only
+runs when started; it exchanges zeros with speed.cloudflare.com for about 13
+seconds, which can be several 100 MB on a fast line: not for a phone hotspot.
+The last result is kept in `~/.local/state/system-panel/`.
+
+**Storage:** `du` over the system disk, at most every 10 minutes (r = now).
+File sizes are before btrfs compression, so the groups can add up to more than
+the used space. Snapshots need root to measure and are in "Other".
+
+Keys: see `docs/shortcuts.md`. IPC: `system` (`toggle <page>`, `open <page>`,
+`close`, `status`, `press <key>`; page = cpu, memory, network, battery,
+storage or "" for the last one).
 
 ## Weather
 

@@ -1,4 +1,4 @@
-// One line of the health panel: a label, a bar from 0 to 100 % and a value
+// One line of the system panel: a label, a bar from 0 to 100 % and a value
 // text. The bar turns yellow from `warn` % and red from `bad` %.
 import QtQuick
 import qs

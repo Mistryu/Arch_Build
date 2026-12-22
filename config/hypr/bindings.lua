@@ -129,6 +129,9 @@ end)
 bind("SUPER + Y", "Next layout for this workspace", hl.dsp.exec_cmd("$HOME/.local/bin/layoutctl cycle"))
 -- Quick panel (Quickshell): Wi-Fi, Bluetooth, sound, toggles, media, tools
 bind("SUPER + A", "Quick panel", hl.dsp.exec_cmd("qs ipc call quickpanel toggle"))
+-- System panel (Quickshell): CPU, memory, network, battery, storage; opens the
+-- page shown last, h / l or 1-5 change it. Fallback: btop (SUPER+SHIFT+T).
+bind("SUPER + CTRL + M", "System panel (CPU, memory, network, battery, storage)", hl.dsp.exec_cmd("qs ipc call system toggle ''"))
 -- Settings app (Quickshell; modules/settings): every setting in one place.
 -- Fallback without Quickshell: `settingsctl` in a terminal, or the config files.
 bind("SUPER + CTRL + S", "Settings", hl.dsp.exec_cmd("qs ipc call settings toggle"))
