@@ -86,7 +86,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+ESCAPE | Power menu (lock, sleep, log out, reboot, shut down) |
 | SUPER+CTRL+L | Lock now |
 | SUPER+I | Next keyboard layout (US ↔ PL) |
-| SUPER+SHIFT+SPACE | Hide / show the bar |
+| SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+S | Settings: every setting in one window (also the gear in the quick panel) |
 | SUPER+CTRL+SPACE | Wallpaper picker (← → / h l / j k choose, g G first / last, Enter apply, Esc / q close; first card: Select picture…) |
@@ -201,6 +201,9 @@ New windows open to the right / below (`force_split = 2`).
 | Projector menu without Quickshell (SUPER+SHIFT+P) | choose a layout, then "Go back / Keep" (Go back is first; no answer = back after 15 s) |
 
 ## Waybar clicks (config/waybar/config.jsonc)
+The Quickshell bar (`settingsctl bar quickshell`, config/quickshell/apps/Bar)
+has the same items and clicks; its hover differences are the last rows.
+
 | Item | Left click | Right click / scroll |
 |---|---|---|
 | Arch logo | App launcher | |
@@ -220,6 +223,8 @@ New windows open to the right / below (`force_split = 2`).
 | Red camera (only while in use) | Quick panel (names the app) | |
 | Battery (laptop) | Quick panel (battery, time left) | |
 | 󰚰 + number (only when updates wait; red = security fix) | Run the update (`sysup`) in kitty | Right: check again now |
+| Quickshell bar: rest the mouse on the clock / weather / CPU or RAM | Shows the calendar / forecast / health card (no keys; stays open while the mouse moves into the card; leaving both closes it) | A click pins it (then its keys work, Esc closes); scroll on the clock = months |
+| Quickshell bar: other items | Same clicks as above; hover = small tooltip | Tray: left = open, middle = second action, right = menu, wheel = scroll |
 
 ---
 

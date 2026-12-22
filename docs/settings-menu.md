@@ -86,9 +86,10 @@ touchpad switches, scroll speed.
 | Interface font, size | JetBrains Mono Nerd Font 10 | keys `look.font_family`, `look.font_size` (`themectl look`) |
 | Terminal font size, transparency | 11, solid | keys `kitty.font_size`, `kitty.opacity` |
 | Icons (dark / light themes) | breeze-dark / breeze | keys `look.icons_dark`, `look.icons_light` |
-| Bar position | top | key `bar.position` (top / bottom; left needs its own layout) |
-| Bar height | 30 px | key `bar.height` |
-| Bar design, bar items | B "underline" | Edit file: `config/waybar/style.css`, `config.jsonc` |
+| Bar program | Quickshell | key `bar.app` (waybar / quickshell); `settingsctl bar quickshell \| waybar \| status` does the same in a terminal. Only one bar runs; Waybar comes back by itself when Quickshell fails (`config/quickshell/apps/Bar`) |
+| Bar position | top | key `bar.position` (top / bottom; left needs its own layout); both bars |
+| Bar height | 30 px | key `bar.height`; both bars |
+| Bar design, bar items | B "underline" | Edit file: `config/waybar/style.css`, `config.jsonc` (the Quickshell bar copies them in `config/quickshell/apps/Bar/BarWindow.qml`) |
 
 ## Workspace & Windows
 

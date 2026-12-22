@@ -29,6 +29,10 @@ Plasma later needs no other step.
 | Passwords (Secret Service) | KWallet and gnome-keyring would both claim it | KWallet off (`kwalletrc`); gnome-keyring in both, so Wi-Fi, Brave and git passwords are the same |
 | Qt theme (`QT_QPA_PLATFORMTHEME=qt6ct`), cursor variables | would override Plasma's | already only in `config/uwsm/env`, which Plasma doesn't read |
 
+Waybar has a second drop-in, `bar-choice.conf` (modules/settings: Waybar or
+the Quickshell bar). systemd checks `hyprland-only.conf`'s condition first,
+so in Plasma Waybar stays off without asking Quickshell.
+
 Still shared on purpose: default apps (`mimeapps.list`), Dolphin's settings,
 the update timer (`sysup-check.timer`), the keyring, NetworkManager and
 Bluetooth pairings.

@@ -139,6 +139,20 @@ server Hyprland's own `hl` types. Kitty config from its own repo.
 ## 12. Later
 Open: yazi as file picker
 (AUR, later), a spare laptop key (e.g. Copilot) for SUPER+ALT combos.
+Still open from the baseline / all-Quickshell plan: one command that switches
+every job at once (bar done, below; menus rofi <-> Quickshell, notifications
+swaync <-> Quickshell to come).
+
+Done 2026-12-22: **Quickshell bar** (`config/quickshell/apps/Bar`), the
+bar part of the "baseline vs all-Quickshell" switch. Every Waybar item, in
+the same order, with the same clicks and scripts, plus real hover cards
+(calendar on the clock, forecast on the weather, health on CPU / RAM; small
+tooltips elsewhere). `settingsctl bar quickshell | waybar | status`
+(also Settings > Appearance > Bar program). The Quickshell bar is the default
+(decided 2026-12-22); Waybar is the fallback and starts by itself whenever the Quickshell bar is missing, crashed or broken
+(`modules/settings/waybar.service.d`, `OnFailure=` / `ExecStartPost=` in
+`quickshell.service`). Hardware checks: `docs/real-machine-tests.md`
+("Quickshell bar").
 
 Done 2026-11-15 (laptop and screens; most of it still needs the checks in
 `docs/real-machine-tests.md`): **laptop power** (`modules/power/`,

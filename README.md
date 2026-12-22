@@ -15,11 +15,11 @@ Arch_Build/
 │   ├── hypr/                 Hyprland (Lua): hyprland.lua loads one file per topic;
 │   │                         all keybindings live here (bindings.lua);
 │   │                         local.lua = per-machine overrides, not in git
-│   ├── waybar/               The bar
+│   ├── waybar/               The fallback bar (the default is the Quickshell bar: settingsctl bar)
 │   ├── rofi/                 Launcher settings
 │   ├── nvim/                 LazyVim (Neovim) config + plugin lock file
 │   ├── kitty/                Terminal (colours from the theme)
-│   └── quickshell/           Own non-critical apps (settings, quick panel, cheat sheet, clock, weather, wallpaper picker...), each with a fallback
+│   └── quickshell/           Own non-critical apps (settings, quick panel, cheat sheet, clock, weather, wallpaper picker, optional bar...), each with a fallback
 ├── modules/                  One folder per feature: its scripts, configs, README
 │   ├── clipboard/            History (cliphist), picker (SUPER+CTRL+V)
 │   ├── default-apps/         Which app opens which file type; terminal for terminal apps

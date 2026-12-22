@@ -349,6 +349,61 @@ The VM has no Wi-Fi, Bluetooth, backlight or battery: these parts are untested.
       once-a-minute look still catches it.
 - [ ] Two batteries (some ThinkPads): `powerctl percent` matches the bar.
 
+## Quickshell bar (config/quickshell/apps/Bar), the default bar
+
+Tested in the VM (2026-12-22, one virtual screen, no battery / Bluetooth /
+camera): the switch both ways, one bar layer (`quickshell-bar`) and its
+reserved space, position / height from the settings, hide / show, the data
+of every item (`qs ipc call bar status`), refresh from the scripts, peeks by
+IPC, the fallbacks (crash, broken config, Quickshell stopped). Not testable
+there: the mouse (the VM could not move it for the test, so hover was never
+seen), anything on screen (no screenshots in the VM), and the hardware below.
+Back to Waybar at any time: `settingsctl bar waybar` (also from CTRL+ALT+F3).
+
+- [ ] Fresh install: after the first login the Quickshell bar is there (the
+      default), Waybar is off (`settingsctl bar status`: chosen quickshell
+      (the default), running quickshell).
+- [ ] Fallback: `pkill -9 quickshell`: Waybar appears within a second, the
+      Quickshell bar takes over again when it restarts.
+
+- [ ] Looks like Waybar: same height, icons, colours, the line under the bar,
+      the active workspace underlined; text not cut, vertically centred.
+      Switch themes (SUPER+CTRL+SHIFT+SPACE): the bar recolours.
+- [ ] **Hover cards:** rest the mouse on the clock, the weather, CPU, RAM:
+      the card appears after a moment, typing still goes to the window,
+      moving into the card keeps it, leaving both closes it. Clicking the
+      item pins it (keys work, Esc closes). Moving quickly along the bar opens
+      nothing. A pinned card blocks new peeks.
+- [ ] Clock: scroll while the card is open changes the month (direction
+      right?); right click time <-> date.
+- [ ] Tooltips on the other items appear under the bar and go away.
+- [ ] Workspaces: click switches; numbers 6+ appear while used; active one
+      underlined per screen.
+- [ ] Tray drawer: hover the arrow, icons slide out; left / right / middle
+      click on nm-applet and blueman (menus open in the right place); the
+      drawer stays open while a tray menu is open? (note if it closes).
+- [ ] Speaker / mic: scroll changes volume in 5 % steps (touchpad too: not
+      too fast), right click mutes (orange), left opens Settings > Sound.
+- [ ] **Battery:** icon and % match `upower -i`, charging icon, orange at
+      20 %, red at 10 %, tooltip "time left / until full"; click opens the
+      quick panel.
+- [ ] **Bluetooth:** hidden without an adapter, icon for off / on /
+      connected, tooltip names the connected devices.
+- [ ] **Wi-Fi:** signal icon changes with strength; tooltip SSID, %, GHz,
+      address; Ethernet shows its icon instead.
+- [ ] Privacy: a call / screen share shows the red mic / screen icon with
+      the app names; the camera icon while an app uses it.
+- [ ] **Multi-monitor:** one bar on every screen (`hyprctl layers -j`:
+      one `quickshell-bar` per monitor), each with its own workspaces;
+      hovering on the second screen opens the card on that screen; plug /
+      unplug a screen: bars come and go, no orphan card stays open.
+- [ ] **HiDPI / scale 1.25-2:** bar height, icons and the cards look sharp
+      and in place; tray icons sharp.
+- [ ] Fullscreen (SUPER+F) covers the bar, like Waybar.
+- [ ] Login with the Quickshell bar chosen: no Waybar flash (or a short one),
+      `systemctl --user --failed` empty, `diagnose` happy.
+- [ ] CPU / RAM percentages roughly match Waybar / btop.
+
 ## Health panel (config/quickshell/apps/Health)
 
 - [ ] Click CPU or RAM in the bar: the panel opens under the bar at the

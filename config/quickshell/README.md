@@ -17,6 +17,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Projector menu (`apps/Projector/`) | SUPER+SHIFT+P or the display key (`settingsctl projector`, which calls `qs ipc call projector toggle`) | a rofi list on the same key; `settingsctl projector extend` + `settingsctl keep`; `nwg-displays` |
 | Health panel (`apps/Health/`) | click CPU or RAM in the bar (`qs ipc call health toggle`) | btop (the same click without Quickshell, right click, SUPER+SHIFT+T) |
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
+| Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
 ## Layout
 
@@ -24,11 +25,107 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 |---|---|
 | `shell.qml` | entry point: loads every app |
 | `Theme.qml` | colours of the active theme (`Theme.accent`, ...), from `~/.local/state/theme/current/quickshell.json` (modules/theme); `themectl` tells it to reload on every switch (`qs ipc call theme reload`) |
-| `common/` | pieces shared by several apps: the carousel of slanted cards (`CoverFlow`, `CoverSlot`, `CoverStage`); `ScrollFade` (a list fades at its top / bottom edge where more can be scrolled to: `ScrollFade { target: list; color: <colour behind the list> }`) |
+| `common/` | pieces shared by several apps: the carousel of slanted cards (`CoverFlow`, `CoverSlot`, `CoverStage`); `ScrollFade` (a list fades at its top / bottom edge where more can be scrolled to: `ScrollFade { target: list; color: <colour behind the list> }`); `Peek` (an app's card as a hover preview from the bar) |
 | `apps/<Name>/` | one folder per app; each has an `IpcHandler` so a Hyprland key can open it |
 | `systemd/quickshell.service` | runs one Quickshell in the background (linked into `~/.config/systemd/user/`, enabled by `install-config.sh`) |
 
 Keys for the apps are in `config/hypr/bindings.lua`, like all keys.
+
+## Bar
+
+`apps/Bar/`: a Quickshell copy of the Waybar bar, with **real hover cards**
+(Waybar can only show tooltips). This bar is the **default**, Waybar the
+**fallback**; only one of the two runs. The hover cards are the Quickshell
+apps themselves (Weather, ClockCard, Health), shown without keyboard focus.
+
+```bash
+settingsctl bar status        # which one is chosen, which one runs
+settingsctl bar quickshell    # the Quickshell bar (the default): forgets a "waybar" choice
+settingsctl bar waybar        # Waybar instead; kept for the next logins
+```
+
+Also Settings > Appearance > Bar program. The choice is the setting
+`bar.app`, saved by `settingsctl` (`modules/settings`) in
+`~/.config/arch-build/settings.json` and written out as
+`~/.config/arch-build/overrides/bar.json` (with the bar's position and
+height), which the bar reads.
+
+**Same as Waybar:** every item of `config/waybar/config.jsonc` in the same
+order, the same clicks / right clicks / scrolling (the bar runs the
+command lines written there, as they are), the same scripts for the data
+(`stay-awake`, `night-light`, `modectl`, `sysup`, `privacy`, `swaync-client
+-swb`, the weather app's data), the same look (design B: thin line, the
+active workspace underlined, theme colours that follow `themectl`), position
+and height from the settings, one bar per screen, windows kept clear of it.
+SUPER+SHIFT+SPACE hides / shows whichever bar runs. Change an item or a
+click in both files (`config.jsonc` and `apps/Bar/BarWindow.qml`).
+
+**Hover:** resting the mouse on the **clock**, the **weather** or **CPU /
+RAM** shows that app's card (calendar, forecast, health) as a *peek*:
+it takes no keys (typing goes on in your window), only the card itself takes
+clicks, and it closes when the mouse has left the item and the card. A click
+on the item pins it (the normal card, with its keys). While a card is pinned
+no peek opens over it. Scrolling over the clock while its card is open
+changes the month (like Waybar's calendar tooltip). The other items show a
+small tooltip (Waybar's text). The tray hides in a drawer like Waybar's: hover
+the arrow.
+
+**One bar, never none:**
+
+| Situation | What happens |
+|---|---|
+| `settingsctl bar quickshell` | the bar appears and stops `waybar.service` once its window is there; if it does not answer within 8 s the choice goes back to Waybar |
+| Login, Quickshell chosen | `waybar.service` asks the bar (`qs ipc call bar owns`) for up to 15 s and only stays away when it answers |
+| Quickshell crashes | `quickshell.service` starts Waybar (`OnFailure=`) and restarts itself; the bar stops Waybar again when it is back |
+| Quickshell's config does not load (e.g. after an update), Quickshell missing | Waybar starts (its start check sees no answer, a failed or restarting Quickshell, or no `qs`) |
+| Quickshell restarted by hand | its start asks systemd to start Waybar too, which stays away once the bar answers |
+| KDE Plasma | neither runs (`modules/plasma`: Hyprland-only drop-ins) |
+
+The Waybar side is a drop-in, `modules/settings/waybar.service.d/bar-choice.conf`
+(linked into `~/.config/systemd/user/` by `install-config.sh`).
+
+**Getting Waybar back by hand** (from a terminal, or a text console:
+CTRL+ALT+F3, log in; Hyprland keeps running on its own console):
+
+```bash
+settingsctl bar waybar                    # the normal way, works from a text console too
+# without settingsctl: the file says which bar; remove it and start Waybar
+rm ~/.config/arch-build/overrides/bar.json && systemctl --user start waybar
+```
+
+(The second way lasts until `settingsctl` writes the file again; run
+`settingsctl bar waybar` once it works.) Back to the desktop: CTRL+ALT+F1
+or F2.
+
+**Refreshing:** scripts tell Waybar with a signal (`pkill -RTMIN+N waybar`)
+and this bar with `qs ipc call bar refresh <item>`, on the same line
+(`stay-awake`, `night-light`, `modectl`, `sysup`). Clock, workspaces,
+sound, network, Bluetooth, battery and tray follow Quickshell's services
+at once; CPU / RAM are read every 5 s, the camera every 5 s, the rest every
+minute or ten (Waybar's intervals). Nothing runs while Waybar is chosen.
+
+**Light:** while Waybar is chosen the bar has no windows and runs no
+scripts; it does not even start Quickshell's tray service (two tray hosts
+would compete).
+
+| File | What |
+|---|---|
+| `Bar.qml` | the choice (`bar.json`), the data of every item, IPC |
+| `BarWindow.qml` | one bar on one screen: the items, their clicks |
+| `Chip.qml` | one item: text, hover colour, clicks, wheel, tooltip, hover card |
+| `PeekLink.qml` | opens / closes an app's card as a peek (with `common/Peek.qml`) |
+| `ScriptStatus.qml` | runs one of Waybar's JSON scripts (text, class, tooltip) |
+| `Workspaces.qml` | workspace numbers (1-5 always, more while they exist) |
+| `Tray.qml` | the tray drawer |
+
+IPC `bar`: `toggle` (hide / show), `reload` (re-read `bar.json`; settingsctl
+calls it), `owns` (`true` while this bar is the bar), `refresh <item>`,
+`status` (what every item shows, as JSON), `peek weather|calendar|health|none`
+(a hover card without a mouse, for checking).
+
+Not the same as Waybar (yet): Waybar's own tooltips for the tray icons are
+not shown; the network tooltip asks NetworkManager (`nmcli`) when it opens.
+Untested on real hardware: `docs/real-machine-tests.md` ("Quickshell bar").
 
 ## Wallpaper picker and theme menu (the carousel)
 
@@ -222,7 +319,8 @@ disks (used / size, free), GPU, network speed per interface, battery (charge,
 power draw, health = what is left of its design capacity, cycles). Right:
 the busiest processes, sorted by CPU or memory. Header: uptime, load,
 number of processes. What a machine lacks (battery, a temperature sensor,
-GPU load on Intel or in a VM) is left out.
+GPU load on Intel or in a VM) is left out. With the Quickshell bar it also
+opens on hover over CPU / RAM (a peek, see "Bar"; the readings run then too).
 
 | File | What |
 |---|---|
