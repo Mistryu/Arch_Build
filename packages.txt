@@ -151,6 +151,7 @@ wireplumber             # PipeWire's manager: picks devices, routes sound
 pipewire-pulse          # lets PulseAudio apps (most apps) play through PipeWire
 pipewire-alsa           # lets old ALSA apps play through PipeWire
 pipewire-jack           # lets JACK (pro audio) apps use PipeWire
+rtkit                   # gives PipeWire real-time priority: no crackling sound when the CPU is busy
 pavucontrol             # [user] mixer; fallback when Quickshell isn't running (Settings > Sound replaces it)
 playerctl               # media keys (earbuds) for any player
 
