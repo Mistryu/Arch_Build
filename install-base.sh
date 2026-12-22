@@ -60,7 +60,8 @@ step() { printf '\n\e[1;35m==> %s\e[0m\n' "$*"; }
 # Run a command that changes the system, or only print it in --dry-run.
 run() {
     if $DRY_RUN; then
-        printf '   [dry-run] %s\n' "$*"
+        # stderr, so a caller's `>/dev/null` does not hide this line
+        printf '   [dry-run] %s\n' "$*" >&2
     else
         "$@"
     fi
@@ -78,7 +79,9 @@ list_entries() {
 
 # Enable (and start) a system service unless it is already enabled.
 enable_service() {
-    local unit="$1" now="${2---now}"   # pass "" to enable without starting
+    # $2 is the flag for systemctl: left out = "--now" (also start it);
+    # pass "" to only enable (sddm starts at the next boot).
+    local unit="$1" now="${2-"--now"}"
     if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
         ok "$unit already enabled"
     else

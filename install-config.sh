@@ -21,7 +21,9 @@
 #    enabled (starts with every graphical session) and started now.
 #
 #  Safe to re-run: links that are already right are skipped.
-#  A log of each run is written to ~/.local/state/arch-build/.
+#  A log of each run is written to ~/.local/state/arch-build/. --dry-run
+#  changes no config or system file, but it still creates that folder and a
+#  log file (the log is how you read back what it printed).
 # =============================================================================
 
 set -euo pipefail
@@ -32,7 +34,10 @@ PKG_FILE="$SCRIPT_DIR/packages.txt"
 # =============================================================================
 #  The link list: one line per config, "repo path|target".
 #  Folder link when everything in the folder is config; file links when the
-#  app also writes state or temp files next to its config.
+#  app also writes state or temp files next to its config. Exception: the
+#  module folders weather, wallpaper and lock are linked whole, because their
+#  scripts read config files that sit next to them; their README and scripts
+#  then show up in ~/.config too (harmless).
 #  Each module of docs/config-roadmap.md adds its line here.
 # =============================================================================
 LINKS=(
@@ -49,7 +54,8 @@ LINKS=(
     "config/nvim|$HOME/.config/nvim"
     # folder: only config (colours are included from ~/.local/state/theme)
     "config/kitty|$HOME/.config/kitty"
-    # folder: only QML (Quickshell apps); its service file is linked separately
+    # folder: the Quickshell apps (QML, plus small helper scripts some apps ship);
+    # its service file is linked separately
     "config/quickshell|$HOME/.config/quickshell"
     "config/quickshell/systemd/quickshell.service|$HOME/.config/systemd/user/quickshell.service"
 
@@ -198,7 +204,8 @@ step() { printf '\n\e[1;35m==> %s\e[0m\n' "$*"; }
 # Run a command that changes the system, or only print it in --dry-run.
 run() {
     if $DRY_RUN; then
-        printf '   [dry-run] %s\n' "$*"
+        # stderr, so a caller's `>/dev/null` does not hide this line
+        printf '   [dry-run] %s\n' "$*" >&2
     else
         "$@"
     fi
@@ -412,7 +419,9 @@ step "Done"
 # Wallpapers and login backgrounds are never in the repo (pictures and videos
 # are often not ours to publish, and they are big; .gitignore blocks them).
 # The folders are made empty here; the files come from the user.
-for d in "$HOME/Pictures/Wallpapers" "$HOME/Pictures/Live_wallpepers"; do
+# Pictures folder: the one xdg-user-dirs knows (it may be translated), else ~/Pictures.
+pics=$(xdg-user-dir PICTURES 2>/dev/null) || pics=$HOME/Pictures
+for d in "$pics/Wallpapers" "$pics/Live_wallpepers"; do
     run mkdir -p "$d"
     if [[ -z $(find "$d" -maxdepth 1 -type f -print -quit 2>/dev/null) ]]; then
         warn "$d is empty: download your own wallpapers / videos into it (they are not in the repo)"
