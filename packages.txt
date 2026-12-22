@@ -311,5 +311,6 @@ konsole                 # [user] Plasma's terminal; also a spare terminal if kit
 # #############################################################################
 @stage apps             # desktop apps, installed in a later stage
 # #############################################################################
+telegram-desktop        # [user] Telegram messenger; official repo, so no Flatpak needed
 flatpak                 # [user] Flathub, for apps not in the repos (Discord, Spotify...)
                         # moved out of base 2026-10-27: unused there, ~100 MB of deps

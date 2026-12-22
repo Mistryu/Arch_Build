@@ -25,7 +25,7 @@ KDE's default Compress / Extract entries in Dolphin.
 - `timeshift` (snapshot decision still open)
 
 **Flatpak (as on Debian)**
-- Discord, Spotify, Steam, Heroic, Prism Launcher, Telegram, Firefox (maybe not: Brave decided)
+- Discord, Spotify, Steam, Heroic, Prism Launcher, ~~Telegram~~ (done: official `telegram-desktop`), Firefox (maybe not: Brave decided)
 - Zotero, Zoom (also Flatpak on Flathub) (check)
 - Wireshark: official `wireshark-qt` instead (check)
 - Signal: official `signal-desktop` (check)
