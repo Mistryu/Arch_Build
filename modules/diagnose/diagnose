@@ -5,7 +5,7 @@
 #   diagnose             problems and warnings, one summary line per section
 #   diagnose -v          also every check that passed
 #   diagnose <section>   only: session units services quickshell packages
-#                        links portals disk    (several can be named)
+#                        links portals disk keys    (several can be named)
 #
 # It changes NOTHING: it only asks (systemctl, hyprctl, pacman -Q, readlink,
 # df), never uses sudo, and never goes online.
@@ -23,7 +23,7 @@ for arg in "$@"; do
     case $arg in
         -v|--verbose) VERBOSE=true ;;
         -h|--help)    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        session|units|services|quickshell|packages|links|portals|disk) SECTIONS+=("$arg") ;;
+        session|units|services|quickshell|packages|links|portals|disk|keys) SECTIONS+=("$arg") ;;
         *) echo "diagnose: unknown argument: $arg (see diagnose --help)" >&2; exit 2 ;;
     esac
 done
@@ -305,6 +305,68 @@ check_disk() {
 
 
 # =============================================================================
+#  Keys: used twice? In the manual (docs/shortcuts.md)?
+# =============================================================================
+# Compares the shortcuts Hyprland has now with the manual's first column.
+# Prints "twice|...", "missing|..." (not in the manual), "gone|..." (only in the
+# manual), then "count|N". Number keys, arrows, mouse and Fn keys are written as
+# groups in the manual ("1..0", "or arrows"): only checked for double use.
+compare_keys() {
+    python3 -I -c '
+import collections, json, re, sys
+MODS = ((64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT"))
+NAMES = [n for _, n in MODS]
+ALIAS = {"/": "SLASH", "`": "GRAVE", ",": "COMMA"}
+def combo(mods, key):
+    return "+".join([n for n in NAMES if n in mods] + [ALIAS.get(key.upper(), key.upper())])
+def grouped(name):
+    return re.search(r"(^|\+)(CODE:.*|MOUSE.*|XF86.*|LEFT|RIGHT|UP|DOWN|GRAVE)$", name)
+used = collections.defaultdict(list)
+for b in json.load(sys.stdin):
+    mods = [n for v, n in MODS if b["modmask"] & v]
+    name = combo(mods, b["key"] or "code:%s" % b["keycode"])
+    used[(b["submap"], name, b["release"], b["longPress"])].append(b["description"] or "no description")
+for (_, name, *_), what in used.items():
+    # On purpose: ALT+TAB switches the window and then raises it.
+    if len([w for w in what if w != "Raise window"]) > 1:
+        print("twice|%s: %s" % (name, " / ".join(what)))
+manual = set()
+for line in open(sys.argv[1], encoding="utf-8"):
+    if not line.startswith("|"):
+        continue
+    for token in re.findall(r"(?:(?:SUPER|CTRL|ALT|SHIFT)\+)+[^\s|]+|^ PRINT\b", line.split("|")[1]):
+        *mods, key = token.strip().split("+")
+        # "h/j/k/l" stands for four keys; "/" alone is a key.
+        for k in key.split("/") if len(key) > 1 else [key]:
+            manual.add(combo(mods, k.strip("`") or "`"))
+now = {name: what[0] for (_, name, *_), what in used.items()}
+for name, what in now.items():
+    if name not in manual and not grouped(name):
+        print("missing|%s (%s)" % (name, what))
+for name in sorted(manual):
+    if name.startswith("SUPER") and name not in now and re.search(r"\+([A-Z]|SPACE|RETURN|TAB|ESCAPE|PRINT|COMMA|SLASH)$", name):
+        print("gone|" + name)
+print("count|%d" % len(now))' "$REPO/docs/shortcuts.md"
+}
+check_keys() {
+    section "Keys"
+    local binds out kind text twice=0 differs=0
+    if ! binds=$(timeout 5 hyprctl binds -j 2>/dev/null) || ! out=$(compare_keys <<<"$binds"); then
+        warn "can't read the shortcuts (only works inside Hyprland)"; return
+    fi
+    while IFS='|' read -r kind text; do
+        case $kind in
+            twice)   twice=1;   bad  "used twice: $text" ;;
+            missing) differs=1; warn "not in the manual (docs/shortcuts.md): $text" ;;
+            gone)    differs=1; warn "in the manual, but not a shortcut any more: $text" ;;
+            count)   (( twice ))   || ok "$text shortcuts, none used twice"
+                     (( differs )) || ok "the manual (docs/shortcuts.md) lists them all" ;;
+        esac
+    done <<<"$out"
+}
+
+
+# =============================================================================
 [[ -r $INSTALLER && -r $PKG_FILE ]] || { echo "diagnose: can't find the repo (looked in $REPO)" >&2; exit 2; }
 wanted session    && check_session
 wanted units      && check_units
@@ -314,6 +376,7 @@ wanted packages   && check_packages
 wanted links      && check_links
 wanted portals    && check_portals
 wanted disk       && check_disk
+wanted keys       && check_keys
 end_section
 
 printf '\n'

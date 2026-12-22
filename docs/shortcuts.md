@@ -6,7 +6,8 @@ page there, named by the part before ":" ("## Vim: Neovim ..." = Vim), each
 "### " a box, each table row a key. Keep descriptions short. Page order and
 pages left out of the cheat sheet: top of Cheatsheet.qml.
 
-**Rule:** whenever a module adds or changes a key, it's updated here too.
+**Rule:** whenever a module adds or changes a key, it's updated here too
+(`diagnose keys` finds what was forgotten, and keys used twice).
 The source of truth stays in the config (named under each heading); this
 page is the learning copy.
 
@@ -75,7 +76,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+G | Make / undo a group |
 | SUPER+ALT+G | Take window out of the group |
 | SUPER+ALT+h/j/k/l or arrows | Move window into the group in that direction |
-| SUPER+ALT+TAB / +SHIFT | Next / previous tab |
+| SUPER+ALT+TAB / SUPER+ALT+SHIFT+TAB | Next / previous tab |
 | SUPER+CTRL+LEFT / RIGHT | Previous / next tab |
 | SUPER+ALT+scroll | Next / previous tab |
 | SUPER+ALT+1..5 | Tab 1–5 |

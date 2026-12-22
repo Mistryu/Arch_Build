@@ -20,6 +20,7 @@ diagnose links disk   # only some sections
 | `links` | every entry of `LINKS` in `install-config.sh`: linked to the repo, dead, replaced by a real file, missing; dead links in `~/.local/bin` and `~/.config/systemd/user` |
 | `portals` | the three portal packages, the portal service on the session bus, `XDG_CURRENT_DESKTOP` |
 | `disk` | `/`, `/home`, `/boot`, the runtime folder: warning from 85 % full, problem from 95 % |
+| `keys` | no Hyprland shortcut is used twice; every shortcut is in `docs/shortcuts.md`, and none there that no longer exists |
 
 Output: `✓` fine, `!` warning (worth knowing, not broken), `✗` problem, with
 the command to look closer. Colours only on a terminal (`NO_COLOR=1` turns
