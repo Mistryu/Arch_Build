@@ -46,6 +46,9 @@ load_settings() {
     # so a changed setting needs no restart.
     # shellcheck source=/dev/null
     [[ -r $f ]] && source "$f"
+    # "Low" must come before "critical", or the low warning is never shown
+    # (the critical check runs first). Set wrong way round: low = critical + 5.
+    (( low > critical )) || low=$(( critical + 5 ))
     return 0
 }
 
@@ -218,14 +221,14 @@ idle() {
     [[ -z $only || $only == "$(power_source)" ]] || return 0
     case $step in
         dim)        # screen to the minimum, keyboard light off; remembered for undim
-            brightnessctl -q -s set 10 >/dev/null 2>&1
-            brightnessctl -q -sd rgb:kbd_backlight set 0 >/dev/null 2>&1
+            brightnessctl -q -s set 10% >/dev/null 2>&1
+            brightnessctl -q -sd '*::kbd_backlight' set 0 >/dev/null 2>&1
             : > "$dim_mark" ;;
         undim)      # only when `dim` really ran: restoring twice would bring back an old brightness
             [[ -e $dim_mark ]] || return 0
             rm -f "$dim_mark"
             brightnessctl -q -r >/dev/null 2>&1
-            brightnessctl -q -rd rgb:kbd_backlight >/dev/null 2>&1 ;;
+            brightnessctl -q -rd '*::kbd_backlight' >/dev/null 2>&1 ;;
         screen-off) hyprctl dispatch 'hl.dsp.dpms({action = "off"})' >/dev/null ;;
         screen-on)  hyprctl dispatch 'hl.dsp.dpms({action = "on"})' >/dev/null ;;
         suspend)    systemctl suspend ;;      # hypridle locks first (before_sleep_cmd)

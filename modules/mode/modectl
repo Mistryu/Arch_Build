@@ -79,7 +79,7 @@ set_mode() {
     esac
     power "$(mode_profile)"
     pkill -RTMIN+"$SIGNAL" waybar 2>/dev/null || true
-    notify-send -t 1500 -h string:x-canonical-private-synchronous:mode \
+    notify-send -e -t 1500 -h string:x-canonical-private-synchronous:mode \
         "$title" "$msg" || true
 }
 
