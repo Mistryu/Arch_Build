@@ -6,4 +6,5 @@ Text {
     color: Theme.muted
     font.family: Theme.font; font.pixelSize: 11; font.bold: true
     font.capitalization: Font.AllUppercase
+    textFormat: Text.PlainText   // may hold a player name an app chose ("Playing · <name>")
 }

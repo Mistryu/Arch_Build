@@ -349,6 +349,7 @@ Scope {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: row.modelData.name
+                            textFormat: Text.PlainText   // process names are chosen by the program
                             color: row.modelData.mine ? Theme.foreground : Theme.muted
                             font.family: Theme.font; font.pixelSize: 12
                         }
@@ -386,6 +387,7 @@ Scope {
             Text {
                 anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 12 }
                 elide: Text.ElideRight
+                textFormat: Text.PlainText   // contains a process name
                 text: hp.ask ? (hp.ask.force ? "Kill " : "End ") + hp.ask.name + " (" + hp.ask.pid + ")?"
                                + (hp.ask.force ? " It gets no chance to save." : " It is asked to close; unsaved work may be lost.")
                                + "     y / Enter yes     n / Esc no"

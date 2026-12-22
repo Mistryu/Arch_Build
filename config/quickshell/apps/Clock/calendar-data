@@ -35,6 +35,22 @@ MAX_REPEATS = 5000                        # steps of one repeating event
 WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
 
+def local_zone():
+    """This machine's time zone WITH its summer-time rules. (datetime's own
+    astimezone() gives only today's fixed offset: a repeating 10:00 event from
+    January would then show at 11:00 in July.)"""
+    try:
+        if os.environ.get("TZ"):                        # set by hand: it wins, as everywhere
+            return ZoneInfo(os.environ["TZ"].lstrip(":"))
+        with open("/etc/localtime", "rb") as f:
+            return ZoneInfo.from_file(f, key="localtime")
+    except Exception:
+        return datetime.now().astimezone().tzinfo       # fixed offset: better than nothing
+
+
+LOCAL_ZONE = local_zone()
+
+
 # --- reading iCalendar ---------------------------------------------------------
 def unfold(text):
     """Lines of an .ics file; a line starting with a space continues the one before."""
@@ -83,8 +99,8 @@ def parse_time(value, params):
         try:
             return stamp.replace(tzinfo=ZoneInfo(params["TZID"]))
         except Exception:
-            pass                      # unknown zone name: treat as local time
-    return stamp.astimezone()         # "floating" time = this machine's time
+            pass                      # unknown name (e.g. Outlook's "W. Europe Standard Time"): local time
+    return stamp.replace(tzinfo=LOCAL_ZONE)   # "floating" time = this machine's time
 
 
 def parse_duration(value):
@@ -327,7 +343,7 @@ def add_event(ev, first_day, last_day, moved, cal, is_local, out):
 # --- add / delete (calendars/local/ only) ----------------------------------------
 def escape(text):
     text = " ".join(text.split())                 # one line, no control characters
-    return re.sub(r"([\;,])", r"\\\1", text)[:300]
+    return re.sub(r"([\\;,])", r"\\\1", text)[:300]   # backslash too: "C:\new" must not read back as a line break
 
 
 def fold(line):

@@ -35,6 +35,7 @@ Block {
             Text {
                 width: parent.width
                 text: sec.player ? (sec.player.trackTitle || "Unknown") : ""
+                textFormat: Text.PlainText   // set by web pages / apps: never as HTML
                 elide: Text.ElideRight
                 color: Theme.foreground
                 font.family: Theme.font; font.pixelSize: 13; font.bold: true
@@ -42,6 +43,7 @@ Block {
             Text {
                 width: parent.width
                 text: sec.player ? sec.player.trackArtist : ""
+                textFormat: Text.PlainText   // set by web pages / apps: never as HTML
                 elide: Text.ElideRight
                 color: Theme.muted
                 font.family: Theme.font; font.pixelSize: 12

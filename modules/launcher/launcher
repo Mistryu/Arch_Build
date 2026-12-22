@@ -26,13 +26,18 @@ bin="$HOME/.local/bin"
 
 # --- App launcher ----------------------------------------------------------
 apps() {
-    exec rofi -show drun -run-command "$self run {cmd}" \
+    # ":" is glued to {cmd} on purpose: rofi splits this line like a shell,
+    # where a word starting with "#" is a comment. "#foo" alone would vanish
+    # (the clipboard prefix); ":#foo" is one plain word. `run` drops the ":".
+    exec rofi -show drun -run-command "$self run :{cmd}" \
         -theme-str 'entry { placeholder: "Search   (= calc   @ windows   # clipboard   > actions)"; }'
 }
 
 # --- Prefix dispatcher ------------------------------------------------------
 # Called by rofi with the typed command (or the chosen app's Exec line).
 run() {
+    [[ ${1:-} == :* ]] && set -- "${1#:}" "${@:2}"   # the marker from apps()
+    [[ -n ${1:-} ]] || shift                          # an Exec line starting with a space
     local text="$*" mode=""
     case $text in
         =*)   mode=calc ;;

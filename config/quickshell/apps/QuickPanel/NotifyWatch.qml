@@ -127,7 +127,9 @@ Scope {
             // (hints arrive as { name: { type, data } })
             const hints = d[6] || {}
             const hint = k => hints[k] ? hints[k].data : undefined
-            if (d[0] === "OSD" || hint("x-canonical-private-synchronous") || hint("transient")) return
+            // (Not "x-canonical-private-synchronous": battery and screen messages use
+            // it only to replace their previous one, and they are news.)
+            if (d[0] === "OSD" || hint("transient")) return
             const it = { id: 0, app: plain(d[0]), summary: plain(d[3]), body: plain(d[4]), time: new Date(),
                          entry: String(hint("desktop-entry") || ""), sender: m.sender }
             const old = d[1] ? items.find(x => x.id === d[1]) : null
