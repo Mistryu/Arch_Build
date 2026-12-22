@@ -24,6 +24,9 @@ end
 local function bind(keys, description, action, flags)
     flags = flags or {}
     flags.description = description
+    -- Also while the built-in keyboard is off (touch.lua): other keyboards
+    -- keep every shortcut.
+    flags.submap_universal = true
     hl.bind(keys, action, flags)
 end
 
@@ -187,6 +190,8 @@ bind("SUPER + mouse_up",     "Previous workspace",       hl.dsp.focus({ workspac
 -- windows; go to one, or drag / Shift+h j k l a window to another workspace.
 -- E as in "everything" (SUPER+TAB and SUPER+W were taken). Fallback without
 -- Quickshell: SUPER+TAB, SUPER+1..0, the window switcher (SUPER+CTRL+W).
+-- Touch mode by hand (modules/touch); folding the screen over does the same.
+bind("SUPER + CTRL + T",     "Touch mode on / off", hl.dsp.exec_cmd("$HOME/.local/bin/touchctl toggle"))
 bind("SUPER + E",            "Overview (all workspaces)", hl.dsp.exec_cmd("qs ipc call overview toggle"))
 
 -- Scratchpad: a hidden workspace that slides over the current one.

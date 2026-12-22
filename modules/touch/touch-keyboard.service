@@ -1,0 +1,12 @@
+# The on-screen keyboard. Not enabled: `touchctl` starts it with touch mode
+# and stops it afterwards.
+[Unit]
+Description=On-screen keyboard for touch mode (squeekboard)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# Dark or light like the active theme (modules/theme).
+ExecStart=/bin/sh -c 'grep -q "\\"mode\\": *\\"light\\"" "%h/.local/state/theme/current/quickshell.json" || export GTK_THEME=Adwaita:dark; exec squeekboard'
+Restart=on-failure
+RestartSec=1

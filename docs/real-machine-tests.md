@@ -435,6 +435,23 @@ Tested by command with simulated devices, and reading a real stick. By hand:
 - [ ] USB keyboard, mouse, headset: a notice that says what it is.
 - [ ] SD card, USB hub, dock: nothing announced twice; after sleep no new notes.
 
+## Touch mode (modules/touch)
+
+Tested by command: the state changes, the way back (every start key, too
+short, too few keys, an extra key), a blocked and an unblocked keyboard, the
+swipes with simulated touches, and the look. By hand:
+
+- [ ] SUPER+CTRL+T: everything bigger, dock at the bottom; again: back.
+- [ ] Tap every dock button; "Hold: close" does nothing on a short tap.
+- [ ] The five swipes (docs/shortcuts.md), and that normal use never sets one off.
+- [ ] Fold the screen over: touch mode starts, keyboard and touchpad are off
+      (at which angle?). Unfold: everything back.
+- [ ] Folded: hold Esc + Backspace + Space for 2 s: laptop mode.
+- [ ] On-screen keyboard: comes by itself in Brave, kitty and the launcher; types ą ę with PL.
+- [ ] Rotate: touches still land under the finger in all four positions.
+- [ ] Lock while folded: unfolding lets you type the password.
+- [ ] Pen (none yet): hover, tap, pressure, side buttons, palm on the screen.
+
 ## Settings app (config/quickshell/apps/Settings, modules/settings)
 
 Tested in the VM: every page opens, search, keys, Apply / Cancel / default

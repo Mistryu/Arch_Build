@@ -30,3 +30,7 @@ pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
 if os.getenv("XDG_RUNTIME_DIR") then
     pcall(dofile, os.getenv("XDG_RUNTIME_DIR") .. "/hypr-mode.lua")
 end
+
+-- Touch mode (modules/touch, SUPER+CTRL+T or folding the screen over). After
+-- everything else, because it makes the screen's scale bigger for a while.
+require("touch")

@@ -122,6 +122,9 @@ LINKS=(
     # idle steps by power source; its service (enabled below)
     "modules/power/powerctl|$HOME/.local/bin/powerctl"
     "modules/power/power-watch.service|$HOME/.config/systemd/user/power-watch.service"
+    # touch: touch mode; its service runs only while the mode is on (touchctl)
+    "modules/touch/touchctl|$HOME/.local/bin/touchctl"
+    "modules/touch/touch-keyboard.service|$HOME/.config/systemd/user/touch-keyboard.service"
     # devices: notice USB sticks, disks, phones and offer what to do; its service
     "modules/devices/devicectl|$HOME/.local/bin/devicectl"
     "modules/devices/device-watch.service|$HOME/.config/systemd/user/device-watch.service"

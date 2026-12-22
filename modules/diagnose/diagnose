@@ -323,6 +323,10 @@ def grouped(name):
     return re.search(r"(^|\+)(CODE:.*|MOUSE.*|XF86.*|LEFT|RIGHT|UP|DOWN|GRAVE)$", name)
 used = collections.defaultdict(list)
 for b in json.load(sys.stdin):
+    # Not shortcuts to compare: keys of a submap (the way back from tablet
+    # mode, config/hypr/touch.lua) and switches (screen folded over).
+    if b["submap"] or b["key"].startswith("switch:"):
+        continue
     mods = [n for v, n in MODS if b["modmask"] & v]
     name = combo(mods, b["key"] or "code:%s" % b["keycode"])
     used[(b["submap"], name, b["release"], b["longPress"])].append(b["description"] or "no description")

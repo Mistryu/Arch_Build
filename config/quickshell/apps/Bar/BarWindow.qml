@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs
+import qs.common
 
 PanelWindow {
     id: win
@@ -39,6 +40,18 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right }
         y: win.top ? 0 : 2
         height: parent.height - 2
+
+        // Touch mode: pull down from the bar (up, when it is at the bottom).
+        // Right half: quick panel. Left half: notifications.
+        Swipe {
+            enabled: TouchMode.on
+            acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
+            function pull() {
+                win.bar.run(from.x > strip.width / 2 ? "qs ipc call quickpanel toggle" : "swaync-client -t -sw")
+            }
+            onDown: if (win.top) pull()
+            onUp: if (!win.top) pull()
+        }
 
         // ---- Left: launcher, workspaces -----------------------------------
         Row {

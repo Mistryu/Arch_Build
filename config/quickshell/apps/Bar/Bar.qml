@@ -55,7 +55,10 @@ Scope {
     property var cfg: null
     readonly property bool chosen: cfg !== null && (cfg.app ?? "quickshell") === "quickshell"
     readonly property string position: cfg && cfg.position === "bottom" ? "bottom" : "top"
-    readonly property int size: cfg && cfg.height > 0 ? cfg.height : 30
+    readonly property int size: {
+        const h = cfg && cfg.height > 0 ? cfg.height : 30
+        return TouchMode.on ? Math.max(h, 40) : h       // touch mode: easier to hit
+    }
     property bool hidden: false                     // SUPER+SHIFT+SPACE
     readonly property bool shown: chosen && !hidden
     property int windows: 0                         // bar windows that exist (one per screen)

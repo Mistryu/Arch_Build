@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# touchctl: touch mode by hand. Part of modules/touch (README.md).
+#
+#   touchctl toggle          touch mode on / off (SUPER+CTRL+T)
+#   touchctl on | laptop     touch mode on | everything back to normal
+#   touchctl keys [on|off]   built-in keyboard + touchpad while in touch mode
+#   touchctl rotate          turn the picture a quarter turn
+#   touchctl osk             show / hide the on-screen keyboard
+#   touchctl status          print the state
+#   touchctl sync            (touch.lua calls this after each change)
+#
+# The mode itself lives in config/hypr/touch.lua; this script passes the
+# request on and looks after the on-screen keyboard (squeekboard).
+set -euo pipefail
+
+file="${XDG_RUNTIME_DIR:?}/hypr-touch"
+unit=touch-keyboard.service
+osk=(busctl --user --timeout=2 call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b)
+
+get() { sed -n "s/^$1=//p" "$file" 2>/dev/null || true; }
+lua() { hyprctl eval "$1" >/dev/null; }
+
+sync_osk() {
+    local auto=false
+    if [[ $(get touch) != on ]]; then
+        systemctl --user stop "$unit" 2>/dev/null || true
+        return
+    fi
+    if ! command -v squeekboard >/dev/null; then
+        notify-send -e "Touch mode" "No on-screen keyboard: install squeekboard" || true
+        return
+    fi
+    # By itself (a text field is touched) only while the real keyboard is off;
+    # with the real one at hand it would just be in the way.
+    [[ $(get keyboard) == off ]] && auto=true
+    gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled "$auto"
+    # Its layouts: the same two as config/hypr/input.lua.
+    gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'us'), ('xkb', 'pl')]"
+    systemctl --user start "$unit"
+}
+
+case ${1:-} in
+    toggle)  lua 'touch.toggle()' ;;
+    on)      lua 'touch.on()' ;;
+    laptop)  lua 'touch.laptop()' ;;
+    rotate)  lua 'touch.rotate()' ;;
+    keys)
+        case ${2:-} in
+            on|off) lua "touch.keyboard('$2')" ;;
+            "")     lua 'touch.keyboard()' ;;
+            *)      echo "touchctl keys [on|off]" >&2; exit 1 ;;
+        esac ;;
+    osk)
+        if [[ $(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) == "b true" ]]
+        then "${osk[@]}" false; else "${osk[@]}" true; fi ;;
+    sync)
+        timeout 2 qs ipc call touchmode reload >/dev/null 2>&1 || true
+        sync_osk
+        if [[ $(get touch) != on ]]; then msg="Laptop mode"
+        elif [[ $(get keyboard) == off ]]; then msg="Touch mode, keyboard off"
+        else msg="Touch mode"; fi
+        notify-send -e -t 2000 -h string:x-canonical-private-synchronous:touch "$msg" || true ;;
+    status)  if [[ -s $file ]]; then cat "$file"; else echo "touch=off"; fi ;;
+    *)       sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

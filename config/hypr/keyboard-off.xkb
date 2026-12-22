@@ -1,0 +1,22 @@
+// A keyboard layout with (almost) no keys: the built-in keyboard gets it while
+// the laptop is folded into a tablet (touch.lua), so keys pressed by your legs
+// do nothing, not even Ctrl or Shift. Only the three keys of the way back exist.
+xkb_keymap {
+    xkb_keycodes "off" {
+        minimum = 8;
+        maximum = 255;
+        <ESC>  = 9;
+        <BKSP> = 22;
+        <SPCE> = 65;
+    };
+    xkb_types "off" {
+        type "ONE_LEVEL" { modifiers = none; level_name[Level1] = "Any"; };
+    };
+    xkb_compatibility "off" { };
+    xkb_symbols "off" {
+        name[Group1] = "Keyboard off";
+        key <ESC>  { type = "ONE_LEVEL", [ Escape ] };
+        key <BKSP> { type = "ONE_LEVEL", [ BackSpace ] };
+        key <SPCE> { type = "ONE_LEVEL", [ space ] };
+    };
+};

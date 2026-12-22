@@ -91,6 +91,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (j k choose, Enter / l apply, Esc / h / q cancel) |
 | SUPER+CTRL+M | System panel: CPU, memory, network, battery, storage (opens the page shown last) |
+| SUPER+CTRL+T | Touch mode on / off (see Touch mode) |
 | SUPER+CTRL+S | Settings: every setting in one window (also the gear in the quick panel) |
 | SUPER+CTRL+SPACE | Wallpaper picker (← → / h l / j k choose, g G first / last, Enter apply, Esc / q close; first card: Select picture…) |
 | SUPER+CTRL+SHIFT+SPACE | Theme menu (same keys as the wallpaper picker) |
@@ -186,6 +187,22 @@ New windows open to the right / below (`force_split = 2`).
 | Enter | Finish typing; then j / k (g / G) move, Enter opens the page with the shortcut marked |
 | / or Backspace | Edit the search again |
 | Esc | Clear the search |
+
+### Touch mode (SUPER+CTRL+T, or fold the screen over)
+| Finger | Action |
+|---|---|
+| Swipe in from the left / right edge | Previous / next workspace |
+| Swipe left / right on the dock | Next / previous workspace |
+| Swipe up from the dock | Overview |
+| Pull down from the bar, right half | Quick panel |
+| Pull down from the bar, left half | Notifications |
+| Dock: Hold: close | Close the window (hold until it is red) |
+| Dock: Keys on / off | Built-in keyboard and touchpad |
+| Dock: Laptop | Back to normal |
+
+**Stuck with the keyboard off?** Hold Esc, Backspace and Space together for
+2 seconds, with no other key down: back to laptop mode. Unfolding the screen
+turns the keyboard on too.
 
 ### Screenshots
 | Keys | Action |
