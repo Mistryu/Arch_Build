@@ -1,0 +1,17 @@
+/* rofi for short, fixed lists (power menu, "No / Yes" questions, the screens
+   list): no search box. Used with `rofi -config ~/.config/rofi/menu.rasi`.
+   Without an `entry` widget rofi ignores typing, so plain letters are free
+   for Vim keys: j / k = down / up, l = choose, h / q = cancel.
+   Long lists (apps, clipboard, windows, wallpapers) keep config.rasi. */
+@import "~/.config/rofi/config.rasi"
+
+configuration {
+    kb-row-down:     "Down,Control+n,Control+j,j";
+    kb-row-up:       "Up,Control+p,Control+k,k";
+    kb-accept-entry: "Control+m,Return,KP_Enter,l";
+    kb-cancel:       "Escape,Control+g,Control+bracketleft,h,q";
+}
+
+@theme "~/.config/rofi/theme.rasi"
+
+inputbar { children: [ prompt ]; }

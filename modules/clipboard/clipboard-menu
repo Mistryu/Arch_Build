@@ -4,6 +4,7 @@
 #
 #   clipboard-menu         open the picker
 #   clipboard-menu filter TEXT   open it with TEXT already typed (launcher prefix "#")
+#   clipboard-menu clear   "Clear clipboard history?" No / Yes, then the list again
 #   clipboard-menu rows    internal: called by rofi (script mode)
 set -euo pipefail
 
@@ -19,9 +20,17 @@ clipboard() {
                     element-icon { size: 1.8em; }'
 }
 
+# "No" first: Enter by mistake deletes nothing.
+clear_all() {
+    local answer
+    answer=$(printf 'No\nYes\n' | rofi -config "$HOME/.config/rofi/menu.rasi" -dmenu -no-custom \
+        -p "Clear clipboard history?" -l 2) || true
+    if [[ $answer == Yes ]]; then cliphist wipe; rm -f "$XDG_RUNTIME_DIR/cliphist-thumbs"/*
+    else clipboard; fi
+}
+
 # Called by rofi (script mode). ROFI_RETV: 0 = first call, 1 = entry chosen,
 # 3 = Delete pressed, 10 = Alt+Delete. ROFI_INFO = the entry's cliphist id
-# (or "clear-yes"/"clear-no" in the confirm list).
 clipboard_rows() {
     # Image previews: decoded into a RAM-only folder (gone at logout), only
     # readable by me.
@@ -29,18 +38,13 @@ clipboard_rows() {
     mkdir -p -m 700 "$thumbs"
 
     case "${ROFI_RETV:-0}" in
-        1)  case "${ROFI_INFO:-}" in
-                clear-yes) cliphist wipe; rm -f "$thumbs"/*; exit 0 ;;   # no output = rofi closes
-                clear-no)  ;;                                            # back to the list
-                *)  # Copy it back, then paste with Ctrl+V (Ctrl+Shift+V in kitty).
-                    cliphist decode "$ROFI_INFO" | wl-copy >/dev/null 2>&1; exit 0 ;;
-            esac ;;
+        1)  # Copy it back, then paste with Ctrl+V (Ctrl+Shift+V in kitty).
+            cliphist decode "$ROFI_INFO" | wl-copy >/dev/null 2>&1; exit 0 ;;
         3)  printf '%s\t\n' "$ROFI_INFO" | cliphist delete
             rm -f "$thumbs/$ROFI_INFO".* ;;
-        10) printf '\0prompt\x1fClear clipboard history?\n'
-            printf '\0message\x1f \n'
-            printf 'No\0info\x1fclear-no\n'          # "No" first: Enter by mistake does nothing
-            printf 'Yes\0info\x1fclear-yes\n'
+        10) # No output = rofi closes. The question is its own small menu (no
+            # search box), opened a moment later: this window must be gone first.
+            setsid -f sh -c 'sleep 0.2; exec "$1" clear' sh "$0" >/dev/null 2>&1
             exit 0 ;;
     esac
 

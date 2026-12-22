@@ -15,6 +15,7 @@ trial as the Display page (trial.py), and a kept one is saved the same way.
 """
 import html
 import json
+import os
 import re
 import subprocess
 
@@ -153,7 +154,7 @@ def status():
 def rofi(prompt, entries):
     """The chosen entry, or "" (Esc, or rofi is missing)."""
     try:
-        r = subprocess.run(["rofi", "-dmenu", "-i", "-no-custom", "-p", prompt, "-l", str(len(entries))],
+        r = subprocess.run(["rofi", "-config", os.path.expanduser("~/.config/rofi/menu.rasi"), "-dmenu", "-no-custom", "-p", prompt, "-l", str(len(entries))],
                            input="\n".join(entries), capture_output=True, text=True)
     except OSError:
         return ""
