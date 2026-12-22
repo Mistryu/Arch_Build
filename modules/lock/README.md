@@ -43,30 +43,12 @@ power menu → Suspend: they all run `loginctl lock-session` → hypridle's
 `lock_cmd`. hypridle also locks **before every suspend** (`before_sleep_cmd`),
 so the machine never wakes up unlocked.
 
-## Security decisions
+## Security notes
 
-- **Background is a wallpaper, not a desktop screenshot**: a blurred
-  screenshot still hints at what's open. It's the current desktop wallpaper
-  (`~/.local/state/wallpaper/current`, modules/wallpaper), blurred and
-  darkened. Colours come from the active theme (`source =` the file
-  themectl generates, modules/theme).
-- **Testing the look without typing the password:** `pkill -USR1 hyprlock`
-  unlocks (hyprlock's documented signal). It takes a second to exit.
-- **Grace only on the idle lock.** A manual lock means "I'm leaving now".
-- **`misc:allow_session_lock_restore` stays `false`** (Hyprland's default).
-  While locked, Hyprland refuses any second lock client. With `true`, after a
-  hyprlock crash any program running as you could connect as a "new lock
-  screen" and unlock without a password.
-
-## If hyprlock crashes
-
-The session **stays locked**: Hyprland shows its "lockscreen app died" screen.
-To get back in (the password is still needed, on the console):
-
-1. Ctrl+Alt+F3, log in.
-2. `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'`
-   (if that doesn't help: `killall -9 hyprlock`, then run it again)
-3. Ctrl+D to log out of the console, Ctrl+Alt+F1 or F2 back to Hyprland.
+The reasons behind the lock screen's security choices, and how to get back
+in if hyprlock crashes, are kept in the private security repo (the project
+rule: nothing security-related in this one). In short: a crashed lock
+screen leaves the session **locked**, never open.
 
 ## Check / debug
 

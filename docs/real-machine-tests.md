@@ -10,6 +10,50 @@ laptop; anything that fails becomes a fix in its module.
       applied. One cursor, no second "X".
 - [ ] `hyprctl configerrors` empty; `systemctl --user --failed` empty.
 
+## Boot and hibernation (decided 2026-12-22: Limine, hibernation wanted)
+
+Set up in the Arch install itself, before this repo: Limine as the boot
+loader, and swap at least as big as the RAM (swap partition or swap file on
+btrfs) with the `resume` hook / kernel parameter, so the laptop can hibernate.
+
+- [ ] Limine boots the system; a kernel update (`sysup`) still boots after
+      the next reboot.
+- [ ] `systemctl hibernate`: the laptop turns off; on power-on it comes back
+      **locked**, with the open apps.
+- [ ] `busctl call org.freedesktop.login1 /org/freedesktop/login1
+      org.freedesktop.login1.Manager CanHibernate` says "yes"; the settings
+      app's Power page then offers Hibernate (critical battery action too).
+- [ ] Critical battery action = hibernate: works with a nearly empty battery
+      (`POWERCTL_DRY_RUN=1` first, see modules/power).
+
+## Never seen on screen (VM, 2026-11/12): first look on the laptop
+
+Everything below was built and checked by scripts only. Most items have a
+detailed test in the sections further down; these are the ones that don't.
+
+- [ ] Settings app (SUPER+CTRL+S): look and navigation (h j k l), Apply /
+      Cancel, the "keep these settings?" countdown (keep once, let it
+      revert once), pickers, keyboard layouts, Sound page.
+- [ ] Weather card (click the weather): closes when you click elsewhere;
+      a second click on the weather closes it.
+- [ ] Calendar card (click the clock) and the calendar app: month / week /
+      agenda, add and delete an event.
+- [ ] Cheat sheet key search: SUPER+/, then / and type.
+- [ ] `diagnose` in a terminal: nothing red.
+- [ ] Launcher prefix `#` (clipboard): SUPER+SPACE, type `#` and a word,
+      Enter: the clipboard menu opens, filtered (was broken, fixed 2026-11-19).
+- [ ] Battery / screen notifications also appear in the quick panel list;
+      layout (SUPER+Y) and mode popups do not.
+- [ ] SUPER+Y cycles layouts; on a scratchpad workspace it says it can't.
+- [ ] PRINT region: satty opens; Ctrl+S saves to ~/Pictures/Screenshots.
+- [ ] Theme menu: switch theme twice; every app follows, nothing half-themed.
+- [ ] Clipboard with images after more than 15 copies: old thumbnails gone
+      (`ls $XDG_RUNTIME_DIR/cliphist-thumbs`).
+- [ ] Waybar camera item while a camera app is open.
+- [ ] Projector menu: Laptop only -> keep -> External only -> keep, and
+      back (was refused before 2026-11-19).
+- [ ] SUPER+T on a scaled screen (scale > 1): the floating window fits.
+
 ## Lock and idle (modules/lock), security-relevant
 
 - [ ] Lock fallback: `systemctl --user stop hypridle`, then SUPER+CTRL+L
