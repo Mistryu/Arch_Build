@@ -223,6 +223,7 @@ aur:brave-bin           # [user] (decided) Brave: maintained by Brave Software, 
 @stage config           # installed by install-config.sh (stage 2)
 # #############################################################################
 #  See docs/config-roadmap.md for the order of the config work.
+iio-sensor-proxy        # which way up the laptop is held, for touch mode (modules/touch)
 squeekboard             # on-screen keyboard for touch mode (modules/touch)
 wev                     # [user] shows key names / codes, for writing keybindings
 libvips                 # vipsthumbnail: wallpaper picker thumbnails (modules/wallpaper)

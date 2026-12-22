@@ -451,6 +451,11 @@ swipes with simulated touches, and the look. By hand:
       nothing? Then HP cuts the keyboard in hardware: say so in the README.
 - [ ] Settings, quick panel, calendar with the on-screen keyboard open: both visible.
 - [ ] On-screen keyboard: comes by itself in Brave, kitty and the launcher; types ą ę with PL.
+- [ ] After `sensor-firmware install` and a full shutdown: `touch-sensors --once`
+      shows a hinge angle and HasAccelerometer true; also after sleep.
+- [ ] Turn the laptop in touch mode: the picture follows the right way round
+      (wrong way: swap 1 and 3 in TURN, modules/touch/touch-sensors).
+- [ ] Dock "Turn: auto" locks and unlocks it.
 - [ ] Rotate: touches still land under the finger in all four positions.
 - [ ] Lock while folded: unfolding lets you type the password.
 - [ ] Pen (none yet): hover, tap, pressure, side buttons, palm on the screen.

@@ -25,11 +25,12 @@ local SUBMAP   = "tablet"
 --   keyboard  on / off: the built-in keyboard and touchpad
 --   auto      on: folding started touch mode, so unfolding ends it
 --   rotate    0-3: quarter turns of the picture
+--   lock      on: the picture stays as it is when the laptop is turned
 --   base      the screen's scale before touch mode
 --   session   which Hyprland wrote it: a file left by an earlier one (log out
 --             and in again quickly, a crash) is ignored
 local session = os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""
-local state = { session = "", touch = "off", folded = "off", keyboard = "on", auto = "off", rotate = "0", base = "" }
+local state = { session = "", touch = "off", folded = "off", keyboard = "on", auto = "off", rotate = "0", lock = "off", base = "" }
 local fresh = {}
 for k, v in pairs(state) do fresh[k] = v end
 local f = io.open(file, "r")
@@ -53,7 +54,7 @@ local function write()
     state.session = session
     local out = io.open(file, "w")
     if not out then return end
-    for _, k in ipairs({ "session", "touch", "folded", "keyboard", "auto", "rotate", "base" }) do
+    for _, k in ipairs({ "session", "touch", "folded", "keyboard", "auto", "rotate", "lock", "base" }) do
         out:write(k, "=", state[k], "\n")
     end
     out:close()
@@ -76,7 +77,7 @@ local function save()
         local m = builtin_screen()
         state.base = m and tostring(m.scale) or ""
     elseif state.touch == "off" then
-        state.base, state.rotate, state.keyboard, state.auto = "", "0", "on", "off"
+        state.base, state.rotate, state.lock, state.keyboard, state.auto = "", "0", "off", "on", "off"
     end
     write()
     if state.keyboard == "on" then unblock() end
@@ -99,15 +100,30 @@ end
 function touch.rotate(v)
     if state.touch ~= "on" then return end
     state.rotate = tostring((v or (tonumber(state.rotate) + 1)) % 4)
+    state.lock = "on"                          -- turned by hand: leave it like that
     save()
 end
+function touch.autorotate()
+    if state.touch ~= "on" then return end
+    state.lock = state.lock == "on" and "off" or "on"
+    save()
+end
+-- The laptop was turned (touch-sensors.service).
+function touch.turned(v)
+    if state.touch ~= "on" or state.lock == "on" or state.rotate == tostring(v) then return end
+    state.rotate = tostring(v)
+    save()
+end
+-- Both can come twice: from the switch and from touch-sensors.service.
 function touch.fold()
+    if state.folded == "on" then return end
     state.folded = "on"
     if state.touch ~= "on" then state.touch = "on"; state.auto = "on" end
     state.keyboard = "off"
     save()
 end
 function touch.unfold()
+    if state.folded == "off" and state.keyboard == "on" then return end
     state.folded = "off"
     state.keyboard = "on"
     state.rotate = "0"

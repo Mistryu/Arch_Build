@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# sensor-firmware: install HP's firmware for the motion sensors (README.md).
+#
+#   sensor-firmware check     download from HP and verify, change nothing
+#   sensor-firmware install   the same, then copy it into place (asks for sudo)
+#   sensor-firmware remove    take it out again
+#
+# Without it the sensor chip rejects Intel's general firmware ("ISH loader:
+# cmd 2 failed 10") and there is no accelerometer and no hinge sensor. The
+# file is loaded into the chip's memory at every start, not burned into it:
+# remove it, shut down, and everything is as before.
+#
+# Only for the boards HP lists for this package (sp156899.cva).
+set -euo pipefail
+
+URL=https://ftp.hp.com/pub/softpaq/sp156501-157000/sp156899.exe
+URL_SHA=946f7a4a53b46415e39941f77d5719cb11962138fa4e3c585e71fec2a91999b6      # published by HP in the .cva
+MEMBER=Driver/IshHeciExtensionTemplate/FWImage/0003/ishS_SI_5.8.0.7718.bin
+BIN_SHA=2d9f9bd732bfc80208b50645ff9fc6fdc1b046be71f7d4780ea6858d1676c759
+BOARDS=" 8D9F 8DA0 8DA1 "
+
+die() { echo "sensor-firmware: $*" >&2; exit 1; }
+dmi() { cat "/sys/class/dmi/id/$1"; }
+crc() { python3 -I -c 'import sys, zlib; print("%08x" % zlib.crc32(sys.argv[1].encode()))' "$1"; }
+
+[[ $(dmi sys_vendor) == HP && $BOARDS == *" $(dmi board_name) "* ]] ||
+    die "not for this computer (board $(dmi board_name); HP lists:$BOARDS)"
+# The kernel looks for a file named after the model before the general ones.
+# This exact name is in no package, so updates never touch it.
+target=/usr/lib/firmware/intel/ish/ish_lnlm_$(crc "$(dmi sys_vendor)")_$(crc "$(dmi product_family)")_$(crc "$(dmi product_name)").bin
+
+fetch() {
+    tmp=$(mktemp -d); trap 'rm -rf -- "${tmp:?}"' EXIT
+    echo "Downloading from HP..."
+    curl -fL --proto '=https' --max-time 120 -sS -o "$tmp/hp.exe" "$URL"
+    echo "$URL_SHA  $tmp/hp.exe" | sha256sum -c --quiet || die "the download is not the file HP published"
+    # Unpacked as an archive; nothing in it is run.
+    7z e -y -o"$tmp/out" "$tmp/hp.exe" "$MEMBER" >/dev/null
+    bin=$tmp/out/$(basename "$MEMBER")
+    echo "$BIN_SHA  $bin" | sha256sum -c --quiet || die "unexpected firmware file"
+    echo "Verified: $(basename "$MEMBER")"
+}
+
+case ${1:-} in
+    check)   fetch; echo "Would install it as $target" ;;
+    install) fetch
+             [[ ! -e $target ]] || cmp -s "$bin" "$target" || die "$target exists and is different: look at it first"
+             sudo install -Dm644 "$bin" "$target"
+             echo "Installed: $target"
+             echo "Now shut down completely (not restart), then start again." ;;
+    remove)  [[ -e $target ]] || die "not installed"
+             echo "$BIN_SHA  $target" | sha256sum -c --quiet || die "$target is not this script's file: left alone"
+             sudo rm -- "$target"; echo "Removed. Shut down completely, then start again." ;;
+    *)       sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

@@ -4,7 +4,8 @@
 #   touchctl toggle          touch mode on / off (SUPER+CTRL+T)
 #   touchctl on | laptop     touch mode on | everything back to normal
 #   touchctl keys [on|off]   built-in keyboard + touchpad while in touch mode
-#   touchctl rotate          turn the picture a quarter turn
+#   touchctl rotate          turn the picture a quarter turn, and leave it so
+#   touchctl auto            turn by itself with the laptop: on / off
 #   touchctl osk             show / hide the on-screen keyboard
 #   touchctl status          print the state
 #   touchctl sync            (touch.lua calls this after each change)
@@ -40,11 +41,29 @@ sync_osk() {
     systemctl --user start "$unit" 9>&-
 }
 
+# Say what changed. Not for every turn of the picture: that is easy to see.
+announce() {
+    local now seen="$XDG_RUNTIME_DIR/touchctl.seen" title text=""
+    now="$(get touch) $(get keyboard)"
+    [[ $(cat "$seen" 2>/dev/null || echo "off on") != "$now" ]] || return 0
+    echo "$now" > "$seen"
+    case $now in
+        "on off") title="Touch mode: keyboard off"
+                  text=$'Swipe up from the dock: overview\nSwipe from the side: other workspace\nBack: unfold, or the dock\'s Laptop button' ;;
+        "on "*)   title="Touch mode on"
+                  text=$'Swipe up from the dock: overview\nSwipe from the side: other workspace\nBack: the dock\'s Laptop button' ;;
+        *)        title="Laptop mode"; text="Keyboard and touchpad are on" ;;
+    esac
+    notify-send -e -a "Touch mode" -i input-tablet -t 5000 \
+        -h string:x-canonical-private-synchronous:touch "$title" "$text" || true
+}
+
 case ${1:-} in
     toggle)  lua 'touch.toggle()' ;;
     on)      lua 'touch.on()' ;;
     laptop)  lua 'touch.laptop()' ;;
     rotate)  lua 'touch.rotate()' ;;
+    auto)    lua 'touch.autorotate()' ;;
     keys)
         case ${2:-} in
             on|off) lua "touch.keyboard('$2')" ;;
@@ -60,10 +79,7 @@ case ${1:-} in
         exec 9>"$XDG_RUNTIME_DIR/touchctl.lock"; flock -w 10 9 || exit 1
         timeout 2 qs ipc call touchmode reload >/dev/null 2>&1 || true
         sync_osk
-        if [[ $(get touch) != on ]]; then msg="Laptop mode"
-        elif [[ $(get keyboard) == off ]]; then msg="Touch mode, keyboard off"
-        else msg="Touch mode"; fi
-        notify-send -e -t 2000 -h string:x-canonical-private-synchronous:touch "$msg" || true ;;
+        announce ;;
     status)  if [[ -s $file ]]; then cat "$file"; else echo "touch=off"; fi ;;
-    *)       sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    *)       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

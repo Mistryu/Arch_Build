@@ -126,6 +126,8 @@ LINKS=(
     "modules/power/power-watch.service|$HOME/.config/systemd/user/power-watch.service"
     # touch: touch mode; its service runs only while the mode is on (touchctl)
     "modules/touch/touchctl|$HOME/.local/bin/touchctl"
+    "modules/touch/touch-sensors|$HOME/.local/bin/touch-sensors"
+    "modules/touch/touch-sensors.service|$HOME/.config/systemd/user/touch-sensors.service"
     "modules/touch/touch-keyboard.service|$HOME/.config/systemd/user/touch-keyboard.service"
     # devices: notice USB sticks, disks, phones and offer what to do; its service
     "modules/devices/devicectl|$HOME/.local/bin/devicectl"
@@ -187,6 +189,7 @@ USER_UNITS=(
     hyprsunset.service    # night light schedule (modules/night-light)
     quickshell.service    # own panels / apps (config/quickshell)
     power-watch.service   # battery warnings + power profile by charger (modules/power); ends at once without a battery
+    touch-sensors.service # notices folding and turning the laptop, for touch mode (modules/touch)
     device-watch.service  # new USB sticks, disks, phones: what to do with them (modules/devices)
     sysup-check.timer # counts waiting updates for the bar (modules/updates)
 )

@@ -13,6 +13,7 @@ Singleton {
     property var s: ({})
     readonly property bool on: s.touch === "on"
     readonly property bool keysOff: on && s.keyboard === "off"
+    readonly property bool turnLocked: s.lock === "on"
     readonly property bool folded: on && s.folded === "on"
 
     // Where panels open. In touch mode not above everything ("overlay"), but

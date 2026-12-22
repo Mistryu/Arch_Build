@@ -33,6 +33,7 @@ Scope {
         case "previous":   lua("hl.dsp.focus({ workspace = 'r-1' })"); break
         case "keyboard":   TouchMode.ctl(["osk"]); break
         case "keys":       TouchMode.ctl(["keys"]); break
+        case "auto":       TouchMode.ctl(["auto"]); break
         case "rotate":     TouchMode.ctl(["rotate"]); break
         case "laptop":     TouchMode.ctl(["laptop"]); break
         }
@@ -58,7 +59,11 @@ Scope {
             WlrLayershell.namespace: "quickshell-touch"
 
             Item {
+                id: dock
                 anchors.fill: parent
+                // Nine buttons side by side, also when the screen is upright.
+                readonly property bool narrow: width < 1000
+                readonly property int cell: narrow ? (width - 10 * 8) / 9 : 84
                 Swipe {
                     onUp: root.act("overview")
                     onLeft: root.act("next")           // the content moves with the finger
@@ -68,26 +73,29 @@ Scope {
                 Row {
                     anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
                     spacing: 8
-                    DockButton { icon: "\uf303"; label: "Apps";     onActivated: root.act("apps") }
-                    DockButton { icon: "󰕮"; label: "Overview"; onActivated: root.act("overview") }
-                    DockButton { icon: "󰊓"; label: "Maximise"; onActivated: root.act("full") }
+                    DockButton { width: dock.cell; icon: "\uf303"; label: "Apps";     onActivated: root.act("apps") }
+                    DockButton { width: dock.cell; icon: "󰕮"; label: "Overview"; onActivated: root.act("overview") }
+                    DockButton { width: dock.cell; icon: "󰊓"; label: "Maximise"; onActivated: root.act("full") }
                 }
                 DockButton {
-                    anchors.centerIn: parent
-                    width: 150
-                    icon: "󰌌"; label: "On-screen keyboard"
+                    // Middle of the screen, or fourth in the row when there is no room.
+                    x: dock.narrow ? 8 + 3 * (dock.cell + 8) : (dock.width - width) / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: dock.narrow ? dock.cell : 150
+                    icon: "󰌌"; label: dock.narrow ? "Keyboard" : "On-screen keyboard"
                     onActivated: root.act("keyboard")
                 }
                 Row {
                     anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     spacing: 8
                     layoutDirection: Qt.LeftToRight
-                    DockButton { icon: "󰑵"; label: "Rotate"; onActivated: root.act("rotate") }
-                    DockButton { icon: "󰌐"; label: TouchMode.keysOff ? "Keys off" : "Keys on"; on: TouchMode.keysOff; onActivated: root.act("keys") }
+                    DockButton { width: dock.cell; icon: "󰑵"; label: "Rotate"; onActivated: root.act("rotate") }
+                    DockButton { width: dock.cell; icon: TouchMode.turnLocked ? "󰌾" : "󰑵"; label: TouchMode.turnLocked ? "Turn: locked" : "Turn: auto"; on: TouchMode.turnLocked; onActivated: root.act("auto") }
+                    DockButton { width: dock.cell; icon: "󰌐"; label: TouchMode.keysOff ? "Keys off" : "Keys on"; on: TouchMode.keysOff; onActivated: root.act("keys") }
                     // Folded, this leaves neither a keyboard nor a dock: held then, not
                     // tapped. (Back in: quick panel > Touch mode.)
-                    DockButton { icon: "󰌢"; label: TouchMode.folded ? "Hold: laptop" : "Laptop"; hold: TouchMode.folded; onActivated: root.act("laptop") }
-                    DockButton { icon: "󰅖"; label: "Hold: close"; hold: true; onActivated: root.act("close") }
+                    DockButton { width: dock.cell; icon: "󰌢"; label: TouchMode.folded ? "Hold: laptop" : "Laptop"; hold: TouchMode.folded; onActivated: root.act("laptop") }
+                    DockButton { width: dock.cell; icon: "󰅖"; label: "Hold: close"; hold: true; onActivated: root.act("close") }
                 }
             }
         }
