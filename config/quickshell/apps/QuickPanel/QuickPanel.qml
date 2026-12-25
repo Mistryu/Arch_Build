@@ -112,6 +112,7 @@ Scope {
         for (const d of Networking.devices.values) if (d.type === DeviceType.Wired) return d
         return null
     }
+    property string wifiFailed: ""          // the network that could not connect
     readonly property var wifiConnected: {
         if (!wifiDev) return null
         for (const n of wifiDev.networks.values) if (n.connected) return n
@@ -397,7 +398,7 @@ Scope {
                                : !Networking.wifiEnabled ? "off"
                                : panel.wifiConnected ? panel.wifiConnected.name : "not connected"
                             onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
-                            onRightClicked: panel.closeAndRun(["uwsm", "app", "--", "nm-connection-editor"])
+                            onRightClicked: panel.closeAndRun(["qs", "ipc", "call", "system", "networks"])
                         }
                         Tile {
                             width: grid.cell
@@ -565,8 +566,10 @@ Scope {
                                 active: modelData.connected
                                 busy: modelData.stateChanging
                                 detail: modelData.connected ? "connected · click to disconnect"
-                                      : modelData.connectionFailed ? "failed" : modelData.known ? "saved" : ""
+                                      : panel.wifiFailed === modelData.name ? "failed" : modelData.known ? "saved" : ""
+                                Connections { target: modelData; function onConnectionFailed() { panel.wifiFailed = modelData.name } }
                                 onActivated: {
+                                    panel.wifiFailed = ""
                                     if (modelData.connected) modelData.disconnect()
                                     else if (modelData.known || !secure) modelData.connect()
                                     else { panel.pwFor = modelData; pw.text = ""; pw.forceActiveFocus() }

@@ -21,6 +21,7 @@ Page {
         ? wifiDev.networks.values.slice().sort((a, b) => (b.connected - a.connected) || (b.known - a.known)
                                                          || (b.signalStrength - a.signalStrength))
         : []
+    property string failed: ""               // the network that could not connect
     property var pwFor: null                 // network waiting for its password
 
     readonly property var bt: Bluetooth.defaultAdapter
@@ -70,10 +71,12 @@ Page {
                 readonly property bool secure: modelData.security !== WifiSecurityType.Open
                 sid: index === 0 ? "wifi-list" : ""
                 label: ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"][Math.min(4, Math.floor(sig * 5))] + "  " + modelData.name + (secure ? "  󰌾" : "")
-                hint: modelData.connected ? "connected" : modelData.connectionFailed ? "could not connect (wrong password?)" : modelData.known ? "saved" : ""
+                hint: modelData.connected ? "connected" : page.failed === modelData.name ? "could not connect (wrong password?)" : modelData.known ? "saved" : ""
                 busy: modelData.stateChanging
                 button: modelData.connected ? "Disconnect" : "Connect"
+                Connections { target: modelData; function onConnectionFailed() { page.failed = modelData.name } }
                 onActivated: {
+                    page.failed = ""
                     if (modelData.connected) modelData.disconnect()
                     else if (modelData.known || !secure) modelData.connect()
                     else { page.pwFor = modelData; Qt.callLater(() => { Nav.find("wifi-password"); pw.startEditing() }) }

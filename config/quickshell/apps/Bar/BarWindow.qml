@@ -181,7 +181,7 @@ PanelWindow {
                 text: win.bar.netIcon
                 peekApp: win.bar.system; peekPage: "network"; screen: win.screen; peekBlocked: win.bar.anyPinned
                 onLeftClicked: win.bar.run("qs ipc call system toggle network || uwsm app -- nm-connection-editor")
-                onRightClicked: win.bar.run("uwsm app -- nm-connection-editor")
+                onRightClicked: win.bar.run("qs ipc call system networks || uwsm app -- nm-connection-editor")
             }
             Chip {                                // cpu: hover = system panel
                 text: "\uf4bc " + win.bar.cpuUsage + "%"

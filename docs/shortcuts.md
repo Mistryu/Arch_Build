@@ -126,7 +126,8 @@ New windows open to the right / below (`force_split = 2`).
 | j / k (↓ ↑), g / G | Choose a program or a storage group, first / last |
 | x / X (Delete) | CPU, memory: close the program / force it (asks: y / n) |
 | s | Network: start or stop the speed test |
-| e | Network: edit connections |
+| e | Network: Wi-Fi networks (opens by itself when nothing is connected) |
+| in that list | j / k choose, Enter connect, d disconnect, x forget (asks), w Wi-Fi on / off, a connection editor (VPN, fixed address), Esc back; password: Tab shows it |
 | t | Battery: history of 24 hours / 7 days |
 | p | Battery: power settings |
 | r | Storage: scan again |
@@ -253,7 +254,7 @@ has the same items and clicks; its hover differences are the last rows.
 | Language | Next layout | |
 | Speaker / mic | Settings > Sound (mic: at the microphone row); without Quickshell: pavucontrol | Mute |
 | Bluetooth | blueman | |
-| Network | System panel, network page (speed test: s); without Quickshell: connection editor | Right: connection editor |
+| Network | System panel, network page (speed test: s, Wi-Fi networks: e); without Quickshell: connection editor | Right: Wi-Fi networks |
 | CPU / RAM | System panel, CPU or memory page (its keys: see above); without Quickshell: btop | Right: btop |
 | Sliders (far right) | Quick panel (SUPER+A) | |
 | Eye (stay awake) | Stay awake on / off (`stay-awake`) | |

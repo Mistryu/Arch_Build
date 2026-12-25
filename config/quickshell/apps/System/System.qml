@@ -25,6 +25,8 @@ Scope {
 
     property bool open: false
     property string page: "cpu"
+    property bool wifiList: false                // network page: choosing a network
+    signal takeKeys()                            // after typing in a field: keys to the card again
     property bool hasBattery: true
     readonly property var pages: [
         { id: "cpu", icon: "\uf4bc", name: "CPU", source: "CpuPage.qml" },
@@ -44,7 +46,7 @@ Scope {
         peek.pin()
         open = true
     }
-    function hide() { open = false; ask = null; if (testing) speedTest.running = false; peek.reset() }
+    function hide() { open = false; ask = null; wifiList = false; if (testing) speedTest.running = false; peek.reset() }
     function go(p) {
         if (!pages.some(q => q.id === p) || p === page) return
         page = p; ask = null; message = ""
@@ -244,6 +246,7 @@ Scope {
         }
         function open(page: string): void { sys.show(page || sys.page) }
         function close(): void { sys.hide() }
+        function networks(): void { sys.show("network"); sys.wifiList = true }
         // For checking without looking.
         function status(): string {
             return JSON.stringify({ open: sys.open, peek: sys.peek.active, page: sys.page, feed: feed.running,
@@ -269,6 +272,7 @@ Scope {
         screen: sys.peek.screen                       // a peek opens on the bar's screen
 
         MouseArea { anchors.fill: parent; onClicked: sys.hide() }     // a click elsewhere closes
+        Connections { target: sys; function onTakeKeys() { card.forceActiveFocus() } }
         Connections {                                // pinned: the keys go to the card
             target: sys.peek
             function onActiveChanged() { if (!sys.peek.active && sys.open) card.forceActiveFocus() }
