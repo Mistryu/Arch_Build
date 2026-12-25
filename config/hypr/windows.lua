@@ -43,19 +43,6 @@ hl.window_rule({
 
 
 -- ---------------------------------------------------------------------------
---  A link clicked elsewhere (terminal, Telegram): go to Brave
--- ---------------------------------------------------------------------------
--- Otherwise the page opens in a window on another workspace, unseen. Only the
--- browser may do this: any app that could take the focus would also get what
--- you are typing at that moment (misc.focus_on_activate stays off).
-hl.window_rule({
-    name  = "links-show-browser",
-    match = { class = "^brave-browser$" },
-
-    focus_on_activate = true,
-})
-
--- ---------------------------------------------------------------------------
 --  Dialogs that open tiled but should be small, floating, centred
 -- ---------------------------------------------------------------------------
 -- Most dialogs float by themselves (fixed size or a parent window). These
