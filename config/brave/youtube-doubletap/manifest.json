@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube double-tap (Arch_Build)",
+  "description": "Double-tap the left or right side of a YouTube video with a finger: 10 seconds back or forward.",
+  "version": "1.0",
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"],
+    "js": ["doubletap.js"],
+    "all_frames": true,
+    "run_at": "document_start"
+  }]
+}

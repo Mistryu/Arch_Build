@@ -50,6 +50,11 @@ It is loaded at every start, not burned in; `sensor-firmware remove` undoes it.
 - **Brave:** `config/brave/brave-flags.conf` makes the on-screen keyboard come
   up in text fields. Bigger tabs, also in laptop mode: add
   `--top-chrome-touch-ui=enabled`.
+- **YouTube:** double-tap the left or right side of a video for 10 s back or
+  forward, more taps for more. YouTube's own version is unreliable here, so a
+  small add-on of this repo does it. Once: `brave://extensions`, *Developer
+  mode* on, *Load unpacked*, choose `config/brave/youtube-doubletap`. It runs
+  only on YouTube and sends nothing.
 - **GTK and Qt apps** understand touch themselves. kitty may not.
 
 A new login starts in laptop mode. On the lock screen: unfold the laptop to
