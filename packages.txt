@@ -165,7 +165,7 @@ network-manager-applet  # (for now) nm-applet: Wi-Fi tray icon + menu
 nm-connection-editor    # [user] full settings: 802.1X, certificates, VPN
 bluez                   # the Bluetooth service
 bluez-utils             # [user] bluetoothctl: Bluetooth from the terminal
-blueman                 # [user] (for now) Bluetooth manager + tray icon
+blueman                 # [user] asks for pairing codes; its window for the rare rest (devices: system panel)
 
 
 # --- Clipboard, screenshots --------------------------------------------------

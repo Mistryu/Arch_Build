@@ -16,7 +16,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Packages: last cheat sheet tab (`apps/Cheatsheet/PackagesView.qml` + `packages-data`) | SUPER+/, then the last tab | `pacman -Qi <name>`, `pacman -Qe`, `pacman -Qdt` |
 | Calendar: card + app (`apps/Clock/`) | click the clock in the bar (`qs ipc call calendar toggle`), then Enter or a day for the app (`qs ipc call calendar app`) | Waybar's calendar tooltip (hover the clock); the `.ics` files are plain text, `khal` reads the same folders |
 | Projector menu (`apps/Projector/`) | SUPER+SHIFT+P or the display key (`settingsctl projector`, which calls `qs ipc call projector toggle`) | a rofi list on the same key; `settingsctl projector extend` + `settingsctl keep`; `nwg-displays` |
-| System panel (`apps/System/`) | SUPER+CTRL+M, or click network, CPU, RAM or battery in the bar (`qs ipc call system toggle <page>`) | btop (the CPU / RAM click without Quickshell, right click, SUPER+SHIFT+T) |
+| System panel (`apps/System/`) | SUPER+CTRL+M, or click network, Bluetooth, CPU, RAM or battery in the bar (`qs ipc call system toggle <page>`) | btop (the CPU / RAM click without Quickshell, right click, SUPER+SHIFT+T) |
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
 | Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
@@ -315,7 +315,7 @@ Esc / q close; while asking: y / Enter keep, n / Esc go back. IPC:
 
 ## System panel
 
-`apps/System/`: one card under the bar at the right with five pages. Every
+`apps/System/`: one card under the bar at the right with six pages (Bluetooth: connect and pair; Network, `e`: choose a Wi-Fi network). Every
 bar item opens its own page (network, CPU, RAM, battery); storage has no bar
 item and is one key away. `system-data` leaves out what a machine lacks
 (battery, fan, temperature sensor), and the panel hides it.

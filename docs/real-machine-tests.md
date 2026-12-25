@@ -116,7 +116,8 @@ detailed test in the sections further down; these are the ones that don't.
 ## Waybar (config/waybar)
 
 - [ ] Battery: % and icon, charging icon, warning colour at 20 %, critical at 10 %.
-- [ ] Bluetooth icon (on/off/connected); click opens blueman.
+- [ ] Bluetooth icon (on/off/connected); click opens the system panel's Bluetooth
+      page: disconnect, connect, search and pair a new device, one with a code.
 - [ ] Wi-Fi icon and tooltip; tray drawer shows nm-applet and blueman.
 - [ ] Mode (modules/mode): SUPER+CTRL+P / the gauge sets the power profile
       to performance and back to balanced (`powerprofilesctl get`); the VM

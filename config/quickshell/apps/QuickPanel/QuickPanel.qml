@@ -14,7 +14,7 @@
 //
 // Fallback without Quickshell: the bar's own items (speaker / mic / privacy ->
 // the settings app's Sound page, or pavucontrol when Quickshell is not
-// running; network -> nm-connection-editor, Bluetooth -> blueman, eye, moon,
+// running; network, Bluetooth -> the system panel, eye, moon,
 // gauge, bell) and the keys for the tools.
 import QtQuick
 import Quickshell
@@ -409,7 +409,7 @@ Scope {
                             sub: !panel.bt ? "no adapter" : !panel.bt.enabled ? "off"
                                : panel.btConnected.length ? panel.btConnected.map(d => d.name).join(", ") : "on"
                             onToggled: panel.bt.enabled = !panel.bt.enabled
-                            onRightClicked: panel.closeAndRun(["uwsm", "app", "--", "blueman-manager"])
+                            onRightClicked: panel.closeAndRun(["qs", "ipc", "call", "system", "open", "bluetooth"])
                         }
                         Tile {
                             id: dndTile

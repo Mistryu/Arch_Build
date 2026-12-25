@@ -152,8 +152,9 @@ Full network settings (Wi-Fi details, VPN, certificates).
 - `nmtui`: the same in the terminal
 
 ## blueman
-Bluetooth manager with a tray icon.
-- Click the Bluetooth icon in the bar
+Runs in the background and asks for the code when a device needs one to pair.
+Everyday use is in the system panel: click the Bluetooth icon in the bar.
+- Its own window: right-click that icon, or `a` on the panel's Bluetooth page
 - Search, pair, then right-click a device for audio profile options
 
 ## satty

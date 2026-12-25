@@ -168,14 +168,12 @@ PanelWindow {
                 onRightClicked: win.bar.run("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
                 onScrolled: steps => win.bar.run("wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%" + (steps > 0 ? "+" : "-"))
             }
-            Chip {                                // bluetooth: hidden without an adapter (VM)
+            Chip {                                // bluetooth: hidden without an adapter; hover = system panel
                 readonly property var bt: win.bar.bt
                 text: !bt ? "" : !bt.enabled ? "󰂲" : win.bar.btConnected.length ? "󰂱" : "󰂯"
-                tip: !bt ? "" : win.bar.btConnected.length
-                     ? "Connected: " + win.bar.btConnected.map(d => d.name).join(", ")
-                     : "Bluetooth: " + (bt.enabled ? "on" : "off")
-                below: win.top
-                onLeftClicked: win.bar.run("uwsm app -- blueman-manager")
+                peekApp: win.bar.system; peekPage: "bluetooth"; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call system toggle bluetooth || uwsm app -- blueman-manager")
+                onRightClicked: win.bar.run("uwsm app -- blueman-manager")
             }
             Chip {                                // network: hover = system panel
                 text: win.bar.netIcon

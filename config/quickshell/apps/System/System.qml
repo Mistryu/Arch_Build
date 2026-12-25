@@ -1,7 +1,7 @@
-// System panel: one card with five pages, for the bar's CPU, memory, network
-// and battery items; storage has no bar item and is reached from the others.
+// System panel: one card with six pages, for the bar's CPU, memory, network,
+// Bluetooth and battery items; storage has no bar item: reached from the others.
 // Open / close: click an item in the bar, or SUPER+CTRL+M (the last page).
-// Keys: h / l (← →, Tab) or 1-5 change the page, j / k choose a row,
+// Keys: h / l (← →, Tab) or 1-6 change the page, j / k choose a row,
 // b btop, Esc / q close; each page's own keys are written at the bottom.
 //
 // Light: ./system-data runs only while the panel is open and measures only
@@ -32,6 +32,7 @@ Scope {
         { id: "cpu", icon: "\uf4bc", name: "CPU", source: "CpuPage.qml" },
         { id: "memory", icon: "\uefc5", name: "Memory", source: "MemoryPage.qml" },
         { id: "network", icon: "󰤨", name: "Network", source: "NetworkPage.qml" },
+        { id: "bluetooth", icon: "󰂯", name: "Bluetooth", source: "BluetoothPage.qml" },
         { id: "battery", icon: "󰁹", name: "Battery", source: "BatteryPage.qml" },
         { id: "storage", icon: "󰋊", name: "Storage", source: "StoragePage.qml" }
     ].filter(p => p.id !== "battery" || hasBattery)
@@ -210,7 +211,7 @@ Scope {
         case "b": launch(["kitty", "-e", "btop"]); break
         case "esc": hide(); break
         default: {
-            const i = "12345".indexOf(key)
+            const i = "123456".indexOf(key)
             if (key.length !== 1 || i < 0 || i >= pages.length) return false
             go(pages[i].id)
         }
@@ -254,7 +255,7 @@ Scope {
                 points: sys.cpuPast.length, scan: sys.scan ? sys.scan.groups.length : 0, speed: sys.speed,
                 ask: sys.ask, message: sys.message })
         }
-        // A key, as if typed: h l j k g G 1-5 x X y n b s t r esc ...
+        // A key, as if typed: h l j k g G 1-6 x X y n b s t r esc ...
         function press(key: string): void { sys.handle(key) }
     }
 
@@ -283,7 +284,7 @@ Scope {
             anchors.right: parent.right
             anchors.rightMargin: 8
             y: 8
-            width: Math.min(500, parent.width - 16)
+            width: Math.min(580, parent.width - 16)
             height: Math.min(parent.height - 16, body.y + (view.item ? view.item.implicitHeight : 300) + 48)
             Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             color: Theme.background

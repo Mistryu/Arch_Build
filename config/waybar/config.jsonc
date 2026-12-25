@@ -195,7 +195,7 @@
     "tooltip-format": "Bluetooth: {status}",
     "tooltip-format-connected": "Connected: {device_enumerate}",
     "tooltip-format-enumerate-connected": "{device_alias}",
-    "on-click": "uwsm app -- blueman-manager"
+    "on-click": "qs ipc call system toggle bluetooth || uwsm app -- blueman-manager"
   },
 
   "network": {

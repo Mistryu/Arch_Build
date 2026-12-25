@@ -90,7 +90,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (j k choose, Enter / l apply, Esc / h / q cancel) |
-| SUPER+CTRL+M | System panel: CPU, memory, network, battery, storage (opens the page shown last) |
+| SUPER+CTRL+M | System panel: CPU, memory, network, Bluetooth, battery, storage (opens the page shown last) |
 | SUPER+CTRL+T | Touch mode on / off (see Touch mode) |
 | SUPER+CTRL+S | Settings: every setting in one window (also the gear in the quick panel) |
 | SUPER+CTRL+SPACE | Wallpaper picker (← → / h l / j k choose, g G first / last, Enter apply, Esc / q close; first card: Select picture…) |
@@ -123,19 +123,20 @@ New windows open to the right / below (`force_split = 2`).
 | h / l (← →) | Change the focused slider by 5 % (elsewhere: move) |
 | Enter / Space | Toggle the tile, open the list, mute (on a slider); on a notification: go to its app and dismiss it (no window found: open swaync's centre) |
 | x / Delete | Dismiss the focused notification (the next older one moves in) |
-| Right-click a tile | Open the full app (nm-connection-editor, blueman) |
+| Right-click a tile | Open the system panel at Wi-Fi networks / Bluetooth |
 | Esc / q | Close |
 
 ### System panel (SUPER+CTRL+M, inside the panel)
 | Key | Action |
 |---|---|
 | h / l (← →, Tab) | Previous / next page |
-| 1 - 5 | CPU, memory, network, battery, storage |
+| 1 - 6 | CPU, memory, network, Bluetooth, battery, storage |
 | j / k (↓ ↑), g / G | Choose a program or a storage group, first / last |
 | x / X (Delete) | CPU, memory: close the program / force it (asks: y / n) |
 | s | Network: start or stop the speed test |
 | e | Network: Wi-Fi networks (opens by itself when nothing is connected) |
 | in that list | j / k choose, Enter connect, d disconnect, x forget (asks), w Wi-Fi on / off, a connection editor (VPN, fixed address), Esc back; password: Tab shows it |
+| Bluetooth page | j / k choose, Enter connect or pair, d disconnect, x forget (asks), s search for new devices, w Bluetooth on / off, a blueman |
 | t | Battery: history of 24 hours / 7 days |
 | p | Battery: power settings |
 | r | Storage: scan again |
@@ -261,7 +262,7 @@ has the same items and clicks; its hover differences are the last rows.
 | Moon / sun | Night light on / off | |
 | Language | Next layout | |
 | Speaker / mic | Settings > Sound (mic: at the microphone row); without Quickshell: pavucontrol | Mute |
-| Bluetooth | blueman | |
+| Bluetooth | System panel, Bluetooth page; without Quickshell: blueman | Right: blueman |
 | Network | System panel, network page (speed test: s, Wi-Fi networks: e); without Quickshell: connection editor | Right: Wi-Fi networks |
 | CPU / RAM | System panel, CPU or memory page (its keys: see above); without Quickshell: btop | Right: btop |
 | Sliders (far right) | Quick panel (SUPER+A) | |
@@ -271,7 +272,7 @@ has the same items and clicks; its hover differences are the last rows.
 | Red camera (only while in use) | Quick panel (names the app) | |
 | Battery (laptop) | System panel, battery page | Right: quick panel |
 | 󰚰 + number (only when updates wait; red = security fix) | Run the update (`sysup`) in kitty | Right: check again now |
-| Quickshell bar: rest the mouse on the clock / weather / network / CPU / RAM / battery | Shows the calendar / forecast / system panel (no keys; stays open while the mouse moves into the card; leaving both closes it) | A click pins it (then its keys work, Esc closes); scroll on the clock = months |
+| Quickshell bar: rest the mouse on the clock / weather / Bluetooth / network / CPU / RAM / battery | Shows the calendar / forecast / system panel (no keys; stays open while the mouse moves into the card; leaving both closes it) | A click pins it (then its keys work, Esc closes); scroll on the clock = months |
 | Quickshell bar: other items | Same clicks as above; hover = small tooltip | Tray: left = open, middle = second action, right = menu, wheel = scroll |
 
 ---
@@ -303,7 +304,9 @@ has the same items and clicks; its hover differences are the last rows.
 | Ctrl+Shift+/ | Search the scrollback |
 | Ctrl+Shift+G | Last command's output |
 | Ctrl+Shift+Z / X | Jump to previous / next prompt |
-| Ctrl+Shift+E | Open a URL (hints) |
+| Ctrl+click | Open a link (at the prompt and in Claude Code) |
+| Ctrl+Shift+click | Open a link in any program, also one that uses the mouse itself |
+| Ctrl+Shift+E | Open a URL with the keyboard (type the hint shown on it) |
 | Ctrl+Shift+U | Type a Unicode character |
 
 ### Tabs and windows

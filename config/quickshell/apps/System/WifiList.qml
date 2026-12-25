@@ -116,18 +116,6 @@ Column {
     }
 
     spacing: 10
-    component Button: Rectangle {
-        id: button
-        property string text: ""
-        signal used()
-        width: label.implicitWidth + 24; height: TouchMode.on ? 36 : 28
-        color: over.hovered ? Theme.selection : Theme.lighterBackground
-        border.width: 1; border.color: Theme.accent
-        Text { id: label; anchors.centerIn: parent; text: button.text; color: Theme.foreground; font.family: Theme.font; font.pixelSize: 12 }
-        HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; longPressThreshold: 0; onTapped: button.used() }
-    }
-
     Item {
         width: parent.width; height: 36
         Heading { anchors.verticalCenter: parent.verticalCenter; width: parent.width - side.width - 12; text: "Wi-Fi networks" }
@@ -135,8 +123,8 @@ Column {
             id: side
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             spacing: 8
-            Button { text: list.radio ? "Turn off" : "Turn on"; visible: list.device !== null; onUsed: { list.say(""); list.radioWanted(!list.radio) } }
-            Button { text: "Back"; onUsed: list.back() }
+            ListButton { text: list.radio ? "Turn off" : "Turn on"; visible: list.device !== null; onUsed: { list.say(""); list.radioWanted(!list.radio) } }
+            ListButton { text: "Back"; onUsed: list.back() }
         }
     }
     Text {
@@ -189,7 +177,7 @@ Column {
                 }
                 HoverHandler { id: rowHover }
                 TapHandler { longPressThreshold: 0; onTapped: list.selected = row.n ? row.n.name : "" }
-                Button {
+                ListButton {
                     id: act
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     visible: !!row.n && (row.sel || (list.sys.peek.active && rowHover.hovered)) && !list.ask
@@ -240,8 +228,8 @@ Column {
             id: buttons
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
             spacing: 4
-            Button { text: pw.shown ? "󰈉" : "󰈈"; onUsed: pw.shown = !pw.shown }
-            Button { text: "Connect"; onUsed: pw.send() }
+            ListButton { text: pw.shown ? "󰈉" : "󰈈"; onUsed: pw.shown = !pw.shown }
+            ListButton { text: "Connect"; onUsed: pw.send() }
         }
     }
     // ---- A question, or how it went ----
@@ -258,8 +246,8 @@ Column {
             color: Theme.yellow
             font.family: Theme.font; font.pixelSize: 12
         }
-        Button { text: "Yes"; onUsed: list.yes() }
-        Button { text: "No"; onUsed: list.no() }
+        ListButton { text: "Yes"; onUsed: list.yes() }
+        ListButton { text: "No"; onUsed: list.no() }
     }
     Text {
         visible: text !== ""
