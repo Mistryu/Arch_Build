@@ -47,6 +47,10 @@ Rectangle {
     TapHandler {
         id: tap
         gesturePolicy: TapHandler.DragThreshold    // moving on makes it a swipe, not a tap
+        // A finger is never quite still: up to here it is a tap (Swipe.qml
+        // starts at the same distance), however long it stays down.
+        dragThreshold: 32
+        longPressThreshold: 0
         onTapped: if (!b.hold) b.activated()
         onPressedChanged: {
             if (!b.hold) return

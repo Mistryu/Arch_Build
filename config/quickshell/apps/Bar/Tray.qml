@@ -14,7 +14,8 @@ Item {
 
     required property var window                 // the bar window (menus open from it)
     property bool below: true
-    readonly property bool open: hover.hovered || stay.running
+    readonly property bool open: hover.hovered || stay.running || pinned
+    property bool pinned: false                  // tapped open (a finger can't hover)
 
     implicitWidth: arrow.implicitWidth + drawer.width
     implicitHeight: parent ? parent.height : 30
@@ -26,7 +27,9 @@ Item {
         id: arrow
         text: "\uf053"                            // arrow (Nerd Font), like Waybar's custom/tray-arrow
         height: parent.height
+        onLeftClicked: if (TouchMode.on) tray.pinned = !tray.pinned
     }
+    Connections { target: TouchMode; function onOnChanged() { tray.pinned = false } }
 
     Item {
         id: drawer

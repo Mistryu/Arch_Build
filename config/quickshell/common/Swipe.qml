@@ -18,6 +18,7 @@ DragHandler {
     signal right()
 
     target: null
+    dragThreshold: 32                          // less is a tap with an unsteady finger
     onActiveChanged: { done = false; from = centroid.pressPosition }
     onActiveTranslationChanged: {
         if (!active || done) return
