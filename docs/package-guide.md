@@ -304,3 +304,8 @@ Snapper in a window: browse, compare and restore snapshots.
 Lists installed packages with known vulnerabilities (CVEs) and whether an update fixes them.
 - `arch-audit`: every affected package with severity
 - `arch-audit -u`: only the ones an update already fixes (update now)
+
+## spotify-launcher
+Starts Spotify. The first start downloads Spotify's own app into your home
+folder and checks its signature; later starts keep it up to date.
+- Open it from the launcher (SUPER+SPACE), then log in once
