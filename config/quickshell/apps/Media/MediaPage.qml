@@ -1,6 +1,7 @@
 // The media tab of the card under the clock (apps/Clock/ClockCard.qml): what
 // plays, in any app that speaks MPRIS (Spotify, a browser, mpv ...), and for
-// Spotify its playlists, queue and devices (SpotifyPanel.qml).
+// Spotify its playlists, queue and devices (SpotifyPanel.qml): beside the player,
+// only after its button or e / 1 / 2 / 3; below it on a screen too narrow for that.
 // Exists only while the card is open. What a player can't do is dimmed.
 import QtQuick
 import Quickshell
@@ -16,6 +17,17 @@ Item {
     required property var host                  // ClockCard: hide(), pin(), takeKeys()
     required property var spotify               // Spotify.qml, lives longer than this page
     property real room: 700                     // the height the screen has for this page
+    property Item sideSlot: null                // the place beside the player; null = no room for one
+
+    // The lists are asked for: every opening starts with the player alone.
+    property bool asksLists: spotify.loggingIn
+    readonly property bool lists: asksLists && about
+    function showLists(on) {
+        if (lists === on || on && !about) return
+        if (!on) host.takeKeys()                 // maybe the search field had them
+        else host.pin()                          // from a hover preview: stays open now
+        asksLists = on
+    }
 
     // "Spotify" can be chosen while its app is closed: its lists still work.
     property bool library: false
@@ -27,9 +39,7 @@ Item {
     readonly property bool busy: seek.dragging || loudness.dragging      // no closing now
     // Spotify was opened while its lists were shown: now it is a player like the others.
     onSpotifyRunsChanged: if (library && spotifyRuns) choose(Players.list.find(p => Players.isSpotify(p)))
-    readonly property string listKeys: !about || !spotify.ready ? "" : lower.mode === "songs" ? "j k Enter play  P whole list  Backspace back  / search  u reload"
-        : lower.mode === "playlists" ? "j k Enter play  i songs  1 2 3 lists  / search  u reload" : "j k Enter choose  1 2 3 lists  / search  u reload"
-    readonly property string keys: [player ? "Space play  n p song  h l seek  - + volume" + (canLike ? "  f like" : "") + (listKeys ? "" : "  o window") + (Players.list.length > 1 ? "  a app" : "") + "  Tab calendar" : "", listKeys, player ? "" : "Tab calendar"].filter(t => t).join("\n")
+    readonly property string keys: (player ? "Space play  n p song  h l seek  - + volume  " : "") + (about ? "e lists" : "o window") + "  Tab calendar"
     Binding { target: page.spotify; property: "wanted"; value: page.about }
 
     implicitHeight: body.height
@@ -110,9 +120,16 @@ Item {
         }
     }
 
+    readonly property string openerText: (spotify.ready || spotify.login === "" ? "󰲸  Playlists  " : "󰓇  Connect  ") + (lists ? "󰅁" : "󰅂")
     function wheel(steps) { sound.step(steps) }
     function handle(key) {
-        if (about && lower.handle(key)) return true
+        if (about) {
+            // These open the lists, and then mean the same as with open ones.
+            if (!lists && ["1", "2", "3", "/", "c"].includes(key) && (key === "c") === (lower.mode === "connect")) showLists(true)
+            if (key === "e") { showLists(!lists); return true }
+            if (lists && lower.handle(key)) return true
+            if (lists && key === "back") { showLists(false); return true }
+        }
         switch (key) {
         case " ": toggle(); break
         case "n": next(); break
@@ -137,7 +154,7 @@ Item {
             playing: !!p && p.isPlaying, position: Math.round(position), length: Math.round(length), canSeek: canSeek,
             volume: sound.can ? Math.round(sound.value * 100) : -1, muted: sound.muted, volumeAll: sound.group, coverPath: cover.path, volumeBy: sound.byDevice ? "device" : sound.byPlayer ? "mpris" : sound.can ? "stream" : "none",
             shuffle: canShuffle ? p.shuffle : null, loop: canLoop ? MprisLoopState.toString(p.loopState) : null,
-            cover: cover.shown, accent: String(accent), tint: String(tint), login: spotify.login, view: lower.mode, rows: lower.rows.length,
+            cover: cover.shown, accent: String(accent), tint: String(tint), login: spotify.login, lists: lists, view: lower.mode, rows: lower.rows.length,
             index: lower.index, note: spotify.note, problem: spotify.songs ? spotify.songs.problem ?? "" : "", songsOf: spotify.songs ? spotify.songs.id : "", reading: lower.source === null || lower.source === undefined, active: spotify.player ? spotify.player.context : "", liked: spotify.liked, window: Players.canShow(p) }
     }
 
@@ -311,11 +328,26 @@ Item {
             }
             Text {
                 id: percent
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: 40; horizontalAlignment: Text.AlignRight
+                anchors { right: page.about ? opener.left : parent.right; rightMargin: page.about ? 14 : 0; verticalCenter: parent.verticalCenter }
+                width: 36; horizontalAlignment: Text.AlignRight
                 text: sound.can ? Math.round(sound.value * 100) + "%" : ""
                 color: Theme.darkForeground; font.family: Theme.font; font.pixelSize: 11
             }
+            ListButton {
+                id: opener
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                visible: page.about
+                text: page.openerText
+                onUsed: page.showLists(!page.lists)
+            }
+        }
+        // What Spotify said, when the lists (which show it too) are closed.
+        Text {
+            width: parent.width
+            visible: page.about && !page.lists && text !== ""
+            text: page.spotify.note
+            textFormat: Text.PlainText; wrapMode: Text.Wrap
+            color: Theme.yellow; font.family: Theme.font; font.pixelSize: 11
         }
 
         Text {
@@ -344,17 +376,26 @@ Item {
                 text: "Music and videos from Spotify, the browser and most players show up here."
                 color: Theme.darkForeground; font.family: Theme.font; font.pixelSize: 12
             }
-            ListButton { anchors.horizontalCenter: parent.horizontalCenter; visible: page.hasSpotifyApp; text: "󰓇  Open Spotify"; onUsed: page.openSpotify() }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 8
+                ListButton { visible: page.hasSpotifyApp; text: "󰓇  Open Spotify"; onUsed: page.openSpotify() }
+                ListButton { text: page.openerText; onUsed: page.showLists(!page.lists) }
+            }
         }
+        Item { id: below; width: parent.width; height: lower.implicitHeight; visible: page.lists && !page.sideSlot }
 
         SpotifyPanel {
             id: lower
-            width: parent.width
-            visible: page.about
+            parent: page.sideSlot ?? below
+            x: page.sideSlot ? 20 : 0; y: page.sideSlot ? 10 : 0
+            width: parent.width - 2 * x
+            visible: page.lists
+            fill: page.sideSlot ? page.sideSlot.height - 2 * y : 0
             spotify: page.spotify
             accent: page.accent
             // What is left of the screen, at least a few rows (then the page scrolls).
-            listHeight: Math.max(140, Math.min(TouchMode.on ? 336 : 264, page.room - y - 60))
+            listHeight: Math.max(140, Math.min(TouchMode.on ? 336 : 264, page.room - below.y - 60))
             onTyping: page.host.pin()
             onTyped: page.host.takeKeys()
             onLeave: {

@@ -1,4 +1,4 @@
-// The lower half of the media card for Spotify: playlists (search, start one,
+// The lists of the media card for Spotify: playlists (search, start one,
 // look inside), the queue, the devices. Without a login: how to connect.
 import QtQuick
 import qs
@@ -11,6 +11,7 @@ Item {
     required property var spotify               // Spotify.qml
     property color accent: Theme.accent
     property int listHeight: 264
+    property real fill: 0                       // beside the player: the height to fill, 0 = below it
     property int index: -1                      // the row chosen with the keys, -1 = none yet: Enter alone starts nothing
     property bool confirm: false                // "a page will open": read before the browser comes
     signal typing()                             // the search field needs the keyboard
@@ -117,7 +118,7 @@ Item {
         width: parent.width
         spacing: 8
 
-        Rectangle { width: parent.width; height: 1; color: Theme.border }
+        Rectangle { width: parent.width; height: 1; color: Theme.border; visible: panel.fill === 0 }
 
         // ---- Not connected ----
         Column {
@@ -155,6 +156,7 @@ Item {
 
         // ---- Which list, search ----
         Item {
+            id: head
             width: parent.width; height: TouchMode.on ? 44 : 30
             visible: panel.mode !== "connect"
             Row {
@@ -217,6 +219,7 @@ Item {
         }
         // Inside one playlist: its name, and the way back.
         Row {
+            id: inside
             visible: panel.mode === "songs"
             width: parent.width; spacing: 8
             ListButton { id: backButton; text: "󰁍"; onUsed: panel.back() }
@@ -235,7 +238,8 @@ Item {
         Item {
             width: parent.width
             visible: panel.mode !== "connect"
-            height: Math.max(60, panel.listHeight - (panel.mode === "songs" ? 36 : 0))
+            height: Math.max(60, (panel.fill ? panel.fill - head.height - foot.height - 16 - (said.visible ? said.height + 8 : 0) : panel.listHeight)
+                                 - (inside.visible ? inside.height + 8 : 0))
             ListView {
                 id: list
                 anchors.fill: parent
@@ -277,10 +281,20 @@ Item {
             }
         }
         Text {
+            id: said
             width: parent.width
             visible: panel.spotify.note !== ""
             text: panel.spotify.note; textFormat: Text.PlainText; wrapMode: Text.Wrap
             color: Theme.yellow
+            font.family: Theme.font; font.pixelSize: 11
+        }
+        Text {
+            id: foot
+            width: parent.width; elide: Text.ElideRight
+            text: panel.mode === "songs" ? "Enter play  P whole list  / search  Backspace back"
+                : panel.mode === "playlists" ? "Enter play  i songs  / search  Backspace close"
+                : panel.mode === "connect" ? "c connect  Backspace close" : "Enter choose  1 2 3 lists  Backspace close"
+            color: Theme.darkForeground
             font.family: Theme.font; font.pixelSize: 11
         }
     }

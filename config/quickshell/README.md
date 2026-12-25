@@ -385,7 +385,9 @@ What a player can't do is dimmed. The colours come from the cover, moved as far
 as needed to stay readable (`colors.js`). Keys: `docs/shortcuts.md` ("Media").
 
 **Spotify** adds, through its Web API: playlists (search, start, look inside),
-the queue, like / unlike, on which device it plays. Without a login or without
+the queue, like / unlike, on which device it plays. The lists open beside the player
+only when asked for (the Playlists button, e, 1 / 2 / 3), below it on a screen too
+narrow for two columns. Without a login or without
 internet everything else works. To connect, once:
 
 1. developer.spotify.com > Dashboard > Create app; Redirect URI

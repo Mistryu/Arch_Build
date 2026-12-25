@@ -117,7 +117,7 @@ Scope {
         function toggle(): void { if (cc.open && !cc.peek.active && cc.tab === "media") cc.hide(); else cc.show("media") }
         function open(): void { cc.show("media") }
         function close(): void { cc.hide() }
-        // For checking without looking, and a key as if typed (space n p , . - + m s r f a o j k i back 1 2 3 u c tab enter esc).
+        // For checking without looking, and a key as if typed (space n p , . - + m s r f a o e j k i back 1 2 3 u c tab enter esc).
         function status(): string {
             return JSON.stringify(Object.assign({ open: cc.open, peek: cc.peek.active, tab: cc.tab, helper: spotifyData.running,
                 width: Math.round(card.width), height: Math.round(card.height), loggingIn: spotifyData.loggingIn },
@@ -173,12 +173,18 @@ Scope {
 
         Rectangle {
             id: card
-            anchors.horizontalCenter: parent.horizontalCenter
+            // The player or calendar stays under the clock; Spotify's lists open
+            // beside it, to the right (moved left as far as the screen needs it).
+            readonly property real main: Math.min(480, parent.width - 16)
+            readonly property real beside: Math.min(440, parent.width - 16 - main)
+            readonly property bool wide: cc.tab === "media" && view.item !== null && view.item.lists === true && beside >= 340
+            x: Math.max(8, Math.min((parent.width - main) / 2, parent.width - 8 - width))
             y: 8
-            width: Math.min(480, parent.width - 16)
+            width: main + (wide ? beside : 0)
+            Behavior on width { enabled: cc.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             readonly property real most: parent.height - 16
             readonly property real foot: hints.height + 22
-            height: Math.min(most, body.y + (view.item ? view.item.implicitHeight : 300) + foot + 4)
+            height: Math.min(most, Math.max(wide ? 400 : 0, body.y + (view.item ? view.item.implicitHeight : 300) + foot + 4))
             Behavior on height { enabled: cc.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             color: Theme.background
             border.width: 1
@@ -194,7 +200,7 @@ Scope {
 
             Rectangle {                              // the cover's colour, fading out before the lists
                 x: 1; y: tabs.height + 1
-                width: parent.width - 2; height: Math.min(320, parent.height - y - 1)
+                width: card.main - 2; height: Math.min(320, parent.height - y - 1)
                 visible: cc.tab === "media" && view.item !== null
                 gradient: Gradient {
                     GradientStop { position: 0; color: view.item && view.item.tint ? view.item.tint : Theme.background }
@@ -222,7 +228,7 @@ Scope {
             // ---- The tabs ----
             Row {
                 id: tabs
-                width: parent.width; height: TouchMode.on ? 48 : 40
+                width: card.main; height: TouchMode.on ? 48 : 40
                 Repeater {
                     model: cc.tabs
                     Item {
@@ -242,7 +248,9 @@ Scope {
                     }
                 }
             }
-            Rectangle { y: tabs.height; width: parent.width; height: 1; color: Theme.border }
+            Rectangle { y: tabs.height; width: card.main; height: 1; color: Theme.border }
+            Rectangle { x: card.main; width: 1; height: parent.height; color: Theme.border; visible: card.width > card.main }
+            Item { id: slot; x: card.main; width: card.beside; height: card.height }      // filled by MediaPage
             Rectangle {                              // slides below the chosen tab
                 y: tabs.height - 2
                 width: tabs.width / cc.tabs.length; height: 3
@@ -254,7 +262,7 @@ Scope {
             Flickable {                              // scrolls only on a screen too small for the page
                 id: body
                 x: 20; y: tabs.height + 16
-                width: parent.width - 40
+                width: card.main - 40
                 height: card.height - y - card.foot
                 contentHeight: view.height
                 interactive: contentHeight > height + 1
@@ -270,7 +278,8 @@ Scope {
                         const t = cc.tabs.find(x => x.id === cc.tab)
                         if (!active) return
                         body.contentY = 0
-                        setSource(t.source, t.id === "media" ? { host: cc, spotify: spotifyData, room: Qt.binding(() => card.most - body.y - card.foot - 4) } : { cc: cc })
+                        setSource(t.source, t.id === "media" ? { host: cc, spotify: spotifyData, room: Qt.binding(() => card.most - body.y - card.foot - 4),
+                                                           sideSlot: Qt.binding(() => card.beside >= 340 ? slot : null) } : { cc: cc })
                     }
                     Connections { target: cc; function onTabChanged() { view.load() } }
                 }
@@ -278,7 +287,8 @@ Scope {
 
             Text {
                 id: hints
-                anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 11 }
+                x: 20; width: card.main - 40
+                anchors { bottom: parent.bottom; bottomMargin: 11 }
                 elide: Text.ElideRight
                 text: cc.peek.active ? "Click the clock to keep this open" : view.item ? view.item.keys : ""
                 color: Theme.darkForeground
