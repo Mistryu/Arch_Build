@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
-# launcher: the app launcher and its extra menus (rofi). Part of the
-# "launcher" module (see README.md next to this file).
+# launcher: opens the app launcher and its menus. Part of the "launcher"
+# module (see README.md next to this file).
 #
-#   launcher               app launcher (SUPER+SPACE); prefixes switch menus
+#   launcher               app launcher (SUPER+SPACE), again: close
 #   launcher calc [expr]   calculator: Enter copies the result (SUPER+CTRL+C)
 #   launcher windows [t]   window switcher, all workspaces (SUPER+CTRL+W)
 #   launcher clipboard [t] clipboard history (same as SUPER+CTRL+V)
 #   launcher actions [t]   system actions: lock, settings, themes, ...
-#   launcher run CMD...    internal: rofi calls this for what you launch
+#   launcher list-actions | do LABEL | hidden | run CMD...   internal
 #
-# Prefixes (type one first in the app launcher, then Enter):
-#   =  calculator    @  windows    #  clipboard    >  actions
-# Rofi cannot switch modes by itself while you type. The trick: the launcher
-# tells rofi to start every command through "launcher run". A prefix text
-# matches no app, so Enter "runs" it as a command; `run` sees the prefix and
-# opens the right menu with the rest of the text as its search. Everything
-# else is passed on unchanged to `uwsm app --`, so plain app search is the
-# same as before.
+# The launcher is a Quickshell app (config/quickshell/apps/Launcher). When
+# Quickshell does not answer, the same menus open in rofi. There, a prefix
+# (= @ # >) needs Enter before it switches: rofi starts every command through
+# "launcher run", which sees the prefix. Plain app search is not affected.
 #
-# Menu keys (Ctrl+j/k, arrows, Enter, Esc) come from config/rofi/config.rasi.
+# Rofi's menu keys (Ctrl+j/k, arrows, Enter, Esc): config/rofi/config.rasi.
 set -euo pipefail
 
 self=$(readlink -f "$0")
 bin="$HOME/.local/bin"
+
+# The Quickshell app; false when it is not there.
+panel() { timeout 2 qs ipc call launcher "$@" >/dev/null 2>&1; }
 
 # --- App launcher ----------------------------------------------------------
 apps() {
@@ -83,34 +82,66 @@ windows() {
 
 # --- System actions ---------------------------------------------------------
 # label|command. Commands are fixed here (never built from typed text).
+items=(
+    "Lock screen|󰌾|$bin/lock-screen"
+    "Power menu|󰐥|$bin/power-menu"
+    "Settings|󰒓|qs ipc call settings open"
+    "Wi-Fi networks|󰤨|qs ipc call system networks"
+    "System panel|󰍛|qs ipc call system open ''"
+    "Theme menu|󰏘|qs ipc call themes toggle"
+    "Wallpaper picker|󰸉|$bin/wallpaper"
+    "Quick panel|󰕾|qs ipc call quickpanel toggle"
+    "Cheat sheet (shortcuts)|󰌌|qs ipc call cheatsheet toggle"
+    "Night light on / off|󰖔|$bin/night-light toggle"
+    "Read text from the screen (OCR)|󰊄|$bin/screenshot ocr"
+    "Screenshot: area|󰹑|$bin/screenshot region"
+)
+list_actions() { local i; for i in "${items[@]}"; do echo "${i%|*}"; done; }
+do_action() {
+    local i
+    for i in "${items[@]}"; do
+        [[ ${i%%|*} == "$1" ]] || continue
+        # A moment later: the launcher's window must be gone from a screenshot.
+        setsid -f sh -c "sleep 0.2; ${i##*|}" >/dev/null 2>&1
+        return
+    done
+    echo "launcher: no action \"$1\"" >&2; return 1
+}
 actions() {
-    local items=(
-        "Lock screen|$bin/lock-screen"
-        "Power menu|$bin/power-menu"
-        "Settings|qs ipc call settings open"
-        "Theme menu|qs ipc call themes toggle"
-        "Wallpaper picker|$bin/wallpaper"
-        "Quick panel|qs ipc call quickpanel toggle"
-        "Cheat sheet (shortcuts)|qs ipc call cheatsheet toggle"
-        "Night light on / off|$bin/night-light toggle"
-        "Read text from the screen (OCR)|$bin/screenshot ocr"
-        "Screenshot: area|$bin/screenshot region"
-    )
-    local choice item
+    local choice
     choice=$(printf '%s\n' "${items[@]%%|*}" \
         | rofi -dmenu -i -no-custom -format i -p Actions -filter "${1:-}" \
-              -theme-str 'entry { placeholder: "Do something"; } listview { lines: 10; }') || exit 0
+              -theme-str 'entry { placeholder: "Do something"; } listview { lines: 12; }') || exit 0
     [[ -n $choice ]] || exit 0
-    item=${items[$choice]}
-    setsid -f sh -c "${item#*|}" >/dev/null 2>&1
+    do_action "${items[$choice]%%|*}"
+}
+
+# --- Apps meant for another desktop -------------------------------------------
+# Their ids (OnlyShowIn without Hyprland, NotShowIn with it). Quickshell's list
+# of apps has them all; rofi leaves them out itself.
+hidden() {
+    local d dirs
+    IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for d in "${dirs[@]}"; do
+        [[ -d $d/applications ]] || continue
+        find -L "$d/applications" -name '*.desktop' -type f -printf '%P\0' 2>/dev/null \
+            | (cd "$d/applications" && xargs -0r awk '
+                FNR == 1 { main = 0 }
+                /^\[/ { main = ($0 == "[Desktop Entry]") }
+                main && /^OnlyShowIn *=/ && !/[=;] *Hyprland *(;|$)/ { print FILENAME }
+                main && /^NotShowIn *=/ && /[=;] *Hyprland *(;|$)/ { print FILENAME }')
+    done | sed 's|/|-|g; s|\.desktop$||' | sort -u
 }
 
 case "${1:-}" in
-    "")        apps ;;
+    "")        panel toggle || apps ;;
     run)       shift; run "$@" ;;
-    calc)      calc "${2:-}" ;;
-    windows)   windows "${2:-}" ;;
+    calc)      panel open "=${2:-}" || calc "${2:-}" ;;
+    windows)   panel open "@${2:-}" || windows "${2:-}" ;;
     clipboard) exec "$bin/clipboard-menu" filter "${2:-}" ;;
-    actions)   actions "${2:-}" ;;
-    *)         sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    actions)   panel open ">${2:-}" || actions "${2:-}" ;;
+    list-actions) list_actions ;;
+    do)        do_action "${2:-}" ;;
+    hidden)    hidden ;;
+    *)         sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

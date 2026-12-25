@@ -459,6 +459,10 @@ swipes with simulated touches, and the look. By hand:
 - [ ] Dock "Turn: auto" locks and unlocks it.
 - [ ] Rotate: touches still land under the finger in all four positions.
 - [ ] Lock while folded: unfolding lets you type the password.
+- [ ] Dock and bar: a quick, a slow and an unsteady tap all count at once.
+- [ ] YouTube double-tap (add-on, modules/touch/README.md): left / right 10 s, middle full screen.
+- [ ] System panel > Network > e: connect to a saved, a new and an open network;
+      a wrong password asks again; with nothing connected the list opens by itself.
 - [ ] Pen (none yet): hover, tap, pressure, side buttons, palm on the screen.
 
 ## Settings app (config/quickshell/apps/Settings, modules/settings)

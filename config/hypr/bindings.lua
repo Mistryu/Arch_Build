@@ -35,9 +35,9 @@ end
 --  Apps
 -- ---------------------------------------------------------------------------
 bind("SUPER + RETURN",         "Terminal",                app("kitty"))
--- The launcher script (modules/launcher) opens rofi; typing = ":" "@" "#" ">"
--- first switches to calculator / windows / clipboard / actions.
-bind("SUPER + SPACE",          "App launcher",            app("$HOME/.local/bin/launcher"))
+-- The launcher (modules/launcher): Quickshell, or rofi without it. Typing "="
+-- "@" "#" or ">" first: calculator / windows / clipboard / actions.
+bind("SUPER + SPACE",          "App launcher",            hl.dsp.exec_cmd("$HOME/.local/bin/launcher"))
 bind("SUPER + SHIFT + B",      "Browser",                 app("brave"))
 bind("SUPER + SHIFT + RETURN", "Browser",                 app("brave"))
 bind("SUPER + SHIFT + ALT + B","Browser (private window)",app("brave --incognito"))
@@ -270,7 +270,7 @@ bind("SUPER + CTRL + SHIFT + SPACE", "Theme menu", hl.dsp.exec_cmd("qs ipc call 
 bind("SUPER + slash", "Cheat sheet (all shortcuts)", hl.dsp.exec_cmd("qs ipc call cheatsheet toggle"))
 
 -- Launcher menus (modules/launcher; the same menus open by typing a prefix
--- in the app launcher). Plugin: rofi-calc.
+-- in the app launcher).
 bind("SUPER + CTRL + C", "Calculator",      hl.dsp.exec_cmd("$HOME/.local/bin/launcher calc"))
 bind("SUPER + CTRL + W", "Window switcher (all workspaces)", hl.dsp.exec_cmd("$HOME/.local/bin/launcher windows"))
 

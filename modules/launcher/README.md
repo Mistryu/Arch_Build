@@ -1,7 +1,9 @@
 # Module: launcher
 
-The app launcher (rofi) plus small menus around it: calculator, window
-switcher, system actions. One script: `launcher`.
+The app launcher and small menus around it: calculator, window switcher,
+system actions. It is a Quickshell app (`config/quickshell/apps/Launcher`);
+the `launcher` script opens it, or the same menus in rofi when Quickshell does
+not answer.
 
 | File | Linked to | What |
 |---|---|---|
@@ -24,27 +26,29 @@ Look and the menu keys (Ctrl+j / Ctrl+k, arrows) are in `config/rofi/`.
 | SUPER+CTRL+W | `launcher windows` | Every window on every workspace, with icons; Enter goes there |
 | | `launcher actions` | Lock, power menu, settings, themes, wallpaper, ... |
 
-In the app launcher, type a **prefix** and then Enter:
+Type to search. It finds names, first letters (`vsc`), words from the app's
+description (`browser`), parts of several words (`file man`) and small typing
+mistakes (`dolfin`). With two letters it also finds actions and open windows.
+What you use most comes first (counted in `~/.local/state/launcher/used.json`).
 
-| Prefix | Opens | Example |
+| Start with | What | Example |
 |---|---|---|
-| `=` | calculator | `=15% of 80`, `=5 km in miles` |
-| `@` | windows | `@kitty` |
-| `#` | clipboard history | `#password` |
+| `=`, or just a sum | calculator, result at once; Enter copies it | `15% of 80`, `=5 km in miles` |
+| `@` | open windows | `@kitty` |
+| `#` | clipboard history (Enter opens it) | `#password` |
 | `>` | actions | `>lock`, `>theme` |
 
-Plain typing is the normal app search, unchanged.
+Ctrl+j / k or the arrows move, Enter opens, **Tab** (or a right click) shows
+what else an app can do, such as a private window; Esc closes.
 
-## How the prefixes work
+## How it works
 
-Rofi cannot change mode while you type. So the launcher starts rofi with
-`-run-command "launcher run {cmd}"`: every launch goes through `launcher run`.
-A text like `=2+2` matches no app, so Enter "runs" it as a command; `run`
-sees the prefix and opens the matching menu, with the rest as the search text
-(a short pause, so the first window is gone). Any other command is passed on
-as `uwsm app -- ...`, exactly what happened before. Limits: you press Enter
-once to switch (no live results inside the first window), and an app whose
-name starts with a prefix character would be shadowed (none do).
+- **Which apps:** every desktop file, as in any menu, without those meant only
+  for another desktop (`launcher hidden` lists them).
+- **Starting:** `uwsm app -- <id>.desktop`, so terminal apps get their terminal.
+- **Fallback in rofi:** rofi cannot change mode while you type, so there a
+  prefix needs Enter: rofi starts everything through `launcher run`, which
+  opens the matching menu.
 
 ## Notes
 
@@ -54,11 +58,12 @@ name starts with a prefix character would be shadowed (none do).
 - **Window switcher:** built from `hyprctl clients` (rofi's own window mode
   is for X11). Focusing a window on another workspace switches to it.
 - **Actions:** the list is fixed in the script (`actions`); add a line
-  `"Label|command"` to extend it. Typed text is never run as a command.
+  `"Label|icon|command"` to extend it. Typed text is never run as a command.
 
 ## Check / debug
 
 ```bash
-launcher windows          # run by hand to see errors
-launcher run '=2+2'       # simulate a prefix (opens the calculator)
+qs ipc call launcher status    # what it has found
+qs log                         # its errors
+launcher run '=2+2'            # the rofi fallback's calculator
 ```

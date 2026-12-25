@@ -9,6 +9,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 |---|---|---|
 | Theme menu (`apps/ThemeMenu/`) | SUPER+CTRL+SHIFT+SPACE (`qs ipc call themes toggle`) | `themectl list` / `themectl set <name>` |
 | Wallpaper picker + change effect (`apps/Wallpaper/`) | SUPER+CTRL+SPACE (`wallpaper`, which calls `qs ipc call wallpaper toggle`) | the rofi list (`wallpaper menu`, same key); without the effect the wallpaper switches at once |
+| App launcher (`apps/Launcher/`) | SUPER+SPACE, the bar's Arch logo (`launcher`, which calls `qs ipc call launcher toggle`) | the same menus in rofi, same keys (modules/launcher) |
 | Cheat sheet (`apps/Cheatsheet/`) | SUPER+/ (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
 | Quick panel (`apps/QuickPanel/`) | SUPER+A or the sliders icon at the right end of the bar (`qs ipc call quickpanel toggle`) | the bar items: speaker → pavucontrol (when Quickshell is down; normally the settings app's Sound page), network → nm-connection-editor, Bluetooth → blueman, eye / moon / gauge / bell toggles; tool keys |
 | Settings (`apps/Settings/`) | SUPER+CTRL+S, the gear in the quick panel, "Settings" in the launcher (`qs ipc call settings toggle`) | `settingsctl list / get / set` in a terminal (modules/settings), the config files, the existing scripts and keys |

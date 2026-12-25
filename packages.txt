@@ -117,10 +117,10 @@ upower                  # battery level and charging state (quick panel, setting
 
 
 # --- Launcher, lock, idle, wallpaper, colours ---------------------------------
-rofi                    # (decided) launcher + script menus + clipboard picker (image previews)
+rofi                    # (decided) script menus, launcher when Quickshell is down + clipboard picker (image previews)
                         # alternative: hyprlauncher (Hypr ecosystem, still 0.1.x)
 rofi-calc               # rofi plugin: calculator (SUPER+CTRL+C, prefix "=" in the launcher)
-libqalculate            # the calculation engine behind rofi-calc (qalc)
+libqalculate            # the calculator (qalc) of the launcher and rofi-calc
 hyprlock                # (decided) lock screen
 hypridle                # (decided) idle: dim, lock, screen off
 hyprpaper               # (decided) static wallpaper

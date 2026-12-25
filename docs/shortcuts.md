@@ -22,7 +22,7 @@ keeps its own. Exception: ALT+TAB.
 | Keys | Action |
 |---|---|
 | SUPER+RETURN | Terminal (kitty) |
-| SUPER+SPACE | App launcher (rofi). Type a prefix first: `=` calculator, `@` windows, `#` clipboard, `>` actions (lock, settings, themes...), then Enter |
+| SUPER+SPACE | App launcher; again: close. Finds apps, open windows and actions; a sum shows its result. First character: `=` calculator, `@` windows, `#` clipboard, `>` actions (lock, settings, themes...). Keys: see App launcher below |
 | SUPER+CTRL+C | Calculator (Enter copies the result) |
 | SUPER+CTRL+W | Window switcher: every window on every workspace |
 | SUPER+SHIFT+B or SUPER+SHIFT+RETURN | Browser (Brave) |
@@ -107,6 +107,14 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+ALT+comma | Run newest notification's action |
 | SUPER+CTRL+comma | Notification centre (history) |
 | SUPER+CTRL+ALT+comma | Do not disturb on / off |
+
+### App launcher (SUPER+SPACE, inside the launcher)
+| Key | Action |
+|---|---|
+| ↓ / ↑, Ctrl+j / Ctrl+k, Page Down / Up | Move |
+| Enter (click) | Open; on a sum: copy the result |
+| Tab (right click) | What else the app can do (private window, ...), Tab / Esc back |
+| Esc | Close |
 
 ### Quick panel (SUPER+A, inside the panel)
 | Key | Action |
@@ -232,7 +240,7 @@ The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
 | Where | Keys |
 |---|---|
 | Any menu with a search box | type to filter, Enter = choose, Esc = cancel, Ctrl+j / Ctrl+k (or ↓ ↑) = move |
-| App launcher | prefix `=` `@` `#` `>` + text + Enter opens calculator / windows / clipboard / actions with that text |
+| App launcher without Quickshell | prefix `=` `@` `#` `>` + text + Enter opens calculator / windows / clipboard / actions with that text |
 | Calculator | type a sum ("15% of 80", "5 km in miles"), Enter = copy result |
 | Window switcher | Enter = go to that window (and its workspace) |
 | Clipboard history | Enter = copy back (then Ctrl+V; **Ctrl+Shift+V** in kitty), Delete = remove entry, Alt+Delete = clear all |

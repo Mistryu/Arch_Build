@@ -15,8 +15,10 @@ import qs.apps.System
 import qs.apps.Overview
 import qs.apps.Bar
 import qs.apps.Touch
+import qs.apps.Launcher
 
 ShellRoot {
+    Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
     ThemeMenu {}
     Cheatsheet {}
     QuickPanel {}
