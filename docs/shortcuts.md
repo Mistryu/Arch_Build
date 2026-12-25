@@ -90,6 +90,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
 | SUPER+CTRL+V | Clipboard history |
 | SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (j k choose, Enter / l apply, Esc / h / q cancel) |
+| SUPER+M | Media: what plays (Spotify, browser, mpv ...), Spotify's playlists, queue, devices (also: click the clock) |
 | SUPER+CTRL+M | System panel: CPU, memory, network, Bluetooth, battery, storage (opens the page shown last) |
 | SUPER+CTRL+T | Touch mode on / off (see Touch mode) |
 | SUPER+CTRL+S | Settings: every setting in one window (also the gear in the quick panel) |
@@ -125,6 +126,27 @@ New windows open to the right / below (`force_split = 2`).
 | x / Delete | Dismiss the focused notification (the next older one moves in) |
 | Right-click a tile | Open the system panel at Wi-Fi networks / Bluetooth |
 | Esc / q | Close |
+
+### Media (SUPER+M or click the clock, inside the card)
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| n / p | Next / previous song |
+| , / . (h / l, ← →) | 5 seconds back / forward |
+| - / + , m | Volume of this app, mute |
+| s / r | Shuffle, repeat (all, one, off) |
+| f | Spotify: like / unlike the song |
+| a | Another app, when several play |
+| o | Show the app's window |
+| 1 / 2 / 3 | Spotify: playlists, queue, devices |
+| j / k (↓ ↑), g / G | Spotify: choose in the list, first / last |
+| Enter | Spotify: start the chosen playlist or song, play on that device (nothing is chosen at first) |
+| P | Spotify: start the whole playlist you look into |
+| i, Backspace | Spotify: the songs of the playlist, back |
+| / | Spotify: search the playlists (Enter plays, ↓ ↑ choose, Esc back to the keys) |
+| u, c | Spotify: read again (also the open playlist), connect |
+| Tab | The other tab (Media / Calendar) |
+| Esc / q / click outside | Close |
 
 ### System panel (SUPER+CTRL+M, inside the panel)
 | Key | Action |
@@ -256,7 +278,7 @@ has the same items and clicks; its hover differences are the last rows.
 | Item | Left click | Right click / scroll |
 |---|---|---|
 | Arch logo | App launcher | |
-| Clock | Calendar card (h / l months, t today, Enter or a click on a day: the calendar app, Esc / q or click elsewhere closes) | Right: time ↔ date; calendar tooltip, scroll = months |
+| Clock | Card with two tabs (Tab switches): Media (first when a player exists, keys: see Media) and Calendar (h / l months, t today, Enter or a click on a day: the calendar app); Esc / q or click elsewhere closes | Right: time ↔ date; Waybar: calendar tooltip, scroll = months |
 | Weather | Forecast card (now, 12 hours, 7 days); click again, click elsewhere, Esc / q closes; r = refresh | Hover: tooltip forecast. Right: update now |
 | Bell | Notification centre | Do not disturb |
 | Moon / sun | Night light on / off | |
@@ -272,7 +294,7 @@ has the same items and clicks; its hover differences are the last rows.
 | Red camera (only while in use) | Quick panel (names the app) | |
 | Battery (laptop) | System panel, battery page | Right: quick panel |
 | 󰚰 + number (only when updates wait; red = security fix) | Run the update (`sysup`) in kitty | Right: check again now |
-| Quickshell bar: rest the mouse on the clock / weather / Bluetooth / network / CPU / RAM / battery | Shows the calendar / forecast / system panel (no keys; stays open while the mouse moves into the card; leaving both closes it) | A click pins it (then its keys work, Esc closes); scroll on the clock = months |
+| Quickshell bar: rest the mouse on the clock / weather / Bluetooth / network / CPU / RAM / battery | Shows the media and calendar card / forecast / system panel (no keys; stays open while the mouse moves into the card; leaving both closes it) | A click pins it (then its keys work, Esc closes); scroll on the clock = months, on the media tab the volume |
 | Quickshell bar: other items | Same clicks as above; hover = small tooltip | Tray: left = open, middle = second action, right = menu, wheel = scroll |
 
 ---

@@ -89,6 +89,7 @@ items=(
     "Wi-Fi networks|󰤨|qs ipc call system networks"
     "Bluetooth devices|󰂯|qs ipc call system open bluetooth"
     "System panel|󰍛|qs ipc call system open ''"
+    "Media (what plays, Spotify)|󰎆|qs ipc call media open"
     "Theme menu|󰏘|qs ipc call themes toggle"
     "Wallpaper picker|󰸉|$bin/wallpaper"
     "Quick panel|󰕾|qs ipc call quickpanel toggle"
@@ -112,7 +113,7 @@ actions() {
     local choice
     choice=$(printf '%s\n' "${items[@]%%|*}" \
         | rofi -dmenu -i -no-custom -format i -p Actions -filter "${1:-}" \
-              -theme-str 'entry { placeholder: "Do something"; } listview { lines: 13; }') || exit 0
+              -theme-str 'entry { placeholder: "Do something"; } listview { lines: 14; }') || exit 0
     [[ -n $choice ]] || exit 0
     do_action "${items[$choice]%%|*}"
 }

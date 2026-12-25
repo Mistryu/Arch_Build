@@ -1,23 +1,27 @@
-// Calendar card under the bar's clock: the time, today's date, the month
-// (ISO week numbers, a dot on days with events) and what is coming up.
-// It is the calendar app's compact view: Enter or a click on a day opens the
-// full app (CalendarApp.qml: month / week / agenda, new events).
-// Open / close: click the clock (`qs ipc call calendar toggle`). Closes on a
-// second click, a click anywhere else, Esc or q. h / l (← →) = previous /
-// next month, t = back to today, Enter / c = the full calendar.
+// The card under the bar's clock, with two tabs: Media (what plays, Spotify;
+// apps/Media/MediaPage.qml) and Calendar (CalendarPage.qml). Media comes first,
+// but Calendar when no player exists.
+// The calendar tab is the calendar app's compact view: Enter or a click on a
+// day opens the full app (CalendarApp.qml: month / week / agenda, new events).
+// Open / close: click the clock (`qs ipc call calendar toggle`), or SUPER+M
+// for the media tab (`qs ipc call media toggle`). Closes on a second click, a
+// click anywhere else, Esc or q. Tab = the other tab. Calendar: h / l (← →) =
+// month, t = today, Enter / c = the full calendar. Media: docs/shortcuts.md.
 //
 // Hover: with the Quickshell bar, resting the mouse on the clock shows this
 // card as a "peek" (no keys, closes when the mouse leaves; common/Peek.qml);
-// scrolling over the clock then changes the month; a click pins it.
+// scrolling over the clock then changes the month, or the volume of what
+// plays; a click pins it.
 //
 // Fallback without Quickshell: hovering the clock shows Waybar's own month
-// calendar tooltip.
+// calendar tooltip; the media keys work everywhere (playerctl).
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.common
+import "../Media"
 import "Dates.js" as Dates
 
 Scope {
@@ -25,30 +29,52 @@ Scope {
 
     property bool open: false
     property date shown: new Date()          // a day of the month the card shows
+    readonly property alias now: clock.date
+    readonly property alias store: events
     readonly property date today: Dates.day(clock.date)
+    property string tab: "calendar"           // media | calendar
+    readonly property var tabs: [{ id: "media", icon: "󰎆", name: "Media", source: "../Media/MediaPage.qml" },
+                                 { id: "calendar", icon: "󰃭", name: "Calendar", source: "CalendarPage.qml" }]
+    signal takeKeys()                         // after typing in a field: keys to the card again
 
-    function show() {
-        if (!(open && peek.active)) { shown = today; events.load(today) }   // pinning keeps the month
+    // `which`: a tab, or nothing = the one shown (pinning a peek), else the first that has something.
+    function show(which) {
+        if (!open) begin()
+        if (which) tab = which
         peek.pin()
         open = true
     }
-    function hide() { open = false; peek.reset() }
+    function begin() {
+        Players.hold("card")                  // what is shown stays, see common/Players.qml
+        shown = today; events.load(today)
+        tab = Players.list.length ? "media" : "calendar"
+    }
+    function hide() { open = false; peek.reset(); Players.release("card") }
+    function pin() { if (open && peek.active) peek.pin() }
 
     // Hover preview from the bar (see common/Peek.qml).
-    Peek { id: peekState; cardHovered: cardHover.hovered }
+    Peek { id: peekState; cardHovered: cardHover.hovered || (view.item !== null && view.item.busy) }
     property alias peek: peekState             // read by the bar (PeekLink)
     function peekOpen(screen, owner) {
         if (open && !peek.active) return              // open normally: leave it
-        if (!open) { shown = today; events.load(today) }
+        if (!open) begin()
         peek.take(screen, owner)
         open = true
     }
     function peekClose(owner) { if (peek.active && peek.owner === owner) hide() }
     function openApp(day) { hide(); app.show(day || today) }
 
+    // The wheel over the bar's clock while the card is open.
+    function wheel(steps) {
+        if (tab === "calendar") handle(steps > 0 ? "l" : "h")
+        else if (view.item) view.item.wheel(steps)
+    }
     function handle(key) {
+        if (key === "tab") { tab = tab === "media" ? "calendar" : "media"; return true }
+        if (tab === "media" && view.item && view.item.handle(key)) return true
+        if (key === "esc" || key === "q") { hide(); return true }
+        if (tab === "media") return false
         switch (key) {
-        case "esc": case "q": hide(); break
         case "h": shown = Dates.addMonths(shown, -1); events.ensure(shown); break
         case "l": shown = Dates.addMonths(shown, 1); events.ensure(shown); break
         case "t": shown = today; break
@@ -66,7 +92,7 @@ Scope {
             else if (!cc.open && app.open) app.hide()
             else cc.show()
         }
-        function open(): void { cc.show() }
+        function open(): void { cc.show("calendar") }
         function close(): void { cc.hide(); app.hide() }
         // The full calendar app; `day` = "YYYY-MM-DD" opens it on that day.
         function app(): void { cc.openApp(cc.today) }
@@ -77,11 +103,37 @@ Scope {
         }
         // For checking without looking, and a key as if typed (h l j k H L t m w a n x r tab enter esc).
         function status(): string {
-            return cc.open ? "card open | " + Qt.formatDate(cc.shown, "MMMM yyyy") + " | next: "
+            return cc.open && cc.tab === "media" ? "card open | media"
+                 : cc.open ? "card open | " + Qt.formatDate(cc.shown, "MMMM yyyy") + " | next: "
                              + cc.upcoming.map(r => Dates.key(r.day) + " " + r.ev.when + " " + r.ev.title).join("; ")
                            : app.status()
         }
-        function press(key: string): void { if (cc.open) cc.handle(key); else if (app.open) app.handle(key) }
+        // Always the calendar: these letters mean something else in the media tab.
+        function press(key: string): void { if (cc.open) { cc.tab = "calendar"; cc.handle(key) } else if (app.open) app.handle(key) }
+    }
+
+    IpcHandler {
+        target: "media"
+        function toggle(): void { if (cc.open && !cc.peek.active && cc.tab === "media") cc.hide(); else cc.show("media") }
+        function open(): void { cc.show("media") }
+        function close(): void { cc.hide() }
+        // For checking without looking, and a key as if typed (space n p , . - + m s r f a o j k i back 1 2 3 u c tab enter esc).
+        function status(): string {
+            return JSON.stringify(Object.assign({ open: cc.open, peek: cc.peek.active, tab: cc.tab, helper: spotifyData.running,
+                width: Math.round(card.width), height: Math.round(card.height), loggingIn: spotifyData.loggingIn },
+                cc.open && cc.tab === "media" && view.item ? view.item.status() : {}))
+        }
+        function press(key: string): void { if (cc.open) cc.handle(key === "space" ? " " : key) }
+    }
+    Spotify {                                         // here, not in the page: a login goes on while the card is closed
+        id: spotifyData
+        active: cc.open && cc.tab === "media"
+        track: {
+            const p = Players.list.find(q => Players.isSpotify(q))
+            const find = v => /^(?:\/com\/spotify\/|spotify:|https:\/\/open\.spotify\.com\/)(track|episode)[\/:]([A-Za-z0-9]{10,40})$/.exec(String(v ?? ""))
+            const m = p ? find(p.metadata["mpris:trackid"]) ?? find(p.metadata["xesam:url"]) : null
+            return m ? "spotify:" + m[1] + ":" + m[2] : ""
+        }
     }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
@@ -113,6 +165,7 @@ Scope {
 
         MouseArea { anchors.fill: parent; onClicked: cc.hide() }     // a click elsewhere closes
         onVisibleChanged: if (visible) card.forceActiveFocus()
+        Connections { target: cc; function onTakeKeys() { card.forceActiveFocus() } }
         Connections {                                // pinned: the keys go to the card
             target: cc.peek
             function onActiveChanged() { if (!cc.peek.active && cc.open) card.forceActiveFocus() }
@@ -122,115 +175,114 @@ Scope {
             id: card
             anchors.horizontalCenter: parent.horizontalCenter
             y: 8
-            width: 340
-            height: body.height + 32
+            width: Math.min(480, parent.width - 16)
+            readonly property real most: parent.height - 16
+            readonly property real foot: hints.height + 22
+            height: Math.min(most, body.y + (view.item ? view.item.implicitHeight : 300) + foot + 4)
+            Behavior on height { enabled: cc.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             color: Theme.background
             border.width: 1
             border.color: Theme.border
             focus: true
+            clip: true
+
+            opacity: cc.open ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
 
             MouseArea { anchors.fill: parent }       // clicks inside don't close
             HoverHandler { id: cardHover }
 
-            Rectangle {                              // accent line on top
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 3
-                color: Theme.accent
+            Rectangle {                              // the cover's colour, fading out before the lists
+                x: 1; y: tabs.height + 1
+                width: parent.width - 2; height: Math.min(320, parent.height - y - 1)
+                visible: cc.tab === "media" && view.item !== null
+                gradient: Gradient {
+                    GradientStop { position: 0; color: view.item && view.item.tint ? view.item.tint : Theme.background }
+                    GradientStop { position: 1; color: Theme.background }
+                }
             }
 
             Keys.onPressed: e => {
-                let key = e.text.toLowerCase()
+                let key = e.text === "G" || e.text === "P" ? e.text : e.text.toLowerCase()
                 switch (e.key) {
                 case Qt.Key_Escape: key = "esc"; break
                 case Qt.Key_Left: key = "h"; break
                 case Qt.Key_Right: key = "l"; break
+                case Qt.Key_Down: key = "j"; break
+                case Qt.Key_Up: key = "k"; break
+                case Qt.Key_Home: key = "g"; break
+                case Qt.Key_End: key = "G"; break
+                case Qt.Key_Tab: case Qt.Key_Backtab: key = "tab"; break
+                case Qt.Key_Backspace: key = "back"; break
                 case Qt.Key_Return: case Qt.Key_Enter: key = "enter"; break
                 }
                 e.accepted = cc.handle(key)
             }
 
-            Column {
-                id: body
-                x: 16; y: 18
-                width: parent.width - 32
-                spacing: 10
-
-                Column {
-                    spacing: 2
-                    Text {
-                        text: Qt.formatDateTime(clock.date, "HH:mm")
-                        color: Theme.foreground
-                        font.family: Theme.font; font.pixelSize: 28; font.bold: true
-                    }
-                    Text {
-                        // "Thursday, 12 November 2026 · week 46"
-                        text: Qt.formatDate(clock.date, "dddd, d MMMM yyyy") + "  ·  week " + Dates.isoWeek(clock.date)
-                        color: Theme.muted
-                        font.family: Theme.font; font.pixelSize: 12
-                    }
-                }
-
-                // ‹ November 2026 ›  (the name goes back to today's month)
-                Item {
-                    width: parent.width; height: 24
-                    Text {
-                        text: "‹"; color: Theme.muted
-                        font.family: Theme.font; font.pixelSize: 18
-                        MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: cc.handle("h") }
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        text: Qt.formatDate(cc.shown, "MMMM yyyy")
-                        color: cc.shown.getMonth() === cc.today.getMonth() && cc.shown.getFullYear() === cc.today.getFullYear()
-                               ? Theme.foreground : Theme.accent
-                        font.family: Theme.font; font.pixelSize: 13; font.bold: true
-                        MouseArea { anchors.fill: parent; onClicked: cc.handle("t") }
-                    }
-                    Text {
-                        anchors.right: parent.right
-                        text: "›"; color: Theme.muted
-                        font.family: Theme.font; font.pixelSize: 18
-                        MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: cc.handle("l") }
-                    }
-                }
-                MonthView {
-                    width: parent.width
-                    height: implicitHeight
-                    compact: true
-                    showSelection: false
-                    selected: cc.shown; today: cc.today; store: events
-                    onPicked: day => cc.openApp(day)         // a click on a day: the full calendar there
-                }
-
-                // Coming up.
-                Column {
-                    width: parent.width
-                    spacing: 4
-                    visible: cc.upcoming.length > 0
-                    Rectangle { width: parent.width; height: 1; color: Theme.border }
-                    Repeater {
-                        model: cc.upcoming
-                        Item {
-                            required property var modelData
-                            width: parent.width; height: 18
-                            Rectangle { width: 3; height: 12; y: 3; color: events.colorOf(modelData.ev) }
-                            Text {
-                                x: 9; width: parent.width - 9
-                                textFormat: Text.PlainText
-                                text: (Dates.same(modelData.day, cc.today) ? "" : Qt.formatDate(modelData.day, "ddd d") + "  ")
-                                      + (modelData.ev.start ? modelData.ev.start + "  " : "") + modelData.ev.title
-                                elide: Text.ElideRight
-                                color: Dates.same(modelData.day, cc.today) ? Theme.foreground : Theme.darkForeground
-                                font.family: Theme.font; font.pixelSize: 12
-                            }
+            // ---- The tabs ----
+            Row {
+                id: tabs
+                width: parent.width; height: TouchMode.on ? 48 : 40
+                Repeater {
+                    model: cc.tabs
+                    Item {
+                        id: tab
+                        required property var modelData
+                        readonly property bool on: cc.tab === modelData.id
+                        width: tabs.width / cc.tabs.length; height: tabs.height
+                        Rectangle { anchors.fill: parent; anchors.margins: 1; color: Theme.lighterBackground; visible: tabHover.hovered && !tab.on }
+                        Text {
+                            anchors.centerIn: parent
+                            text: tab.modelData.icon + "  " + tab.modelData.name
+                            color: tab.on ? Theme.foreground : Theme.darkForeground
+                            font.family: Theme.font; font.pixelSize: 13; font.bold: tab.on
                         }
+                        HoverHandler { id: tabHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; longPressThreshold: 0; onTapped: { cc.tab = tab.modelData.id; card.forceActiveFocus() } }
                     }
                 }
-                Text {
-                    text: "h l  month    t  today    Enter  calendar"
-                    color: Theme.border
-                    font.family: Theme.font; font.pixelSize: 11
+            }
+            Rectangle { y: tabs.height; width: parent.width; height: 1; color: Theme.border }
+            Rectangle {                              // slides below the chosen tab
+                y: tabs.height - 2
+                width: tabs.width / cc.tabs.length; height: 3
+                x: Math.max(0, cc.tabs.findIndex(t => t.id === cc.tab)) * width
+                color: cc.tab === "media" && view.item && view.item.accent ? view.item.accent : Theme.accent
+                Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+
+            Flickable {                              // scrolls only on a screen too small for the page
+                id: body
+                x: 20; y: tabs.height + 16
+                width: parent.width - 40
+                height: card.height - y - card.foot
+                contentHeight: view.height
+                interactive: contentHeight > height + 1
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Loader {
+                    id: view
+                    width: parent.width
+                    active: cc.open
+                    Component.onCompleted: load()
+                    onActiveChanged: load()
+                    function load() {
+                        const t = cc.tabs.find(x => x.id === cc.tab)
+                        if (!active) return
+                        body.contentY = 0
+                        setSource(t.source, t.id === "media" ? { host: cc, spotify: spotifyData, room: Qt.binding(() => card.most - body.y - card.foot - 4) } : { cc: cc })
+                    }
+                    Connections { target: cc; function onTabChanged() { view.load() } }
                 }
+            }
+
+            Text {
+                id: hints
+                anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 11 }
+                elide: Text.ElideRight
+                text: cc.peek.active ? "Click the clock to keep this open" : view.item ? view.item.keys : ""
+                color: Theme.darkForeground
+                font.family: Theme.font; font.pixelSize: 11
             }
         }
     }

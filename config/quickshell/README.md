@@ -14,7 +14,8 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Quick panel (`apps/QuickPanel/`) | SUPER+A or the sliders icon at the right end of the bar (`qs ipc call quickpanel toggle`) | the bar items: speaker → pavucontrol (when Quickshell is down; normally the settings app's Sound page), network → nm-connection-editor, Bluetooth → blueman, eye / moon / gauge / bell toggles; tool keys |
 | Settings (`apps/Settings/`) | SUPER+CTRL+S, the gear in the quick panel, "Settings" in the launcher (`qs ipc call settings toggle`) | `settingsctl list / get / set` in a terminal (modules/settings), the config files, the existing scripts and keys |
 | Packages: last cheat sheet tab (`apps/Cheatsheet/PackagesView.qml` + `packages-data`) | SUPER+/, then the last tab | `pacman -Qi <name>`, `pacman -Qe`, `pacman -Qdt` |
-| Calendar: card + app (`apps/Clock/`) | click the clock in the bar (`qs ipc call calendar toggle`), then Enter or a day for the app (`qs ipc call calendar app`) | Waybar's calendar tooltip (hover the clock); the `.ics` files are plain text, `khal` reads the same folders |
+| Media (`apps/Media/`), first tab of the clock's card | click the clock in the bar, SUPER+M (`qs ipc call media toggle`) | the media keys (`playerctl`), the apps themselves |
+| Calendar: card + app (`apps/Clock/`) | click the clock in the bar (`qs ipc call calendar toggle`), Calendar tab, then Enter or a day for the app (`qs ipc call calendar app`) | Waybar's calendar tooltip (hover the clock); the `.ics` files are plain text, `khal` reads the same folders |
 | Projector menu (`apps/Projector/`) | SUPER+SHIFT+P or the display key (`settingsctl projector`, which calls `qs ipc call projector toggle`) | a rofi list on the same key; `settingsctl projector extend` + `settingsctl keep`; `nwg-displays` |
 | System panel (`apps/System/`) | SUPER+CTRL+M, or click network, Bluetooth, CPU, RAM or battery in the bar (`qs ipc call system toggle <page>`) | btop (the CPU / RAM click without Quickshell, right click, SUPER+SHIFT+T) |
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
@@ -26,7 +27,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 |---|---|
 | `shell.qml` | entry point: loads every app |
 | `Theme.qml` | colours of the active theme (`Theme.accent`, ...), from `~/.local/state/theme/current/quickshell.json` (modules/theme); `themectl` tells it to reload on every switch (`qs ipc call theme reload`) |
-| `common/` | pieces shared by several apps: the carousel of slanted cards (`CoverFlow`, `CoverSlot`, `CoverStage`); `ScrollFade` (a list fades at its top / bottom edge where more can be scrolled to: `ScrollFade { target: list; color: <colour behind the list> }`); `Peek` (an app's card as a hover preview from the bar) |
+| `common/` | pieces shared by several apps: the carousel of slanted cards (`CoverFlow`, `CoverSlot`, `CoverStage`); `ScrollFade` (a list fades at its top / bottom edge where more can be scrolled to: `ScrollFade { target: list; color: <colour behind the list> }`); `Peek` (an app's card as a hover preview from the bar); `Players` (which media player is shown, its icon and window) and `Cover` (its picture, checked first), for the media card and the quick panel |
 | `apps/<Name>/` | one folder per app; each has an `IpcHandler` so a Hyprland key can open it |
 | `systemd/quickshell.service` | runs one Quickshell in the background (linked into `~/.config/systemd/user/`, enabled by `install-config.sh`) |
 
@@ -62,13 +63,15 @@ SUPER+SHIFT+SPACE hides / shows whichever bar runs. Change an item or a
 click in both files (`config.jsonc` and `apps/Bar/BarWindow.qml`).
 
 **Hover:** resting the mouse on the **clock**, the **weather**, **network**,
-**CPU**, **RAM** or **battery** shows its card (calendar, forecast, system
+**CPU**, **RAM** or **battery** shows its card (media / calendar, forecast, system
 panel) as a *peek*:
 it takes no keys (typing goes on in your window), only the card itself takes
 clicks, and it closes when the mouse has left the item and the card. A click
 on the item pins it (the normal card, with its keys). While a card is pinned
 no peek opens over it. Scrolling over the clock while its card is open
-changes the month (like Waybar's calendar tooltip). The other items show a
+changes the month (like Waybar's calendar tooltip), or the volume on its media
+tab. The clock itself is in the exact middle of the bar (Waybar centres the whole
+group), except where the screen is too narrow. The other items show a
 small tooltip (Waybar's text). The tray hides in a drawer like Waybar's: hover
 the arrow.
 
@@ -366,10 +369,74 @@ The forecast card (`apps/Weather/Weather.qml`): click the weather in the bar
 card opens without waiting. Fallback: the bar's tooltip. Details:
 `modules/weather/README.md`.
 
+## Media
+
+First tab of the card under the clock (second: Calendar, which comes first when
+no player exists). Shows what plays in **any app that speaks MPRIS**: Spotify, a
+browser (YouTube), mpv with `mpv-mpris`, ... : cover, title, artist, album,
+position to drag, play / pause, next / previous, shuffle, repeat, that app's own
+volume, a click on the app's name shows its window. With several players a row of
+buttons switches between them; `playerctld` is left out (it repeats another one).
+While the card or the quick panel is open the player shown stays, also when it is
+paused or another app starts. Else: what plays, then what played last, also after a
+restart (`~/.local/state/arch-build/media/last-player`, only the app's name).
+A browser may send a new title with the picture of the video before: then no picture.
+What a player can't do is dimmed. The colours come from the cover, moved as far
+as needed to stay readable (`colors.js`). Keys: `docs/shortcuts.md` ("Media").
+
+**Spotify** adds, through its Web API: playlists (search, start, look inside),
+the queue, like / unlike, on which device it plays. Without a login or without
+internet everything else works. To connect, once:
+
+1. developer.spotify.com > Dashboard > Create app; Redirect URI
+   `http://127.0.0.1:3000/callback`, API: Web API. Personal use is free.
+2. Put its Client ID (no secret is needed) into a file:
+   `~/.config/arch-build/media/spotify-client-id`, mode 600. Never into this repo.
+3. "Connect Spotify" in the card (or c), read what is asked for, then "Open Spotify's
+   page" and allow it in the browser. Same in a terminal:
+   `~/.config/quickshell/apps/Media/media-data login`; `... logout` forgets it.
+
+Spotify ends a login after 6 months; the card then says "Connect Spotify again".
+Starting playlists needs Spotify Premium; without it the Spotify app is asked to
+open the playlist. **Liked Songs** comes first in the list; it is no playlist for
+Spotify's API, so the last 100 songs are read and sent as a list. Some playlists
+(Spotify's own) can be started but not looked into: the card says so.
+
+**Light and safe:** closed, nothing runs: the helper `media-data` lives only while
+the media tab is open. No polling of Spotify: it is asked when the card opens, when
+the song changes and after an action; playlists are kept for 10 minutes, covers in
+`~/.cache/arch-build/media`; "wait" answers (429) are obeyed. The login is PKCE; the
+tokens are in `~/.local/state/arch-build/media/` (mode 600), never printed and never
+on a command line. The page that takes the browser's answer listens on 127.0.0.1
+only, for one answer with the right `state` (others get an error and change nothing),
+at most 3 minutes. The browser is started with a local address that works once and
+sends it on to Spotify, so the login address is in no process list or journal. Covers must be https
+or a local file, a real picture and under 5 MB.
+
+**Volume:** Spotify and mpv obey MPRIS; browsers accept it and do nothing (measured
+with Brave), so theirs is changed in Pipewire, which only works while they make sound.
+A browser has one sound stream per tab: the one named like the video is changed; if
+that is not clear, all of them together, and the card says so.
+
+Looked at for ideas (own code, nothing copied): KDE Plasma's Media Player (a button
+per player, its keys), GNOME's media controls (in the clock's menu, a click shows the
+app), DankMaterialShell (MIT; leaving `playerctld` out).
+
+| File | What |
+|---|---|
+| `MediaPage.qml` | the tab: the player, colours, keys |
+| `SpotifyPanel.qml` / `SpotifyRow.qml` | playlists, queue, devices, connecting / one line of a list |
+| `Spotify.qml` | what Spotify's API said, when to ask again; runs `media-data` |
+| `media-data` | Python, standard library only: the API, the login, checked covers |
+| `Volume.qml` | MPRIS, Pipewire or Spotify's API: whichever works for the player |
+| `Slider.qml` / `MediaButton.qml` / `colors.js` | building blocks |
+
+IPC `media`: `toggle`, `open`, `close`, `status` (JSON), `press <key>`.
+
 ## Calendar
 
 **Card** (`apps/Clock/ClockCard.qml`): click the clock in the bar (`qs ipc
-call calendar toggle`). Time, date with ISO week number, the month with week
+call calendar toggle`), its Calendar tab (`qs ipc call calendar open`). Time, date with ISO week number, the month with week
 numbers and a dot on days with events, the next four events. h / l (← →)
 change the month, t goes back to today; a second click, a click elsewhere,
 Esc or q close it. **Enter, c or a click on a day opens the app.**
@@ -435,7 +502,8 @@ same folders.
 
 | File | What |
 |---|---|
-| `ClockCard.qml` | the card; owns the events, the app and the `calendar` IPC |
+| `ClockCard.qml` | the card with its two tabs; owns the events, the app and the `calendar` and `media` IPC |
+| `CalendarPage.qml` | the calendar tab |
 | `CalendarApp.qml` | the app's window, views, keys |
 | `MonthView.qml` / `WeekView.qml` / `AgendaView.qml` | the three views (the card uses the month view in its compact form) |
 | `DayPanel.qml` | the selected day's events (right side) |

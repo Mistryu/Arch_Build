@@ -23,9 +23,9 @@ import Quickshell.Wayland
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
-import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import qs
+import qs.common
 
 Scope {
     id: panel
@@ -43,11 +43,13 @@ Scope {
 
     function show() {
         open = true
+        Players.hold("panel")                  // no other player under the finger
         PanelFocus.current = null
         refreshAll()
     }
     function hide() {
         open = false
+        Players.release("panel")
         wifiOpen = btOpen = outOpen = appsOpen = calOpen = false
         pwFor = null
         // Stop a Bluetooth search started here: it keeps the radio busy and
@@ -171,10 +173,7 @@ Scope {
         return p["application.name"] || n.description || n.nickname || n.name
     }
 
-    readonly property var player: {
-        const ps = Mpris.players.values
-        return ps.find(p => p.isPlaying) ?? ps[0] ?? null
-    }
+    readonly property var player: Players.current       // the same as in the media card
     readonly property var battery: UPower.displayDevice
 
     // Brightness, two ways:
@@ -647,7 +646,7 @@ Scope {
                     }
 
                     // ---- 7. Media ----
-                    MediaSection { player: panel.player }
+                    MediaSection { player: panel.player; active: panel.open }
 
                     // ---- 8. Notifications (the newest four; the rest in swaync) ----
                     NotesSection {

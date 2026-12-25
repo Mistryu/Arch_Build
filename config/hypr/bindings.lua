@@ -135,6 +135,9 @@ bind("SUPER + A", "Quick panel", hl.dsp.exec_cmd("qs ipc call quickpanel toggle"
 -- System panel (Quickshell): CPU, memory, network, battery, storage; opens the
 -- page shown last, h / l or 1-5 change it. Fallback: btop (SUPER+SHIFT+T).
 bind("SUPER + CTRL + M", "System panel (CPU, memory, network, battery, storage)", hl.dsp.exec_cmd("qs ipc call system toggle ''"))
+-- Media tab of the card under the clock (config/quickshell/apps/Media): what
+-- plays, Spotify's playlists. Fallback: the media keys below (playerctl).
+bind("SUPER + M", "Media: what plays, Spotify playlists", hl.dsp.exec_cmd("qs ipc call media toggle"))
 -- Settings app (Quickshell; modules/settings): every setting in one place.
 -- Fallback without Quickshell: `settingsctl` in a terminal, or the config files.
 bind("SUPER + CTRL + S", "Settings", hl.dsp.exec_cmd("qs ipc call settings toggle"))

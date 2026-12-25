@@ -375,7 +375,7 @@ Back to Waybar at any time: `settingsctl bar waybar` (also from CTRL+ALT+F3).
       moving into the card keeps it, leaving both closes it. Clicking the
       item pins it (keys work, Esc closes). Moving quickly along the bar opens
       nothing. A pinned card blocks new peeks.
-- [ ] Clock: scroll while the card is open changes the month (direction
+- [ ] Clock: scroll while the card is open (Calendar tab) changes the month (direction
       right?); right click time <-> date.
 - [ ] Tooltips on the other items appear under the bar and go away.
 - [ ] Workspaces: click switches; numbers 6+ appear while used; active one
@@ -404,6 +404,33 @@ Back to Waybar at any time: `settingsctl bar waybar` (also from CTRL+ALT+F3).
 - [ ] Login with the Quickshell bar chosen: no Waybar flash (or a short one),
       `systemctl --user --failed` empty, `diagnose` happy.
 - [ ] CPU / RAM percentages roughly match Waybar / btop.
+
+## Media card (config/quickshell/apps/Media)
+
+Tested by command on the laptop: keys, several players, live streams, missing and
+bright covers, touch sizes, a 900 px bar, and the whole Spotify part against a fake
+server (login, playlists, queue, devices, likes, 401, 429, offline). To do by hand:
+
+- [ ] Click the clock: Media first; Tab / the tab names switch; with every player
+      closed Calendar comes first. SUPER+M opens and closes it.
+- [ ] Mouse: drag the position and the volume; leave the card while dragging in a
+      hover preview: it stays until you let go.
+- [ ] Finger (touch mode): every button on the first tap, dragging both bars, the
+      search field brings up the on-screen keyboard.
+- [ ] YouTube in Brave: cover, title, next / previous; the volume while it plays;
+      a live stream says "live".
+- [ ] **Connect Spotify** for real: the page asks for the listed rights only, the
+      card then shows the playlists; `ls -l` of the token file says 600.
+- [ ] Start a playlist, a song inside one, a song of the queue; like and unlike.
+- [ ] Play on a phone: Devices shows it, the volume changes the phone's, Enter on
+      this computer brings the music back.
+- [ ] Liked Songs (first in the list): starts, and goes on with the next liked song.
+- [ ] Look into one of Spotify's own playlists: songs, or the line that they are not shown.
+- [ ] A call in one Brave tab, a video in another: the card's volume leaves the call
+      alone, or says that it changes all of Brave.
+- [ ] Next video in Brave: never the picture of the one before.
+- [ ] Without Wi-Fi: the card opens at once, Spotify's part says it can't be reached.
+- [ ] Six months later: "Connect Spotify again".
 
 ## System panel (config/quickshell/apps/System)
 

@@ -73,18 +73,20 @@ PanelWindow {
 
         // ---- Centre: clock, weather, notifications, toggles, privacy --------
         Row {
-            // In the middle, but never over its neighbours (screen turned upright).
-            x: Math.max(leftItems.width, Math.min((parent.width - width) / 2, rightItems.x - width))
+            // The clock itself is in the exact middle, the rest follows it; but
+            // never over the neighbours (screen turned upright).
+            x: Math.max(leftItems.width, Math.min((parent.width - clockChip.width) / 2, rightItems.x - width))
             anchors { top: parent.top; bottom: parent.bottom }
 
-            Chip {                                // clock: hover = calendar card, wheel = months
+            Chip {                                // clock: hover = media / calendar card, wheel = volume / months
+                id: clockChip
                 text: win.bar.clockText
                 peekApp: win.bar.calendar; screen: win.screen; peekBlocked: win.bar.anyPinned
                 onLeftClicked: win.bar.run("qs ipc call calendar toggle")
                 onRightClicked: win.bar.clockAlt = !win.bar.clockAlt
                 onScrolled: steps => {
                     const c = win.bar.calendar
-                    if (c && c.open) c.handle(steps > 0 ? "l" : "h")
+                    if (c && c.open) c.wheel(steps)
                 }
             }
             Chip {                                // custom/weather: hover = forecast card

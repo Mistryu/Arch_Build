@@ -2,32 +2,25 @@
 // next for one MPRIS player. Hidden when no player is running.
 import QtQuick
 import qs
+import qs.common
 
 Block {
     id: sec
 
     property var player: null            // a Quickshell MprisPlayer
+    property bool active: true           // the panel is open: covers are loaded
 
     visible: player !== null
     Heading { text: "Playing" + (sec.player ? " · " + sec.player.identity : "") }
     Item {
         width: parent.width; height: 64
-        Rectangle {
+        Cover {
             id: art
             width: 64; height: 64
-            color: Theme.lighterBackground
-            Image {
-                anchors.fill: parent
-                source: sec.player ? sec.player.trackArtUrl : ""
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-            }
-            Text {
-                anchors.centerIn: parent
-                visible: !sec.player || !sec.player.trackArtUrl
-                text: "󰎆"; color: Theme.muted
-                font.family: Theme.font; font.pixelSize: 26
-            }
+            url: sec.player ? sec.player.trackArtUrl : ""
+            title: sec.player ? sec.player.trackTitle : ""
+            old: Players.artIsOld(sec.player)
+            active: sec.active
         }
         Column {
             anchors { left: art.right; leftMargin: 12; right: parent.right; top: parent.top }

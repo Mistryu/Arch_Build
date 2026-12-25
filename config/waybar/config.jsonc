@@ -43,7 +43,7 @@
     "format": "{:%A %H:%M}",
     "format-alt": "{:%d %B, week %V %Y}",
     "format-alt-click": "click-right",                     // right click: time <-> date
-    "on-click": "qs ipc call calendar toggle",             // left: calendar card (Quickshell)
+    "on-click": "qs ipc call calendar toggle",             // left: media / calendar card (Quickshell)
     "tooltip-format": "<tt>{calendar}</tt>",               // hover: month calendar
     "calendar": {
       "mode": "month",

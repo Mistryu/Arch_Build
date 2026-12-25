@@ -1,0 +1,708 @@
+#!/usr/bin/python3 -I
+"""media-data: covers and Spotify's Web API for the media card (Media.qml).
+
+  media-data live       runs only while the card is open: one JSON command per
+                        line in, one JSON answer per line out (see COMMANDS)
+  media-data art URL    prints the path of a checked local copy of a cover
+  media-data login      asks Spotify for access: opens the browser once, waits
+                        up to 3 minutes for the answer
+  media-data logout     forgets the login on this computer
+
+Python's standard library only. What is kept where:
+  ~/.config/arch-build/media/spotify-client-id       your own app's ID (README.md, "Media")
+  ~/.local/state/arch-build/media/spotify-token.json the login, mode 600
+  ~/.cache/arch-build/media/                         covers, list of playlists
+
+The login is PKCE: there is no client secret. Tokens are never printed and never
+put on a command line. Everything that comes from the web is only data here:
+sizes are limited, covers are checked to be pictures, nothing is run from it.
+"""
+import base64, concurrent.futures, fcntl, hashlib, hmac, html, http.client, http.server, json, os, queue, re
+import secrets, shutil, signal, stat, subprocess, sys, tempfile, threading, time
+import urllib.error, urllib.parse, urllib.request
+
+HOME = os.path.expanduser("~")
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "arch-build/media")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "arch-build/media")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "arch-build/media")
+TOKEN, LISTS = STATE + "/spotify-token.json", CACHE + "/playlists.json"
+# "Too many requests, wait": one note for the API, one for the login server.
+WAIT, LOGIN_WAIT = STATE + "/spotify-wait", STATE + "/spotify-login-wait"
+ART = CACHE + "/art"
+
+# Only for tests: a fake Spotify on this computer. Any other address is ignored.
+TEST = os.environ.get("MEDIA_TEST_SERVER", "")
+if not re.fullmatch(r"http://127\.0\.0\.1:\d+", TEST):
+    TEST = ""
+ACCOUNTS = TEST or "https://accounts.spotify.com"
+API = (TEST or "https://api.spotify.com") + "/v1"
+
+PORT = 3000                     # as registered; with PKCE any free port is accepted
+SCOPES = ("playlist-read-private user-read-playback-state user-modify-playback-state "
+          "user-library-read user-library-modify")
+MAX_COVER, MAX_ANSWER = 5 << 20, 8 << 20
+LOGIN_TIME = 180
+LISTS_FRESH = 600               # seconds before the playlists are read again
+
+
+class Problem(Exception):
+    """Something to tell the user. `code` lets the card choose what to offer."""
+    def __init__(self, code, text):
+        super().__init__(text)
+        self.code = code
+
+
+# ---- Files -------------------------------------------------------------------
+
+def save(path, text):
+    """Replace a file in one step, readable only by the user."""
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))        # mkstemp: mode 600
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(text if isinstance(text, bytes) else text.encode())
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def client_id():
+    try:
+        with open(CONFIG + "/spotify-client-id", encoding="utf-8") as f:
+            text = f.read(200).strip()
+    except (OSError, ValueError):
+        return ""
+    return text if re.fullmatch(r"[0-9a-f]{32}", text) else ""
+
+
+# ---- Covers ------------------------------------------------------------------
+
+def picture_type(head):
+    for magic, ext in ((b"\xff\xd8\xff", "jpg"), (b"\x89PNG\r\n\x1a\n", "png"), (b"GIF8", "gif")):
+        if head.startswith(magic):
+            return ext
+    return "webp" if head[:4] == b"RIFF" and head[8:12] == b"WEBP" else ""
+
+
+class OnlyHttps(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def art(url):
+    """A local copy of a cover, or "": https or a local file, a real picture, not huge.
+    Copied, because browsers delete their cover file when the next video starts."""
+    try:
+        if url.startswith("file://"):
+            parts = urllib.parse.urlsplit(url)
+            if parts.netloc not in ("", "localhost"):
+                return ""
+            # NONBLOCK: a pipe with a picture's name must not stop us.
+            fd = os.open(urllib.parse.unquote(parts.path), os.O_RDONLY | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as f:
+                s = os.fstat(fd)
+                if not stat.S_ISREG(s.st_mode) or s.st_size > MAX_COVER:
+                    return ""
+                data = f.read(MAX_COVER + 1)
+            name = hashlib.sha256(data).hexdigest()
+        elif url.startswith("https://") or (TEST and url.startswith(TEST + "/")):
+            name = hashlib.sha256(url.encode()).hexdigest()
+            for ext in ("jpg", "png", "webp", "gif"):
+                path = f"{ART}/{name}.{ext}"
+                if os.path.exists(path):
+                    os.utime(path)                       # used just now: cleaned up last
+                    return path
+            req = urllib.request.Request(url, headers={"User-Agent": "media-card"})
+            with urllib.request.build_opener(OnlyHttps).open(req, timeout=10) as r:
+                data = r.read(MAX_COVER + 1)
+        else:
+            return ""
+        ext = picture_type(data[:16])
+        if not ext or len(data) > MAX_COVER:
+            return ""
+        path = f"{ART}/{name}.{ext}"
+        if not os.path.exists(path):
+            save(path, data)
+        return path
+    except (OSError, ValueError, http.client.HTTPException):
+        return ""
+
+
+def clean_art(most=400, size=60 << 20):
+    """Keep the covers used last."""
+    try:
+        files = sorted(((e.stat().st_mtime, e.stat().st_size, e.path) for e in os.scandir(ART)), reverse=True)
+    except OSError:
+        return
+    total = 0
+    for i, (_, n, path) in enumerate(files):
+        total += n
+        if i >= most or total > size:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
+# ---- Spotify: requests and tokens ----------------------------------------------
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None                                      # a token goes to Spotify only
+
+
+WEB = urllib.request.build_opener(NoRedirect)
+
+
+def span(s):
+    s = int(s + 0.999)
+    if s < 100:
+        return f"{s} s"
+    m = (s + 59) // 60
+    return f"{m} min" if m < 100 else f"{m // 60} h" + (f" {m % 60} min" if m % 60 else "")
+
+
+def check_wait(note):
+    """Spotify asked us to wait (429): no request at all until then."""
+    try:
+        with open(note, encoding="ascii") as f:
+            left = float(f.read(40)) - time.time()
+    except (OSError, ValueError):
+        return
+    if left > 0:
+        raise Problem("wait", "Spotify asks to wait " + span(left))
+
+
+def request(method, url, headers=None, data=None, note=WAIT):
+    """(status, headers, body) for any answer; Problem when there is none."""
+    req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": "media-card", **(headers or {})})
+    try:
+        try:
+            r = WEB.open(req, timeout=10)
+        except urllib.error.HTTPError as e:
+            r = e
+        with r:
+            status, head, body = r.status, r.headers, r.read(MAX_ANSWER + 1)
+    except (OSError, http.client.HTTPException):         # URLError and timeouts are OSErrors
+        raise Problem("offline", "Spotify can't be reached") from None
+    if len(body) > MAX_ANSWER:
+        raise Problem("error", "Spotify's answer is too big")
+    if status == 429:
+        try:
+            pause = max(1.0, float(head.get("Retry-After") or 30))
+        except ValueError:
+            pause = 30.0
+        save(note, str(time.time() + pause))
+        raise Problem("wait", "Too many requests: Spotify asks to wait " + span(pause))
+    return status, head, body
+
+
+def parse(body):
+    try:
+        return json.loads(body) if body.strip() else {}
+    except ValueError:
+        return {}
+
+
+def ask_token(form):
+    """POST to the token endpoint and store what comes back."""
+    status, _, body = request("POST", ACCOUNTS + "/api/token",
+                              {"Content-Type": "application/x-www-form-urlencoded"},
+                              urllib.parse.urlencode({**form, "client_id": client_id()}).encode(), LOGIN_WAIT)
+    d = parse(body)
+    d = d if isinstance(d, dict) else {}
+    if status == 200 and isinstance(d.get("access_token"), str):
+        old = load(TOKEN)
+        new = {"access_token": d["access_token"],
+               # Not always sent again: then the old one stays valid.
+               "refresh_token": d.get("refresh_token") or old.get("refresh_token", ""),
+               "expires_at": time.time() + float(d.get("expires_in") or 3600),
+               "scope": d.get("scope") or old.get("scope", "")}
+        save(TOKEN, json.dumps(new))
+        return new
+    if d.get("error") == "invalid_grant":
+        raise Problem("again", "Connect Spotify again: the login has ended")
+    if d.get("error") == "invalid_client":
+        raise Problem("client", "Spotify does not know this client ID")
+    raise Problem("error", f"Spotify's login has a problem ({status})")
+
+
+def token(renew=""):
+    """A valid access token. `renew`: this one was refused, get another.
+    The lock keeps two copies of this script from using one refresh token twice."""
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    with open(STATE + "/lock", "w", encoding="ascii") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        t = load(TOKEN)
+        if not t.get("refresh_token"):
+            raise Problem("again" if t.get("again") else "none", "Spotify is not connected")
+        if t.get("access_token") != renew and t.get("expires_at", 0) > time.time() + 60:
+            return t["access_token"]
+        check_wait(LOGIN_WAIT)
+        try:
+            return ask_token({"grant_type": "refresh_token", "refresh_token": t["refresh_token"]})["access_token"]
+        except Problem as p:
+            if p.code == "again":
+                save(TOKEN, json.dumps({"again": True}))
+            raise
+
+
+def api(method, path, query=None, body=None):
+    url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    data = json.dumps(body).encode() if body is not None else (b"" if method == "PUT" else None)
+    check_wait(WAIT)
+    access = token()
+    for last in (False, True):
+        head = {"Authorization": "Bearer " + access}
+        if body is not None:
+            head["Content-Type"] = "application/json"
+        status, _, raw = request(method, url, head, data)
+        if status != 401 or last:
+            break
+        access = token(renew=access)
+    if status in (200, 201, 202, 204):
+        return parse(raw)
+    d = parse(raw)
+    err = d.get("error") if isinstance(d, dict) else None
+    err = err if isinstance(err, dict) else {}
+    reason, text = str(err.get("reason") or ""), str(err.get("message") or "")[:120]
+    if status == 401:
+        save(TOKEN, json.dumps({"again": True}))
+        raise Problem("again", "Connect Spotify again: the login was refused")
+    if reason == "PREMIUM_REQUIRED" or "premium" in text.lower():
+        raise Problem("premium", "Spotify allows this only with Premium")
+    if status == 403 and "scope" in text.lower():
+        raise Problem("scope", "Spotify does not allow this for the current login")
+    if status == 404 and (reason == "NO_ACTIVE_DEVICE" or "device" in text.lower()):
+        raise Problem("nodevice", "No device is ready to play: open Spotify first")
+    if status == 403:
+        raise Problem("refused", "Spotify can't do this right now")
+    if status == 404:
+        raise Problem("missing", "Spotify does not give this out")
+    raise Problem("error", f"Spotify has a problem ({status})")
+
+
+# ---- Spotify: what the card shows (only the needed fields) -------------------------
+
+URI = re.compile(r"spotify:(track|episode|playlist|album|artist|show):[A-Za-z0-9]{10,40}")
+
+
+def uri(value, kinds=()):
+    m = URI.fullmatch(value) if isinstance(value, str) else None
+    return value if m and (not kinds or m[1] in kinds) else ""
+
+
+def picture(images):
+    """The smallest one that is still sharp in a list row."""
+    good = [i for i in images or [] if isinstance(i, dict) and isinstance(i.get("url"), str)]
+    sized = sorted((i for i in good if (i.get("width") or 0) >= 100), key=lambda i: i["width"])
+    return (sized or good or [{"url": ""}])[0]["url"]
+
+
+def song(t):
+    if not isinstance(t, dict) or not t.get("name"):
+        return None
+    by = [a.get("name") or "" for a in t.get("artists") or [] if isinstance(a, dict)]
+    album = t.get("album") or t.get("show") or {}
+    return {"uri": uri(t.get("uri")), "title": str(t["name"]), "ms": t.get("duration_ms") or 0,
+            "artist": ", ".join(by) or album.get("name") or "",
+            "image": picture(t.get("images") or album.get("images"))}
+
+
+def device(d):
+    if not isinstance(d, dict):
+        return None
+    return {"id": d.get("id") or "", "name": str(d.get("name") or "?"), "type": str(d.get("type") or "").lower(),
+            "active": bool(d.get("is_active")), "restricted": bool(d.get("is_restricted")),
+            "volume": d.get("volume_percent"), "can_volume": d.get("supports_volume") is not False,
+            # Spotify's Linux app names itself after the computer.
+            "here": str(d.get("name") or "").lower() == os.uname().nodename.lower()}
+
+
+class Closed(Exception):
+    """The card closed while something long was read: the rest is not needed."""
+
+
+closing = threading.Event()
+
+
+def do_playlists(c):
+    kept = load(LISTS)
+    if isinstance(kept.get("playlists"), list):
+        say({"playlists": kept["playlists"]})
+        if not c.get("force") and time.time() - kept.get("at", 0) < LISTS_FRESH:
+            return
+    found, offset = [], 0
+    while offset < 1000:
+        if closing.is_set():
+            raise Closed
+        page = api("GET", "/me/playlists", {"limit": 50, "offset": offset})
+        items = page.get("items") or []
+        for p in items:
+            if not isinstance(p, dict) or not uri(p.get("uri"), ("playlist",)):
+                continue                                 # Spotify sends empty entries sometimes
+            n = p.get("items") if isinstance(p.get("items"), dict) else p.get("tracks") or {}
+            found.append({"id": p["uri"].split(":")[2], "uri": p["uri"], "name": str(p.get("name") or "Without a name"),
+                          "owner": str((p.get("owner") or {}).get("display_name") or ""),
+                          "count": n.get("total"), "image": picture(p.get("images"))})
+        offset += 50
+        if not page.get("next") or not items:
+            break
+    save(LISTS, json.dumps({"at": time.time(), "playlists": found}))
+    say({"playlists": found})
+
+
+def read_songs(pid, keep=False):
+    """The first 100 songs of a playlist, or of Liked Songs ("liked")."""
+    songs, total = [], 0
+    for offset in (0, 50):
+        if closing.is_set() and not keep:
+            raise Closed
+        page = api("GET", "/me/tracks" if pid == "liked" else f"/playlists/{pid}/items", {"limit": 50, "offset": offset})
+        total = page.get("total") or 0
+        songs += [s for s in (song(i.get("item") or i.get("track")) for i in page.get("items") or []
+                              if isinstance(i, dict)) if s]
+        if not page.get("next"):
+            break
+    return songs, total
+
+
+def do_songs(c):
+    pid = "liked" if c["id"] == "liked" else uri("spotify:playlist:" + str(c["id"]), ("playlist",)).rpartition(":")[2]
+    if not pid:
+        return
+    try:
+        songs, total = read_songs(pid)
+    except Problem as p:
+        if p.code in ("missing", "refused"):
+            raise Problem("hidden", "Spotify does not show the songs of this playlist. It can still be started.") from None
+        raise
+    say({"songs": songs, "id": pid, "total": total})
+
+
+def do_player(c):
+    p = api("GET", "/me/player")                         # empty when nothing plays anywhere
+    context = str((p.get("context") or {}).get("uri") or "")
+    say({"player": {"device": device(p.get("device")), "playing": bool(p.get("is_playing")),
+                    "context": "liked" if context.endswith(":collection") else uri(context),
+                    "uri": uri((p.get("item") or {}).get("uri"))}})
+
+
+def do_queue(c):
+    say({"queue": [s for s in map(song, api("GET", "/me/player/queue").get("queue") or []) if s]})
+
+
+def devices():
+    return [d for d in map(device, api("GET", "/me/player/devices").get("devices") or []) if d]
+
+
+def do_devices(c):
+    say({"devices": devices()})
+
+
+def do_liked(c):
+    u = uri(c["uri"], ("track", "episode"))
+    if u:
+        r = api("GET", "/me/library/contains", {"uris": u})
+        say({"liked": bool(r[0]) if isinstance(r, list) and r else None, "uri": u})
+
+
+def do_like(c):
+    u = uri(c["uri"], ("track", "episode"))
+    if u:
+        api("PUT" if c.get("on") else "DELETE", "/me/library", {"uris": u})
+        say({"liked": bool(c.get("on")), "uri": u})
+
+
+def do_play(c):
+    """Start a playlist or an album (from one song: `at`), else a list of songs."""
+    context, at = uri(c.get("context"), ("playlist", "album")), uri(c.get("at"))
+    songs = [u for u in map(uri, c.get("uris") or []) if u][:100]
+    tries = []
+    # Liked Songs is no context for Spotify's API: its songs are sent as a list.
+    # Not given up when the card closes: it was chosen.
+    if c.get("context") == "liked" and not songs:
+        songs = [t["uri"] for t in read_songs("liked", keep=True)[0] if t["uri"]]
+        if not songs:
+            raise Problem("missing", "There are no liked songs")
+    if context:
+        tries.append({"context_uri": context, **({"offset": {"uri": at}} if at else {})})
+    if songs:
+        tries.append({"uris": songs})
+    for i, body in enumerate(tries):
+        try:
+            play(body)
+            break
+        except Problem as p:
+            # A song put into the queue by hand is not in the playlist.
+            if i + 1 == len(tries) or p.code not in ("missing", "refused", "error"):
+                raise
+    say({"done": "play"})
+
+
+def play(body):
+    try:
+        api("PUT", "/me/player/play", None, body)
+    except Problem as p:
+        if p.code != "nodevice":
+            raise
+        # Spotify is open but has not played yet: name the device ourselves.
+        able = [d for d in devices() if d["id"] and not d["restricted"]]
+        pick = [d for d in able if d["here"]] or (able if len(able) == 1 else [])
+        if not pick:
+            raise
+        api("PUT", "/me/player/play", {"device_id": pick[0]["id"]}, body)
+
+
+def do_transfer(c):
+    api("PUT", "/me/player", None, {"device_ids": [str(c["id"])]})
+    say({"done": "transfer"})
+
+
+def do_volume(c):
+    if int(c["to"]) < 0:
+        return
+    # With its device: the music may have moved to another one meanwhile.
+    api("PUT", "/me/player/volume", {"volume_percent": max(0, min(100, int(c["to"]))),
+                                     **({"device_id": str(c["id"])} if c.get("id") else {})})
+
+
+COMMANDS = {"playlists": do_playlists, "songs": do_songs, "player": do_player, "queue": do_queue,
+            "devices": do_devices, "liked": do_liked, "like": do_like, "play": do_play,
+            "transfer": do_transfer, "volume": do_volume}
+CHANGES = ("like", "play", "transfer", "volume")         # finished even when the card closes
+
+# ---- live --------------------------------------------------------------------------
+
+out_lock = threading.Lock()
+
+
+def say(d):
+    with out_lock:
+        try:
+            sys.stdout.write(json.dumps(d) + "\n")
+            sys.stdout.flush()
+        except (OSError, ValueError):                    # the shell is gone
+            os._exit(0)
+
+
+def say_login():
+    t = load(TOKEN)
+    say({"login": "noid" if not client_id() else "ready" if t.get("refresh_token") else "again" if t.get("again") else "none"})
+
+
+def live():
+    jobs = queue.Queue()
+    gate = threading.Lock()
+    covers = concurrent.futures.ThreadPoolExecutor(4)
+
+    # Every line is confirmed ("got") in one step with taking it over, and the end
+    # is decided under the same lock: what is confirmed gets done, what is not is
+    # sent again by Spotify.qml to the next helper. So nothing falls in between.
+    def read():
+        for line in sys.stdin:
+            try:
+                c = json.loads(line)
+                what = c["do"]
+            except (ValueError, KeyError, TypeError):
+                continue
+            with gate:
+                if "n" in c:
+                    say({"got": c["n"]})
+                if what == "quit":                       # the card closed (it may open again)
+                    closing.set()
+                    jobs.put({"do": "end"})
+                    continue
+                closing.clear()
+                if what != "art":
+                    jobs.put(c)
+                    continue
+            for url in c.get("urls") or []:
+                covers.submit(lambda u=str(url): say({"art": u, "path": art(u)}))
+        closing.set()
+        jobs.put({"do": "end"})
+
+    clean_art()
+    say_login()
+    threading.Thread(target=read, daemon=True).start()
+    while True:
+        c = jobs.get()
+        what = c["do"]
+        if what == "end":
+            with gate:
+                if closing.is_set() and jobs.empty():
+                    os._exit(0)                          # not waiting for covers
+            continue
+        if what == "login":                              # the login just ended: how is it now?
+            say_login()
+        if what not in COMMANDS or (closing.is_set() and what not in CHANGES):
+            continue
+        try:
+            COMMANDS[what](c)
+        except Closed:
+            pass
+        except Problem as p:
+            if p.code in ("again", "none"):
+                say_login()
+            say({"problem": p.code, "text": str(p), "for": what, "id": c.get("id") or "", "uri": c.get("context") or c.get("uri") or ""})
+        except (KeyError, TypeError, ValueError, AttributeError, OSError) as e:
+            # An answer in an unknown shape. The type only: the text could hold anything.
+            say({"problem": "error", "text": "Spotify answered in an unknown way", "for": what, "id": c.get("id") or "", "uri": "",
+                 "detail": type(e).__name__})
+
+
+# ---- login ---------------------------------------------------------------------------
+
+PAGE = ('<!DOCTYPE html><meta charset="utf-8"><title>Spotify</title><body style="background:#16161e;color:#c0caf5;'
+        'font:16px sans-serif;display:grid;place-items:center;height:90vh"><p>%s</p>')
+
+
+def login():
+    if not client_id():
+        raise Problem("noid", "No client ID in ~/.config/arch-build/media/spotify-client-id")
+    verifier, state, start = secrets.token_urlsafe(64), secrets.token_urlsafe(32), secrets.token_urlsafe(16)
+    answer, lock = queue.Queue(), threading.Lock()
+    once = {"start": False, "answer": False}             # each of the two is accepted one time
+    result = {}                                          # what the browser's page will say
+    known, shown = threading.Event(), threading.Event()
+
+    def first(what):
+        with lock:
+            before, once[what] = once[what], True
+        return not before
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        timeout = 5                                      # browsers open connections and say nothing
+
+        def do_GET(self):
+            parts = urllib.parse.urlsplit(self.path)
+            q = dict(urllib.parse.parse_qsl(parts.query))
+            if parts.path == "/" + start and first("start"):
+                self.reply(302, "", url)
+            elif parts.path != "/callback":
+                self.reply(404, "Nothing here")
+            # Any page in the browser can call this address: a wrong answer changes nothing.
+            elif not hmac.compare_digest(q.get("state", "").encode(), state.encode()) or not (q.get("code") or q.get("error")):
+                self.reply(400, "This is not the answer to a login started here.")
+            elif not first("answer"):
+                self.reply(400, "This login was answered already.")
+            else:
+                answer.put(q)
+                known.wait(60)                           # "Done" only when it is
+                self.reply(200, result.get("text", "Spotify was not connected.") + " You can close this tab.")
+                shown.set()
+
+        def reply(self, code, text, to=""):
+            body = (PAGE % html.escape(text)).encode()
+            self.send_response(code)
+            for k, v in (("Content-Type", "text/html; charset=utf-8"), ("Content-Length", str(len(body))),
+                         ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer"), ("Connection", "close")) + ((("Location", to),) if to else ()):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass                                         # the request line holds the code
+
+    try:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:                                      # taken by another program
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    here = f"http://127.0.0.1:{server.server_address[1]}"
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    url = ACCOUNTS + "/authorize?" + urllib.parse.urlencode({
+        "client_id": client_id(), "response_type": "code", "redirect_uri": here + "/callback", "state": state,
+        "scope": SCOPES, "code_challenge_method": "S256", "code_challenge": challenge})
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        # Command lines are seen by every program and uwsm writes them to the
+        # journal. So the browser only gets a local address that works once and
+        # sends it on to Spotify's page.
+        # uwsm app: a browser started by this must not belong to Quickshell's service.
+        cmd = (["uwsm", "app", "--"] if shutil.which("uwsm") else []) + ["xdg-open", here + "/" + start]
+        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        try:
+            q = answer.get(timeout=LOGIN_TIME)
+        except queue.Empty:
+            raise Problem("late", "No answer from the browser in 3 minutes") from None
+        try:
+            if not q.get("code"):
+                raise Problem("denied", "Spotify was not connected: the access was not allowed")
+            exchange({"grant_type": "authorization_code", "code": q["code"], "redirect_uri": here + "/callback", "code_verifier": verifier})
+            forget_lists()                               # maybe another account than before
+            result["text"] = "Done, Spotify is connected."
+        except Problem as p:
+            result["text"] = str(p) + "."
+            raise
+        finally:
+            known.set()
+            shown.wait(3)                                # the browser still reads its page
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def exchange(form):
+    """The code from the browser works once and not for long: a short trouble must not waste it."""
+    for more in (2, 1, 0):
+        try:
+            return ask_token(form)
+        except Problem as p:
+            if p.code == "again":                        # invalid_grant, here: the code was not accepted
+                raise Problem("denied", "Spotify did not accept the login, try again") from None
+            if not more or p.code not in ("wait", "offline", "error"):
+                raise
+            time.sleep(3)
+
+
+def forget_lists():
+    try:
+        os.unlink(LISTS)
+    except OSError:
+        pass
+
+
+def main():
+    os.umask(0o077)
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    args = sys.argv[1:]
+    if args == ["live"]:
+        live()
+    elif len(args) == 2 and args[0] == "art":
+        print(art(args[1]))
+    elif args == ["login"]:
+        try:
+            login()
+        except (Problem, OSError) as p:
+            print(p if isinstance(p, Problem) else "The login could not start", file=sys.stderr)
+            return 1
+        print("Spotify is connected")
+    elif args == ["logout"]:
+        if os.path.exists(TOKEN):
+            os.unlink(TOKEN)
+        forget_lists()
+        print("Forgotten here. To take the access back as well: spotify.com/account/apps")
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
