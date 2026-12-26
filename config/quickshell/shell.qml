@@ -16,6 +16,7 @@ import qs.apps.Overview
 import qs.apps.Bar
 import qs.apps.Touch
 import qs.apps.Launcher
+import qs.apps.Osd
 
 ShellRoot {
     Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
@@ -31,6 +32,7 @@ ShellRoot {
     System { id: systemApp }   // CPU, memory, network, battery, storage (their bar items, SUPER+CTRL+M)
     Touch {}          // touch mode's dock and swipes (SUPER+CTRL+T, modules/touch)
     Overview {}       // every workspace with its windows (SUPER+E)
+    Osd {}            // popup at the right edge: volume, mic, output, brightness (modules/media-keys)
     // The bar, when chosen instead of Waybar (`settingsctl bar quickshell`);
     // otherwise it does nothing. Hovering its weather, clock, network, CPU,
     // RAM or battery shows these three apps' cards.

@@ -251,7 +251,7 @@ The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
 ### Hardware keys (Fn + F-row; also on the lock screen)
 | Keys | Action |
 |---|---|
-| Volume up / down | ±5 %, up to 150 % (popup) |
+| Volume up / down | ±5 %, up to 150 % (popup at the right edge) |
 | Mute / SHIFT+Mute | Mute / next audio output |
 | Mic mute | Microphone mute |
 | Brightness up / down | ±5 % (ALT: 1 %, SHIFT: max / min) |

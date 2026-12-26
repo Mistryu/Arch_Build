@@ -19,6 +19,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Projector menu (`apps/Projector/`) | SUPER+SHIFT+P or the display key (`settingsctl projector`, which calls `qs ipc call projector toggle`) | a rofi list on the same key; `settingsctl projector extend` + `settingsctl keep`; `nwg-displays` |
 | System panel (`apps/System/`) | SUPER+CTRL+M, or click network, Bluetooth, CPU, RAM or battery in the bar (`qs ipc call system toggle <page>`) | btop (the CPU / RAM click without Quickshell, right click, SUPER+SHIFT+T) |
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
+| Volume / brightness popup (`apps/Osd/`) | the volume, mute, microphone, brightness and keyboard light keys (`media`, which calls `qs ipc call -- osd show ...`) | a notification with a bar, as before (modules/media-keys) |
 | Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
 ## Layout
@@ -360,6 +361,26 @@ the used space. Snapshots need root to measure and are in "Other".
 Keys: see `docs/shortcuts.md`. IPC: `system` (`toggle <page>`, `open <page>`,
 `close`, `status`, `press <key>`; page = cpu, memory, network, battery,
 storage or "" for the last one).
+
+## Volume and brightness popup
+
+`apps/Osd/Osd.qml`: a slim popup in the middle of the right edge, on the
+focused screen, for 1.5 s after a volume, microphone, audio output,
+brightness or keyboard light key. It only shows values;
+`modules/media-keys/media` changes them and calls it once per key press, so
+sliders elsewhere never open it. The volume's bar goes to 150 %: the line
+marks 100 %, the part above it is in the warning colour. It takes neither
+keys nor clicks (what is below it stays usable), lies above fullscreen
+windows and also shows with do-not-disturb on.
+
+```bash
+media volume up                                       # the normal way
+qs ipc call -- osd show volume 120 no "" 0            # only the popup: kind, %, muted, text, time stamp
+qs ipc call osd status                                # what it shows; `osd close` hides it
+```
+
+The time stamp (microseconds) lets it ignore an older value that arrives
+late while a key is held (only while it is on screen, and up to 2 s older).
 
 ## Weather
 

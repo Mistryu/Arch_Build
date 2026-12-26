@@ -32,23 +32,32 @@ brightness repeat while held.
 
 ## On-screen popup (OSD)
 
-A swaync notification with a progress bar (`notify-send -h int:value:N`),
-which replaces itself while you keep pressing
-(`x-canonical-private-synchronous` hint). One owner per job: no separate OSD
-program. Hidden in fullscreen and with do-not-disturb, like all
-notifications (Waybar's icons still show the state).
+A small Quickshell popup in the middle of the right screen edge
+(`config/quickshell/apps/Osd/`): icon, bar and number, or icon and text for
+the microphone and the output. It updates in place while a key is held and is
+gone 1.5 s after the last press. The line on the volume's bar is 100 %.
+It also shows over fullscreen windows and with do-not-disturb on, never takes
+the focus and lets clicks through. Not on the lock screen: nothing is drawn
+above that (the keys work).
+
+`media` is the only place that changes values; after each change it tells the
+popup (`qs ipc call -- osd show ...`). **Without Quickshell** (or if it does
+not answer within 1 s) it sends a swaync notification with a progress bar
+instead (`notify-send -h int:value:N`, replaced in place by the
+`x-canonical-private-synchronous` hint); that one is hidden in fullscreen and
+with do-not-disturb, like all notifications.
 
 ## Ideas
 
 - Switch the **microphone** input the same way (SHIFT + Mic mute), depending
   on the laptop's keys and microphones.
 - Touchpad on/off key: needs the laptop's touchpad device name.
-- A dedicated OSD (e.g. `swayosd`) if the notification popup isn't enough.
 
 ## Check / debug
 
 ```bash
 media volume up            # run by hand
+qs ipc call osd status     # what the popup shows
 wpctl status               # outputs (Sinks) and inputs (Sources), * = default
 brightnessctl -l           # brightness devices
 ```

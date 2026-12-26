@@ -29,7 +29,7 @@ hyprpolkitagent, cliphist, matugen, Brave (the browser itself).
 | Login screen | `sddm` (decided 2026-10-26) | | Theme in a later stage |
 | Session start | `uwsm` (decided 2026-10-26) | | |
 | Brave source | AUR `brave-bin` (decided 2026-10-26) | Flatpak | |
-| OSD (volume popup) | none | `swayosd`, swaync progress | When you miss it |
+| OSD (volume popup) | Quickshell (`apps/Osd`), else swaync progress | `swayosd` | |
 
 ---
 
@@ -201,6 +201,6 @@ brightness) and `bolt` (Thunderbolt dock authorisation).
 
 ## On-screen display (volume / brightness popup)
 
-Not installed. Options: `swayosd` (small, official, Omarchy 3 used it),
-or swaync's progress-bar notifications from your volume script, or a tiny
-Quickshell OSD later. Add one only if you miss the popup.
+Own Quickshell popup (`config/quickshell/apps/Osd`), swaync's progress-bar
+notification as its fallback. Alternative: `swayosd` (small, official,
+Omarchy 3 used it).

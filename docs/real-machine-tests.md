@@ -111,6 +111,15 @@ detailed test in the sections further down; these are the ones that don't.
 - [ ] Fn + volume up/down (popup with bar, up to 150 %), mute, mic mute, SHIFT+mute switches output (with headphones / HDMI).
 - [ ] Fn + brightness up/down (popup), ALT 1 %, SHIFT max / min.
 - [ ] Keyboard backlight keys, if the laptop has them.
+- [ ] The popup is at the right edge: hold volume up from 0 to 150 % (smooth,
+      ends at the right number), over a fullscreen video, with do-not-disturb
+      on, on a second screen (pull its cable while the popup shows, press again:
+      it is on the laptop); a click on it reaches the window below.
+- [ ] No popup when a slider (quick panel, settings, media card) changes the
+      volume, and none at login.
+- [ ] Keyboard light keys show it too (some laptops do this in firmware: then
+      no key arrives and nothing shows).
+- [ ] `systemctl --user stop quickshell`, volume up: the old notification.
 - [ ] Play/pause, next, previous with a player open; earbud buttons.
 
 ## Waybar (config/waybar)

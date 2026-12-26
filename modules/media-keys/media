@@ -10,17 +10,28 @@
 #   media brightness up|down|max|min [step]   default step 5 (%)
 #   media kbd up|down|cycle          keyboard backlight (laptop)
 #
-# The OSD is a swaync notification with a progress bar that replaces itself
-# while a key is held. Like all notifications it is hidden in fullscreen and
-# with do-not-disturb on.
+# The popup is a Quickshell app at the right edge of the screen
+# (config/quickshell/apps/Osd), also over fullscreen windows. Without
+# Quickshell: a swaync notification with a progress bar that replaces itself
+# (hidden in fullscreen and with do-not-disturb on, like all notifications).
 set -euo pipefail
 
 sink=@DEFAULT_AUDIO_SINK@
 source=@DEFAULT_AUDIO_SOURCE@
 
-# Popup: $1 = id (same id replaces the previous popup), $2 = icon,
-# $3 = text, $4 = value 0-100+ (optional: no bar without it).
+# Remembers when a value was read (microseconds). While a key is held several
+# of these scripts run at once: the popup ignores a value older than its own.
+stamp() { now=${EPOCHREALTIME/[.,]/}; }
+now=0
+
+# Popup: $1 = kind (volume, mic, output, brightness, kbd; the same kind
+# replaces the previous notification), $2 = icon and $3 = text of the
+# notification, $4 = value in % (optional: no bar without it), $5 = muted
+# (yes / no), $6 = the output's name.
 osd() {
+    # "--": a name may start with a dash, or be empty. The answer is checked too: `qs` also
+    # succeeds when the popup refuses a value.
+    [[ $(timeout 1 qs ipc call -- osd show "$1" "${4:-}" "${5:-no}" "${6:-}" "$now" 2>/dev/null) == ok ]] && return
     local hints=(-h "string:x-canonical-private-synchronous:$1")
     [[ -n ${4:-} ]] && hints+=(-h "int:value:$4")
     # -e (transient): shown, but not kept in swaync's notification centre, so
@@ -28,18 +39,34 @@ osd() {
     notify-send -e -a OSD -u low -t 1500 -i "$2" "${hints[@]}" "$3"
 }
 
-# Sets vol (e.g. 45) and muted (0/1) from "Volume: 0.45 [MUTED]".
+# Sets vol (e.g. 45) and muted (yes / no) from "Volume: 0.45 [MUTED]".
 # Not called in $( ): it sets variables for the caller.
 read_volume() {
-    local out; out=$(wpctl get-volume "$1")
-    vol=$(awk '{ printf "%d", $2 * 100 + 0.5 }' <<<"$out")
-    muted=0; [[ $out == *MUTED* ]] && muted=1
-    return 0
+    local out; stamp; out=$(wpctl get-volume "$1")
+    muted=no; [[ $out == *MUTED* ]] && muted=yes
+    # wpctl always prints two decimals: without the dot it is the percentage.
+    [[ $out =~ ([0-9]+)[.,]([0-9][0-9]) ]] || return 1
+    vol=$(( 10#${BASH_REMATCH[1]}${BASH_REMATCH[2]} ))
 }
+
+# Changes a light and sets percent: $1 = -c or -d and $2 = which device (never
+# without: brightnessctl would take any light, e.g. caps lock), the rest = what
+# to do. Read again after the change, like the volume: the last of several
+# scripts at once then has the final value. Its answer is "device,class,current,
+# percent,max"; not its own percentage, which -e puts on a curve, unlike the sliders.
+set_light() {
+    local out cur max
+    brightnessctl -q "$@"
+    stamp; out=$(brightnessctl -m "$1" "$2" info)
+    IFS=, read -r _ _ cur _ max <<<"$out"
+    [[ $cur =~ ^[0-9]+$ && $max =~ ^[1-9][0-9]*$ ]] || { echo "media: no light level from \"$out\"" >&2; return 1; }
+    percent=$(( (cur * 100 + max / 2) / max ))
+}
+show_kbd() { osd kbd keyboard-brightness "Keyboard light $percent %" "$percent"; }
 
 show_volume() {
     read_volume "$sink"
-    if (( muted )); then osd volume audio-volume-muted "Volume: muted" "$vol"
+    if [[ $muted == yes ]]; then osd volume audio-volume-muted "Volume: muted" "$vol" yes
     else osd volume audio-volume-high "Volume $vol %" "$vol"; fi
 }
 
@@ -50,7 +77,7 @@ case "${1:-} ${2:-}" in
     "mic-mute "*)
         wpctl set-mute "$source" toggle
         read_volume "$source"
-        if (( muted )); then osd mic microphone-sensitivity-muted "Microphone muted"
+        if [[ $muted == yes ]]; then osd mic microphone-sensitivity-muted "Microphone muted" "" yes
         else osd mic microphone-sensitivity-high "Microphone on"; fi ;;
     "output-next "*)
         # All outputs (sinks), the current one, then the one after it.
@@ -62,24 +89,26 @@ case "${1:-} ${2:-}" in
         done
         pactl set-default-sink "$next"
         name=$(pactl list sinks | awk -v n="$next" '$1 == "Name:" { hit = ($2 == n) } hit && $1 == "Description:" { $1 = ""; print substr($0, 2); exit }')
-        osd output audio-card "Output: ${name:-$next}" ;;
-    "brightness up")    brightnessctl -e4 -n2 set "${3:-5}%+" >/dev/null ;;&
-    "brightness down")  brightnessctl -e4 -n2 set "${3:-5}%-" >/dev/null ;;&
-    "brightness max")   brightnessctl set 100% >/dev/null ;;&
-    "brightness min")   brightnessctl set 1% >/dev/null ;;&
+        stamp
+        osd output audio-card "Output: ${name:-$next}" "" no "${name:-$next}" ;;
+    "brightness up")    set_light -c backlight -e4 -n2 set "${3:-5}%+" ;;&
+    "brightness down")  set_light -c backlight -e4 -n2 set "${3:-5}%-" ;;&
+    "brightness max")   set_light -c backlight set 100% ;;&
+    "brightness min")   set_light -c backlight set 1% ;;&
     "brightness "*)
-        b=$(brightnessctl -m | cut -d, -f4 | tr -d %)
-        osd brightness display-brightness "Brightness $b %" "$b" ;;
-    "kbd up")    brightnessctl -d '*::kbd_backlight' set 1+ >/dev/null ;;
-    "kbd down")  brightnessctl -d '*::kbd_backlight' set 1- >/dev/null ;;
+        [[ -n ${percent:-} ]] || set_light -c backlight info         # no up / down: only shows it
+        osd brightness display-brightness "Brightness $percent %" "$percent" ;;
+    "kbd up")    set_light -d '*::kbd_backlight' set 1+; show_kbd ;;
+    "kbd down")  set_light -d '*::kbd_backlight' set 1-; show_kbd ;;
     "kbd cycle")
         # Step up; after the brightest step, back to off.
         dev='*::kbd_backlight'
         if (( $(brightnessctl -d "$dev" get) >= $(brightnessctl -d "$dev" max) )); then
-            brightnessctl -d "$dev" set 0 >/dev/null
+            set_light -d "$dev" set 0
         else
-            brightnessctl -d "$dev" set 1+ >/dev/null
-        fi ;;
+            set_light -d "$dev" set 1+
+        fi
+        show_kbd ;;
     *)
         sed -n '2,/^set -euo/p' "$0" | sed '$d' >&2; exit 1 ;;
 esac
