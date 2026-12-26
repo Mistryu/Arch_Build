@@ -161,6 +161,13 @@ detailed test in the sections further down; these are the ones that don't.
 
 - [ ] With the chosen **password manager**: copy a password, then
       `cliphist list`. It must **not** be there (marked "sensitive").
+- [ ] Clipboard window (SUPER+CTRL+V): copy text, a link, a colour, a
+      screenshot, a file in Dolphin; each looks right, Enter then Ctrl+V pastes
+      it (picture into satty / a chat, text into kitty with Ctrl+Shift+V).
+- [ ] Pin one (Alt+P), copy 16 other things: still there. Clear all (Alt+Delete,
+      y): still there. Log out and in: gone (`ls $XDG_RUNTIME_DIR/clipboard-pins`).
+- [ ] The same with a finger in touch mode: tap copies, the pin and x buttons,
+      the on-screen keyboard searches.
 
 ## Screenshots (modules/screenshot)
 

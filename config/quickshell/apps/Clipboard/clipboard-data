@@ -1,0 +1,407 @@
+#!/usr/bin/python3 -I
+"""clipboard-data: reads and changes the clipboard history for Clipboard.qml.
+
+  clipboard-data list          every entry, the pinned ones first (JSON)
+  clipboard-data show KEY      the start of one entry, cleaned up to be shown (JSON)
+  clipboard-data thumbs KEY..  "KEY<TAB>file" per picture, for the previews
+  clipboard-data copy KEY      put it back on the clipboard, byte for byte
+  clipboard-data pin|unpin|delete KEY, wipe    change something, then `list`
+
+KEY is "h" + cliphist's id, or "p" + the name of a pinned entry.
+
+The history belongs to cliphist (modules/clipboard) and is emptied at every
+login. Pins and previews follow the same rule: they only exist in
+$XDG_RUNTIME_DIR (RAM, readable only by the user), which is gone after logout;
+cliphist.service also removes them when it starts. Contents are never logged and
+never put on a command line, only ids are. Python's standard library only.
+"""
+import codecs, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, unicodedata
+
+RUN = os.environ.get("XDG_RUNTIME_DIR", "")
+PINS, THUMBS = RUN + "/clipboard-pins", RUN + "/cliphist-thumbs"
+MAX_PINS = 20                   # they are kept in RAM
+WIDTH = 1000                    # characters of each entry in the list: what the search looks at
+SHOWN, SHOWN_LINES = 6000, 200  # ... and of the chosen one in the preview
+# The formats cliphist knows; anything else is never given to the picture loader.
+PICTURE = re.compile(r"\[\[ binary data (\S+ \S+) (png|jpeg|gif|bmp|webp|tiff) (\d+)x(\d+) \]\]")
+MAX_PIXELS = 60_000_000         # a small file can hold a gigantic picture
+HEAD = 4096                     # enough of an entry to tell what it is
+WRITING = 60                    # seconds: a pin this new may still be on its way to the disk
+
+
+class Problem(Exception):
+    """Something to tell the user."""
+
+
+def cliphist(*args, data=None):
+    try:
+        done = subprocess.run(["cliphist", *args], input=data, stdin=None if data is not None else subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+    except FileNotFoundError:
+        raise Problem("cliphist is not installed")
+    except subprocess.TimeoutExpired:
+        raise Problem("The clipboard history does not answer")
+    if done.returncode:
+        if b"store something first" in done.stderr:      # nothing was ever copied
+            return b""
+        raise Problem("This entry is gone" if args[0] == "decode" else "The clipboard history could not be read")
+    return done.stdout
+
+
+# ---- Text that is safe to show -----------------------------------------------
+
+# Control characters get their visible sign (Esc: ␛). Characters that cannot be
+# seen, or that turn the reading direction, could make a command look like
+# another one or hide something in it: they get a "�".
+SIGNS = {i: 0x2400 + i for i in range(32) if i not in (9, 10)}
+SIGNS |= {0x7f: 0x2421, 9: "    "}
+SIGNS |= {i: 0xfffd for i in range(0x80, 0xa0)}
+# Not in the category "format" (Cf), but just as invisible.
+UNSEEN = {0x34f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x2028, 0x2029, 0x3164, 0xffa0}
+# In Cf, but drawn: Arabic, Syriac and Kaithi number signs.
+DRAWN = {*range(0x600, 0x606), 0x6dd, 0x70f, 0x890, 0x891, 0x8e2, 0x110bd, 0x110cd}
+
+def joins(c):
+    """Emoji, and the scripts whose letters change with a (non-)joiner beside them."""
+    return (unicodedata.category(c) in ("So", "Sk") and c > "\u2000" or c == "\ufe0f"
+            or unicodedata.category(c)[0] in "LM" and ("\u0600" <= c <= "\u1cff" or "\ua800" <= c <= "\uabff" or "\ufb50" <= c <= "\ufefc"))
+
+def clean(text):
+    text = text.translate(SIGNS)
+    if text.isascii():
+        return text
+    hidden = {c for c in set(text) if ord(c) in UNSEEN or unicodedata.category(c) == "Cf" and ord(c) not in DRAWN}
+    if not hidden:
+        return text
+    out = []
+    for i, c in enumerate(text):
+        if c in hidden and not (c in "\u200c\u200d" and 0 < i < len(text) - 1 and joins(text[i - 1]) and joins(text[i + 1])):
+            c = "\ufffd"
+        out.append(c)
+    return "".join(out)
+
+def is_text(data):
+    """Valid UTF-8; a character cut off at the end of a HEAD is no mistake."""
+    try:
+        codecs.getincrementaldecoder("utf-8")().decode(data, final=len(data) != HEAD)
+        return True
+    except UnicodeDecodeError:
+        return False
+
+def picture(data):
+    """png, jpeg, ... or "" for everything else."""
+    if b"\0" not in data and is_text(data):       # "GIF89a is an old format": every real picture has zeros
+        return ""
+    for start, name in ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpeg"), (b"GIF87a", "gif"), (b"GIF89a", "gif"),
+                        (b"II*\0", "tiff"), (b"MM\0*", "tiff")):
+        if data.startswith(start):
+            return name
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data[:2] == b"BM" and data[6:10] == b"\0\0\0\0":
+        return "bmp"
+    return ""
+
+def webp_size(data):
+    """cliphist does not know WebP: width and height from the file's start, or None."""
+    number = lambda at, n: int.from_bytes(data[at:at + n], "little")
+    if data[12:16] == b"VP8X" and len(data) >= 30:
+        return number(24, 3) + 1, number(27, 3) + 1
+    if data[12:16] == b"VP8L" and len(data) >= 25 and data[20] == 0x2f:
+        bits = number(21, 4)
+        return (bits & 0x3fff) + 1, (bits >> 14 & 0x3fff) + 1
+    if data[12:16] == b"VP8 " and len(data) >= 30 and data[23:26] == b"\x9d\x01\x2a":
+        return number(26, 2) & 0x3fff, number(28, 2) & 0x3fff
+    return None
+
+def mime(data):
+    """For pasting. None: wl-copy finds out itself, as it always did."""
+    if picture(data):
+        return "image/" + picture(data)
+    # Always plain: a copied script guessed to be "application/x-shellscript"
+    # could not be pasted into a text field.
+    return "text/plain" if is_text(data) else None
+
+
+# ---- Pins: NAME (the content) and NAME.json (what the list shows) ---------------
+
+def private(path):
+    """A folder of our own in the runtime directory."""
+    if not RUN:
+        raise Problem("No XDG_RUNTIME_DIR: nothing private can be kept")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    os.chmod(path, 0o700)
+
+def save(path, data):
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".new-")      # mode 600
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except OSError:
+        os.unlink(tmp)
+        raise
+
+def remove(*paths):
+    for p in paths:
+        try:
+            os.unlink(p)
+        except FileNotFoundError:
+            pass
+
+def good_note(note):
+    return (isinstance(note, dict) and isinstance(note.get("text"), str) and isinstance(note.get("digest"), str)
+            and isinstance(note.get("seen"), dict) and good_look(note.get("look")))
+
+def good_look(look):
+    if not (isinstance(look, dict) and isinstance(look.get("text"), str)):
+        return False
+    image = look.get("image")
+    return image is None or (isinstance(image, dict) and all(type(image.get(k)) is t for k, t in
+                             (("size", str), ("format", str), ("w", int), ("h", int), ("big", bool))))
+
+def pins(tidy=False):
+    """Name -> what was noted about it; the last pinned first. A damaged one is
+    left out, and removed with `tidy` (nobody could see or unpin it)."""
+    found, parts = {}, {}
+    try:
+        files = os.listdir(PINS)
+    except FileNotFoundError:
+        return found
+    for f in files:
+        parts.setdefault(re.sub(r"\.json$", "", f), []).append(PINS + "/" + f)
+    for n in sorted(parts, reverse=True):
+        if re.fullmatch(r"\d+", n) and len(parts[n]) == 2:
+            try:
+                with open(PINS + "/" + n + ".json", encoding="utf-8") as f:
+                    note = json.load(f)
+                if good_note(note):
+                    found[n] = note
+                    continue
+            except (OSError, ValueError, RecursionError):
+                pass
+        if tidy:
+            try:        # not one that is being written right now
+                if all(time.time() - os.stat(p).st_mtime > WRITING for p in parts[n]):
+                    remove(*parts[n])
+            except OSError:
+                pass
+    return found
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def content(key):
+    if key[0] == "h":
+        data = cliphist("decode", key[1:])
+        if not data:
+            raise Problem("This entry is gone")
+        return data
+    try:
+        with open(PINS + "/" + key[1:], "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        raise Problem("This entry is gone")
+
+
+# ---- The list -------------------------------------------------------------------
+
+def history():
+    """[(id, cliphist's one-line preview)], the newest first."""
+    out = []
+    for line in cliphist("-preview-width", str(WIDTH), "list").split(b"\n"):
+        i, tab, text = line.partition(b"\t")
+        if tab and i.isdigit():
+            out.append((i.decode(), text.decode("utf-8", "replace")))
+    return out
+
+def heads(ids):
+    """The first bytes of several entries, read side by side."""
+    out = {}
+    for at in range(0, len(ids), 16):
+        running = [(i, subprocess.Popen(["cliphist", "decode", i], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL)) for i in ids[at:at + 16]]
+        for i, p in running:
+            out[i] = p.stdout.read(HEAD)
+            p.stdout.close()            # a long one stops here
+            p.wait()
+    return out
+
+def unsure(text):
+    """cliphist's preview alone does not tell what this is."""
+    odd = sum(c == "\ufffd" or (c < " " and c not in "\t\n") for c in text)
+    return bool(PICTURE.fullmatch(text)) or odd > max(2, len(text) / 10)
+
+def look(text, head):
+    """What the list shows of an entry. `text`: cliphist's preview, `head`: its
+    first bytes, only needed for the unsure ones."""
+    if not unsure(text):
+        return {"text": clean(text), "binary": False}
+    kind, m = picture(head), PICTURE.fullmatch(text)
+    size, w, h = (m[1], int(m[3]), int(m[4])) if m else ("", *(kind == "webp" and webp_size(head) or (0, 0)))
+    if kind and w and h:
+        return {"text": clean(text), "image": {"size": size, "format": kind, "w": w, "h": h, "big": w * h > MAX_PIXELS}}
+    if is_text(head) and b"\0" not in head:       # a text that only looks like a picture, or like cliphist's note of one
+        text = " ".join(head.decode("utf-8", "ignore").split())[:WIDTH]
+        return {"text": clean(text), "binary": False}
+    return {"text": clean(text), "binary": True}
+
+def twins(entries, pinned):
+    """Ids in the history that hold the same as a pin: shown once, as the pin.
+    Only entries that look the same are compared, and each only once."""
+    same = {}
+    for name, note in pinned.items():
+        new = False
+        for i, text in entries:
+            if text != note["text"]:
+                continue
+            if i not in note["seen"]:
+                note["seen"][i] = digest(cliphist("decode", i)) == note["digest"]
+                new = True
+            if note["seen"][i]:
+                same[i] = name
+        if new:
+            save(PINS + "/" + name + ".json", json.dumps(note).encode())
+    return same
+
+def show_list(chosen=""):
+    entries, pinned = history(), pins(tidy=True)
+    # Previews of entries that are no longer there.
+    ids = {i for i, _ in entries}
+    if os.path.isdir(THUMBS):
+        for f in os.listdir(THUMBS):
+            if f.split(".")[0] not in ids and not f.startswith(".new-"):
+                remove(THUMBS + "/" + f)
+    same = twins(entries, pinned)
+    entries = [e for e in entries if e[0] not in same]
+    head = heads([i for i, text in entries if unsure(text)])
+    rows = [{"key": "p" + n, "pinned": True, **note["look"]} for n, note in pinned.items()]
+    rows += [{"key": "h" + i, "pinned": False, **look(text, head.get(i, b""))} for i, text in entries]
+    print(json.dumps({"rows": rows, "chosen": chosen}))
+
+
+# ---- What the app asks for ---------------------------------------------------------
+
+def show(key):
+    data = content(key)
+    out = {"key": key, "bytes": len(data)}
+    if is_text(data):
+        text = data.decode()
+        lines = text.count("\n") + (not text.endswith("\n"))
+        part = "\n".join(text[:SHOWN].split("\n")[:SHOWN_LINES])
+        out.update(lines=lines, chars=len(text), cut=len(part.rstrip("\n")) < len(text.rstrip("\n")), text=clean(part.replace("\r\n", "\n")))
+    print(json.dumps(out))
+
+def thumbs(keys):
+    for key in keys:
+        path = ""
+        try:
+            if key[0] == "p":
+                file = PINS + "/" + key[1:]
+            else:
+                private(THUMBS)
+                file = THUMBS + "/" + key[1:] + ".img"
+                if not os.path.exists(file):
+                    data = content(key)
+                    if picture(data):
+                        save(file, data)
+            # Only a real picture ever reaches the picture loader.
+            with open(file, "rb") as f:
+                if picture(f.read(HEAD)):
+                    path = file
+        except (Problem, OSError):
+            pass
+        print(key + "\t" + path, flush=True)
+
+def copy(key):
+    data = content(key)
+    kind = mime(data)
+    # wl-copy stays behind in the background and hands the content out.
+    done = subprocess.run(["wl-copy"] + (["--type", kind] if kind else []), input=data,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    if done.returncode:
+        raise Problem("Could not copy it")
+
+def pin(key):
+    if key[0] == "p":
+        return show_list(key)
+    text = dict(history()).get(key[1:])
+    data = content(key)
+    known = pins()
+    for name, note in known.items():
+        if note["digest"] == digest(data):
+            return show_list("p" + name)
+    if text is None:
+        raise Problem("This entry is gone")
+    if len(known) >= MAX_PINS:
+        raise Problem("Already %d pinned entries: unpin one first" % MAX_PINS)
+    private(PINS)
+    name = str(time.time_ns())        # nothing about the content: it goes on command lines
+    save(PINS + "/" + name, data)
+    save(PINS + "/" + name + ".json", json.dumps({"text": text, "digest": digest(data), "seen": {key[1:]: True},
+                                                 "look": look(text, data[:HEAD])}).encode())
+    show_list("p" + name)
+
+def forget(name):
+    remove(PINS + "/" + name + ".json", PINS + "/" + name)
+
+def unpin(key):
+    """Back to a normal entry; stored anew if the history has dropped it."""
+    if key[0] != "p":
+        return show_list(key)
+    data, name = content(key), key[1:]
+    same = [i for i, n in twins(history(), pins()).items() if n == name]
+    if not same:
+        cliphist("store", data=data)
+        same = [i for i, _ in history()[:1]]
+    forget(name)
+    show_list("h" + same[0] if same else "")
+
+def delete(key):
+    """The entry and its pin: pressed quickly after "pin", the key is still that of the entry."""
+    name, ids = "", []
+    if key[0] == "p":
+        name = key[1:]
+    else:
+        ids = [key[1:]]
+        try:
+            same = digest(content(key))
+            name = next((n for n, note in pins().items() if note["digest"] == same), "")
+        except Problem:                 # pushed out of the history meanwhile
+            pass
+    if name:
+        ids += [i for i, n in twins(history(), pins()).items() if n == name and i not in ids]
+        forget(name)
+    for i in ids:
+        cliphist("delete", data=i.encode() + b"\t\n")
+    show_list()
+
+def wipe():
+    cliphist("wipe")
+    shutil.rmtree(THUMBS, ignore_errors=True)
+    show_list()
+
+
+def main():
+    os.umask(0o077)
+    what, keys = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if not all(re.fullmatch(r"[hp]\d+", k) for k in keys):
+        sys.exit("clipboard-data: not a key")
+    one = {"show": show, "copy": copy, "pin": pin, "unpin": unpin, "delete": delete}
+    if what in one and len(keys) == 1:
+        one[what](keys[0])
+    elif what == "thumbs":
+        thumbs(keys)
+    elif what in ("list", "wipe") and not keys:
+        {"list": show_list, "wipe": wipe}[what]()
+    else:
+        sys.exit(__doc__)
+
+try:
+    main()
+except Problem as e:
+    print(json.dumps({"problem": str(e)}))
+    sys.exit(1)
+except Exception as e:      # no details: they could quote an entry
+    print(json.dumps({"problem": "Did not work: " + type(e).__name__}))
+    sys.exit(1)

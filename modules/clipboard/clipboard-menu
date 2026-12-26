@@ -1,12 +1,25 @@
 #!/usr/bin/env bash
-# clipboard-menu: clipboard history picker (rofi + cliphist).
+# clipboard-menu: opens the clipboard history (kept by cliphist).
 # Part of the "clipboard" module (see README.md). Key: SUPER+CTRL+V.
 #
-#   clipboard-menu         open the picker
+#   clipboard-menu         open the picker; again: close
 #   clipboard-menu filter TEXT   open it with TEXT already typed (launcher prefix "#")
 #   clipboard-menu clear   "Clear clipboard history?" No / Yes, then the list again
 #   clipboard-menu rows    internal: called by rofi (script mode)
+#
+# The picker is a Quickshell app (config/quickshell/apps/Clipboard). When
+# Quickshell does not answer, the same history opens in rofi (without the
+# pinned entries).
 set -euo pipefail
+
+# The Quickshell app; false when it is not there. It answers "ok": qs itself
+# reports no error for an app it does not know. With the time in ms, so that a
+# Quickshell that was stuck does not open its window later, on top of rofi.
+# "--": TEXT may start with "-".
+panel() {
+    local now=${EPOCHREALTIME//[!0-9]/}
+    [[ $(timeout 2 qs ipc call clipboard menu -- "${now%???}" "$1" "${2:-}" 2>/dev/null) == ok ]]
+}
 
 # --- Clipboard ---------------------------------------------------------------
 # Uses rofi's script mode: rofi stays open and calls this script again after
@@ -80,8 +93,9 @@ clipboard_rows() {
 }
 
 case "${1:-}" in
-    "")     clipboard ;;
-    filter) clipboard "${2:-}" ;;
-    rows) clipboard_rows ;;
-    *)    echo "Usage: $(basename "$0") [filter TEXT|rows]" >&2; exit 1 ;;
+    "")     panel toggle || clipboard ;;
+    filter) panel open "${2:-}" || clipboard "${2:-}" ;;
+    clear)  panel clear || clear_all ;;
+    rows)   clipboard_rows ;;
+    *)      echo "Usage: $(basename "$0") [filter TEXT|clear|rows]" >&2; exit 1 ;;
 esac

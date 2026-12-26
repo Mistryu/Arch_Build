@@ -88,7 +88,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+L | Lock now |
 | SUPER+I | Next keyboard layout (US ↔ PL) |
 | SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
-| SUPER+CTRL+V | Clipboard history |
+| SUPER+CTRL+V | Clipboard history; again: close |
 | SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (j k choose, Enter / l apply, Esc / h / q cancel) |
 | SUPER+M | Media: what plays (Spotify, browser, mpv ...), Spotify's playlists, queue, devices (also: click the clock) |
 | SUPER+CTRL+M | System panel: CPU, memory, network, Bluetooth, battery, storage (opens the page shown last) |
@@ -116,6 +116,18 @@ New windows open to the right / below (`force_split = 2`).
 | Enter (click) | Open; on a sum: copy the result |
 | Tab (right click) | What else the app can do (private window, ...), Tab / Esc back |
 | Esc | Close |
+
+### Clipboard history (SUPER+CTRL+V, inside the window)
+| Keys | Action |
+|---|---|
+| type | search text, or a kind: image, link, colour, code, file |
+| ↓ ↑ or Ctrl+j / k; Ctrl+g / Ctrl+Shift+g | move; first / last |
+| Enter or a click | copy it back, then Ctrl+V (**Ctrl+Shift+V** in kitty) |
+| Delete | remove the entry (Ctrl+d deletes a typed letter) |
+| Alt+P | pin / unpin: stays at the top until logout |
+| Alt+Delete | clear all except pins; asks first (y / n) |
+| Shift+↓ ↑ or Ctrl+Shift+j / k | scroll the preview |
+| Esc | close |
 
 ### Quick panel (SUPER+A, inside the panel)
 | Key | Action |
@@ -277,7 +289,7 @@ The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
 | App launcher without Quickshell | prefix `=` `@` `#` `>` + text + Enter opens calculator / windows / clipboard / actions with that text |
 | Calculator | type a sum ("15% of 80", "5 km in miles"), Enter = copy result |
 | Window switcher | Enter = go to that window (and its workspace) |
-| Clipboard history | Enter = copy back (then Ctrl+V; **Ctrl+Shift+V** in kitty), Delete = remove entry, Alt+Delete = clear all |
+| Clipboard history without Quickshell | Enter = copy back (then Ctrl+V; **Ctrl+Shift+V** in kitty), Delete = remove entry, Alt+Delete = clear all |
 | Power menu without Quickshell, "No / Yes" questions, screens list (no search box) | j / k (↓ ↑) = move, Enter / l = choose, Esc / h / q = cancel |
 | Projector menu without Quickshell (SUPER+SHIFT+P) | choose a layout, then "Go back / Keep" (Go back is first; no answer = back after 15 s) |
 

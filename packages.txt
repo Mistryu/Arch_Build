@@ -171,7 +171,7 @@ blueman                 # [user] asks for pairing codes; its window for the rare
 
 # --- Clipboard, screenshots --------------------------------------------------
 wl-clipboard            # wl-copy / wl-paste
-cliphist                # (decided) clipboard history, picked with rofi
+cliphist                # (decided) clipboard history, picked in a Quickshell app (rofi without it)
 grim                    # takes the screenshots (PRINT keys)
 slurp                   # lets you drag a screen area (for grim)
 satty                   # [user] [CHOICE] screenshot editor: arrows, text, blur, crop

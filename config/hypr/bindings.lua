@@ -252,7 +252,8 @@ bind("SUPER + CTRL + L", "Lock screen", hl.dsp.exec_cmd("$HOME/.local/bin/lock-s
 -- Rarely used: only two layouts, so one key cycles through them.
 bind("SUPER + I", "Next keyboard layout", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 
--- Clipboard history (modules/clipboard). Enter copies the entry
+-- Clipboard history (modules/clipboard + config/quickshell/apps/Clipboard;
+-- rofi when Quickshell is not running). Enter copies the entry
 -- back; then paste with Ctrl+V (Ctrl+Shift+V in kitty).
 bind("SUPER + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("$HOME/.local/bin/clipboard-menu"))
 

@@ -18,10 +18,12 @@ import qs.apps.Touch
 import qs.apps.Launcher
 import qs.apps.Osd
 import qs.apps.PowerMenu
+import qs.apps.Clipboard
 
 ShellRoot {
     Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
     PowerMenu {}      // lock, sleep, log out, reboot, shut down (SUPER+ESCAPE, modules/power-menu)
+    Clipboard {}      // clipboard history (SUPER+CTRL+V)
     ThemeMenu {}
     Cheatsheet {}
     QuickPanel {}

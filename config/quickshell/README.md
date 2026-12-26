@@ -10,6 +10,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Theme menu (`apps/ThemeMenu/`) | SUPER+CTRL+SHIFT+SPACE (`qs ipc call themes toggle`) | `themectl list` / `themectl set <name>` |
 | Wallpaper picker + change effect (`apps/Wallpaper/`) | SUPER+CTRL+SPACE (`wallpaper`, which calls `qs ipc call wallpaper toggle`) | the rofi list (`wallpaper menu`, same key); without the effect the wallpaper switches at once |
 | App launcher (`apps/Launcher/`) | SUPER+SPACE, the bar's Arch logo (`launcher`, which calls `qs ipc call launcher toggle`) | the same menus in rofi, same keys (modules/launcher) |
+| Clipboard history (`apps/Clipboard/`) | SUPER+CTRL+V, `#` in the launcher, the quick panel (`clipboard-menu`, which calls `qs ipc call clipboard toggle`) | the rofi list, same key (modules/clipboard) |
 | Cheat sheet (`apps/Cheatsheet/`) | SUPER+/ (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
 | Quick panel (`apps/QuickPanel/`) | SUPER+A or the sliders icon at the right end of the bar (`qs ipc call quickpanel toggle`) | the bar items: speaker → pavucontrol (when Quickshell is down; normally the settings app's Sound page), network → nm-connection-editor, Bluetooth → blueman, eye / moon / gauge / bell toggles; tool keys |
 | Settings (`apps/Settings/`) | SUPER+CTRL+S, the gear in the quick panel, "Settings" in the launcher (`qs ipc call settings toggle`) | `settingsctl list / get / set` in a terminal (modules/settings), the config files, the existing scripts and keys |
@@ -205,6 +206,42 @@ then j / k and g / G move too; Enter on a result opens its page, scrolled to
 the box, with the shortcut marked; Esc clears. The filter and the typing are
 shared with the Packages tab (`Search.js`). Check without looking:
 `qs ipc call cheatsheet find "group"`, `... status`, `... press j`.
+
+## Clipboard history
+
+`apps/Clipboard/`: the last 15 copies, the pinned ones first. The chosen entry
+is shown beside the list with its own lines, as a picture or as a colour
+(below the list on a narrow screen, not at all if that is also very low). cliphist keeps the history; everything about
+what is stored and for how long is in `modules/clipboard/README.md`.
+
+| Key | What |
+|---|---|
+| letters | search at once: the first 1000 characters of each entry, and its kind ("image", "link", "colour", "code", "file") |
+| ↓ ↑, Ctrl+j / k (or n / p), Page keys, Ctrl+g / Ctrl+Shift+g (Ctrl+Home / End) | move; it starts on the newest copy, below the pins |
+| Shift+↓ ↑, Ctrl+Shift+j / k | scroll the preview |
+| Enter, click, tap | copy it back; the window closes when Ctrl+V is ready |
+| Delete, the x | remove it (Ctrl+d deletes a typed letter) |
+| Alt+P, the pin | pin / unpin: pins survive the limit and "clear all", until logout (or a crash of `cliphist.service`) |
+| Alt+Delete, "Clear all" | asks first: y / n, or ← → (h l) and Enter |
+
+| File | What |
+|---|---|
+| `Clipboard.qml` | the window, the keys, IPC |
+| `ClipRow.qml`, `ClipPreview.qml`, `Swatch.qml` | one entry in the list, the chosen one in full, a colour |
+| `kinds.js` | what an entry is (link, colour, file, code, ...); only for display |
+| `clipboard-data` | reads and changes the history and the pins, copies back byte for byte with the right type |
+
+**Private and not to be trusted:** contents are only in memory while the window
+is open, and in RAM files only you can read (`$XDG_RUNTIME_DIR`: pins,
+pictures); never in a log or on a command line. Everything is shown as plain
+text; control characters, invisible characters and marks that reverse the reading
+direction get a visible sign, so a copied command can't look like another one.
+What is a picture is decided by the content, not by cliphist's note; pictures
+above 60 megapixels are not opened.
+
+IPC `clipboard`: `toggle`, `open TEXT`, `clear` (the question), `close`; `menu TIME WHAT TEXT`
+(what `clipboard-menu` calls: too old = ignored, rofi is open by then), and for
+checking `type TEXT`, `press KEY`, `status` (kinds and numbers, no contents).
 
 ## Workspace overview
 
