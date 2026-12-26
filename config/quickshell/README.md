@@ -23,6 +23,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
 | Volume / brightness popup (`apps/Osd/`) | the volume, mute, microphone, brightness and keyboard light keys (`media`, which calls `qs ipc call -- osd show ...`) | a notification with a bar, as before (modules/media-keys) |
 | Power menu (`apps/PowerMenu/`) | SUPER+ESCAPE, the quick panel's power button (`power-menu`, which calls `qs ipc call powermenu toggle`) | the same menu in rofi (`modules/power-menu/power-menu`) |
+| Devices (`apps/Devices/`) | SUPER+CTRL+D (`devicectl menu`, which calls `qs ipc call devices toggle`) | the same choices in rofi, same key; `devicectl` in a terminal (modules/devices) |
 | Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
 ## Layout
@@ -440,6 +441,34 @@ qs ipc call osd status                                # what it shows; `osd clos
 
 The time stamp (microseconds) lets it ignore an older value that arrives
 late while a key is held (only while it is on screen, and up to 2 s older).
+## Devices
+
+`apps/Devices/` (SUPER+CTRL+D): USB sticks, disks, SD cards, encrypted disks
+and phones, how full they are, and what can be done with each one now. The app
+only shows and asks: `modules/devices/devicectl` finds the devices and does
+everything (what and why: its README). Keys: `docs/shortcuts.md` ("Devices").
+
+| File | What |
+|---|---|
+| `Devices.qml` | the window, the list, keys, IPC, the running actions and their answers |
+| `DeviceRow.qml` | one device: details or what is happening, its buttons |
+| `PassField.qml` | the passphrase of an encrypted disk |
+
+- `devicectl follow` runs only while the panel is open and sends the list again
+  after a change (no polling). Closed: nothing runs, except an eject that is
+  not finished; its result then comes as a notification.
+- An ejected stick keeps its row ("Safe to remove") until the panel closes, so
+  nothing jumps. One that was pulled out while open says so. "Safe to remove" is
+  shown only when `devicectl` confirmed it; every other end says what is known
+  (table in the module's README).
+- When the chosen device disappears, none is chosen: the next key must not hit
+  its neighbour. A button counts only if it still belongs to the same device
+  when the finger or mouse button comes up.
+- The passphrase goes to `devicectl` through a pipe; the field is cleared when it
+  is sent and when another disk is asked for. While shown it can't be copied.
+
+IPC: `devices` (`toggle`, `open`, `close`, `unlock <id>` = ask for its
+passphrase, `status`, `press <key>`).
 
 ## Weather
 

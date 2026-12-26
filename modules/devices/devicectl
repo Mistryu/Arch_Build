@@ -4,22 +4,30 @@ offer what to do with them. Part of modules/devices (README.md).
 
   devicectl watch           the service (device-watch.service): a notification
                             with buttons for every new device
-  devicectl menu            choose a connected device and an action (SUPER+CTRL+D)
+  devicectl menu            the devices panel (SUPER+CTRL+D), a Quickshell app; without
+                            Quickshell: choose a device and an action in rofi
   devicectl list            what is connected
   devicectl open <dev>      mount it and show it in the file manager
   devicectl view <dev>      the same, but read-only: nothing on it can change
-  devicectl unlock <dev>    encrypted (LUKS): ask for the passphrase, then open
+  devicectl unlock <dev>    encrypted (LUKS): ask for the passphrase, then open it
   devicectl eject <dev>     write everything, unmount, switch it off
+  devicectl list --json | follow | do <action> <id>      used by the panel:
+                            the list, the list again after every change, and one
+                            action of a listed device, told as JSON lines
 
 Nothing is mounted or opened without being asked for. Mounted through udisks2
 (no root), always with noexec: programs on a stick can be copied, not started
 from it. A device's name comes from the device, so it is treated as plain text.
 """
+import contextlib
+import fcntl
+import functools
 import html
 import json
 import os
 import re
 import select
+import signal
 import subprocess
 import sys
 import threading
@@ -27,34 +35,84 @@ import time
 
 APP = "Devices"
 ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
-FIELDS = "NAME,PATH,TYPE,HOTPLUG,FSTYPE,LABEL,SIZE,MOUNTPOINTS,VENDOR,MODEL,PARTTYPE,RO"
+FIELDS = "NAME,PATH,TYPE,HOTPLUG,FSTYPE,LABEL,SIZE,MOUNTPOINTS,VENDOR,MODEL,PARTTYPE,RO,PARTN,DISK-SEQ"
+SPACE = ",FSSIZE,FSUSED,FSUSE%,RM"                          # only for the panel: asks the mounted disks
+# A disk with one of these is the system's own, also when it hangs on USB.
+SYSTEM = {"/", "/boot", "/boot/efi", "/efi", "/home", "/nix", "/opt", "/root", "/srv", "/usr", "/var", "[SWAP]",
+          os.path.expanduser("~")}
+PANEL = False                                               # `do`: the panel shows what happens, no notifications
+PATIENCE = 600                                              # seconds; a full, slow stick can take minutes to write the rest
+LISTENER = True                                             # somebody reads what `do` tells
+NUMBERED = "/dev/disk/by-diskseq/"                          # udev's links: the kernel gives no number twice
+LATE = 124                                                  # run(): no answer in time, so nobody knows how it went
 MENU = os.path.expanduser("~/.config/rofi/menu.rasi")
 
 
-def run(*cmd, timeout=60):
+def run(*cmd, timeout=60, secret=None):
+    """`secret` goes to the command's stdin: never into its arguments."""
     try:
         env = dict(os.environ, LC_ALL="C.UTF-8")
-        return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, env=env)
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout, env=env,
+                           **({"input": secret} if secret else {"stdin": subprocess.DEVNULL}))
+        return subprocess.CompletedProcess(cmd, r.returncode, r.stdout.decode(errors="replace"), r.stderr.decode(errors="replace"))
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, LATE, "", f"no answer in {timeout} seconds")
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(cmd, 1, "", str(e))
 
 
-def plain(text):
+def plain(text, most=60):
     """A name from a device: one line, no control characters, not endless."""
-    return re.sub(r"\s+", " ", "".join(c for c in text or "" if c.isprintable())).strip()[:60]
+    return re.sub(r"\s+", " ", "".join(c if c.isprintable() else " " if c.isspace() else "" for c in text or "")).strip()[:most]
 
 
 # ---- What is connected -------------------------------------------------------------
-def tree():
+class Stopped(BaseException):
+    """`do` was told to end. No Exception: nothing on the way may swallow it."""
+
+
+class NoAnswer(Exception):
+    """lsblk did not work: what is connected is unknown, which is not "nothing"."""
+
+
+def tree(fields=FIELDS):
     try:
-        return json.loads(run("lsblk", "-J", "-o", FIELDS).stdout)["blockdevices"]
-    except (ValueError, KeyError):
-        return []
+        return json.loads(run("lsblk", "-J", "-o", fields).stdout)["blockdevices"]
+    except (ValueError, KeyError) as e:
+        raise NoAnswer from e
 
 
-def storage():
-    """{path: device} of everything on removable disks that can be opened."""
+def parts(node):
+    """The disk itself and everything in it, the innermost first."""
+    return [p for k in node.get("children") or [] for p in parts(k)] + [node]
+
+
+def mounts_of(node):
+    return [m for m in node.get("mountpoints") or [] if m]
+
+
+def readonly_mounts():
+    try:
+        found = json.loads(run("findmnt", "-J", "--list", "-o", "TARGET,OPTIONS").stdout or "{}").get("filesystems", [])
+    except ValueError:
+        found = []
+    return {m["target"] for m in found if "ro" in (m.get("options") or "").split(",")}
+
+
+def key_of(path, disk):
+    """path@number: the kernel never gives a number twice, so a stick that was
+    swapped for another one under the same name has another key."""
+    return f"{path}@{disk.get('disk-seq')}"
+
+
+def storage(fields=FIELDS):
+    """{key: device} of everything on removable disks that can be opened."""
     out = {}
+
+    def add(node, show, disk, **more):
+        key, mounts = key_of(node["path"], disk), mounts_of(show)
+        out[key] = {"id": key, "path": node["path"], "fs": show["path"], "disk": disk["path"], "size": node["size"], "locked": False,
+                    "mount": mounts[0] if mounts else None, "node": node, "show": show, "top": disk, **more}
 
     def visit(node, disk):
         kids = node.get("children") or []
@@ -63,20 +121,20 @@ def storage():
             locked = kind == "crypto_LUKS"
             inner = kids[0] if locked and kids else None        # unlocked: the filesystem inside
             show = inner or node
-            mounts = [m for m in show.get("mountpoints") or [] if m]
             name = plain(show.get("label")) or plain(f"{disk.get('vendor') or ''} {disk.get('model') or ''}") or "Disk"
-            out[node["path"]] = {"path": node["path"], "fs": show["path"], "disk": disk["path"], "name": name,
-                                 "size": node["size"], "type": show.get("fstype") or kind,
-                                 "locked": locked and not inner, "mount": mounts[0] if mounts else None}
-        elif kids:
+            add(node, show, disk, name=name, type=show.get("fstype") or kind, locked=locked and not inner)
+        else:
             for k in kids:
                 visit(k, disk)
-        elif node is disk and node.get("size") not in (None, "0B"):
-            out[node["path"]] = {"path": node["path"], "fs": None, "disk": node["path"], "size": node["size"],
-                                 "name": plain(node.get("model")) or "Disk", "type": None, "locked": False, "mount": None}
-    for d in tree():
-        if d.get("hotplug") and d["type"] == "disk":
+    for d in tree(fields):
+        if d.get("hotplug") and d["type"] == "disk" and not any(m in SYSTEM for p in parts(d) for m in mounts_of(p)):
+            before = len(out)
             visit(d, d)
+            if len(out) == before and d.get("size") not in (None, "0B"):        # empty, or nothing on it to open
+                add(d, d, d, name=plain(d.get("model")) or "Disk", type=None, fs=None)
+    readonly = readonly_mounts() if any(d["mount"] for d in out.values()) else ()
+    for d in out.values():
+        d["readonly"] = d["mount"] in readonly
     return out
 
 
@@ -135,11 +193,40 @@ def close_notification(ident):
             "org.freedesktop.Notifications", "CloseNotification", "u", ident)
 
 
-def problem(title, result):
-    text = plain((result.stderr or result.stdout).strip().split("\n")[-1].split(": ")[-1])
-    print(f"{title}: {result.stderr.strip()}", file=sys.stderr)
-    notify(title, text, "dialog-warning")
+def tell(**what):
+    """One line for the panel. False once it is gone (Quickshell ended)."""
+    global LISTENER
+    try:
+        if LISTENER:
+            print(json.dumps(what), flush=True)
+    except OSError:
+        LISTENER = False
+        sys.stdout = open(os.devnull, "w")
+    return LISTENER
+
+
+def progress(text, **more):
+    if PANEL:
+        tell(step=text, **more)
+
+
+def problem(state, result, name="", **more):
+    """How it ended in two or three words, and `result`: a command that failed,
+    or what to do now and why, in words. What to do comes first."""
+    title = f"{name}: {state[0].lower() + state[1:]}" if name else state
+    if not PANEL:                                               # for the terminal and the journal
+        print(f"{title}: {result if isinstance(result, str) else result.stderr.strip()}", file=sys.stderr)
+    text = plain(result, 300) if isinstance(result, str) else reason(result)
+    if not (PANEL and tell(ok=False, title=title, state=state, text=text, **more)):
+        notify(title, text, "dialog-warning")
     return 1
+
+
+def success(name, **more):
+    title, text = f"{name} can be removed", "Everything is written."
+    if not (PANEL and tell(ok=True, title=title, state="Safe to remove", text=text, **more)):
+        notify(title, text, "media-eject")
+    return 0
 
 
 def launch(*cmd):
@@ -147,68 +234,328 @@ def launch(*cmd):
 
 
 # ---- Actions -----------------------------------------------------------------------
-def mount(path, readonly):
-    d = storage().get(path)
-    if not d or not d["fs"]:
-        return None, subprocess.CompletedProcess([], 1, "", "the device is gone or has nothing to open")
+def denied(r):
+    """No permission. `power-off` tells the numbers of udisks' errors, the others the names."""
+    return re.search(r"Error\.NotAuthorized|\(udisks-error-quark, [345]\)", r.stderr) is not None
+
+
+def reason(r):
+    """The last part of an error, without the names around it."""
+    line = re.sub(r"\s*\([\w-]+-quark, \d+\)$", "", (r.stderr or r.stdout).strip().split("\n")[-1])
+    return plain(line.split(": ")[-1], 120)
+
+
+def udisks(what, device, *options, secret=None):
+    """udisksctl; where it wants the administrator's password it asks for it.
+    The panel is told first: it lies above the window that asks."""
+    cmd = ["udisksctl", what, "-b", device, *options]
+    if PANEL:
+        r = run(*cmd, "--no-user-interaction", timeout=PATIENCE, secret=secret)
+        if not denied(r):
+            return r
+        progress("Asks for the administrator password…", away=True)
+    return run(*cmd, timeout=PATIENCE, secret=secret)
+
+
+@functools.lru_cache(None)
+def by_number(number):
+    return NUMBERED + str(number) if number is not None and os.path.exists(NUMBERED + str(number)) else None
+
+
+def address(node, disk):
+    """How udisks is told which device: by the disk's number, so that never
+    another stick is meant that got the same name a moment ago. By its path
+    where udev has no such link, and for what is inside (/dev/mapper/...)."""
+    link = by_number(disk.get("disk-seq"))
+    if link and node["path"] == disk["path"]:
+        return link
+    if link and node.get("type") == "part" and node.get("partn"):
+        return f"{link}-part{node['partn']}"
+    return node["path"]
+
+
+def now(d):
+    """The disk of this device as it is now; None when it is gone or another one has its name."""
+    return next((t for t in tree() if t["path"] == d["disk"] and t.get("disk-seq") == d["top"].get("disk-seq")), None)
+
+
+GONE = "It is not connected any more."
+
+
+def mount(key, readonly, note):
+    d = storage().get(key)
+    if not d:
+        return None, GONE
+    if not d["fs"]:
+        return None, "There is nothing on it that can be opened."
     if d["mount"]:
         writable = os.access(d["mount"], os.W_OK) and not os.statvfs(d["mount"]).f_flag & os.ST_RDONLY
         if not (readonly and writable):
             return d["mount"], None
-        r = run("udisksctl", "unmount", "-b", d["fs"], "--no-user-interaction")
+        r = udisks("unmount", address(d["show"], d["top"]))
         if r.returncode:
+            if r.returncode == LATE:
+                note.add("unknown")
+            elif not denied(r) and not IN_USE.search(r.stderr):
+                note.add("failed")                              # maybe the last data: an eject later has to say so
             return None, r
     r = None
     for _ in range(5):                                          # just plugged in: udisks may need a moment
-        r = run("udisksctl", "mount", "-b", d["fs"], "-o", "ro,noexec" if readonly else "noexec")
-        if r.returncode == 0:
+        if not now(d):
+            return None, GONE
+        r = udisks("mount", address(d["show"], d["top"]), "-o", "ro,noexec" if readonly else "noexec")
+        if r.returncode in (0, LATE) or denied(r) or not os.path.exists(d["fs"]):
             break
         time.sleep(0.6)
-    now = storage().get(path)
-    return (now["mount"], None) if now and now["mount"] else (None, r)
+    d = storage().get(key)
+    if not d:
+        return None, GONE
+    return (d["mount"], None) if d["mount"] else (None, r)
 
 
-def do_open(path, readonly=False):
-    where, failed = mount(path, readonly)
+def do_open(key, note, readonly=False):
+    progress("Opening…")
+    where, failed = mount(key, readonly, note)
     if failed:
-        return problem("Could not open the device", failed)
+        return problem("Not opened", failed)
     launch("dolphin", where)
+    if PANEL:
+        tell(ok=True, title="", text="", opened=True)
     return 0
 
 
-def do_unlock(path):
-    """Runs in a terminal: udisksctl asks for the passphrase there."""
+def do_unlock(key, note=None):
+    """The panel asks for the passphrase; without it a terminal, where udisksctl does."""
+    d = storage().get(key)
+    if not d or not d["locked"]:
+        return problem("Not unlocked", "It is not connected any more, or not locked.")
+    if PANEL:
+        return unlock_with(d, sys.stdin.buffer.read(8192), note)
     if not sys.stdin.isatty():
-        launch("kitty", "--class", "devicectl", "-e", os.path.realpath(__file__), "unlock", path)
+        if not panel("unlock", key):
+            launch("kitty", "--class", "devicectl", "-e", os.path.realpath(__file__), "unlock", d["path"])
         return 0
     for _ in range(3):
-        if subprocess.run(["udisksctl", "unlock", "-b", path]).returncode == 0:
+        if not now(d):
+            print(GONE)
+            break
+        if subprocess.run(["udisksctl", "unlock", "-b", address(d["node"], d["top"])]).returncode == 0:
             time.sleep(0.5)
-            return do_open(path)
+            return do("open", key)
     input("Not unlocked. Enter closes this window.")
     return 1
 
 
-def do_eject(path):
-    d = storage().get(path)
-    if not d:
-        return problem("Could not eject", subprocess.CompletedProcess([], 1, "", "it is not connected any more"))
-    same = [x for x in storage().values() if x["disk"] == d["disk"]]       # every partition of this disk
-    for x in same:
-        if x["mount"]:
-            r = run("udisksctl", "unmount", "-b", x["fs"], "--no-user-interaction", timeout=600)    # writes the rest first
+def unlock_with(d, secret, note):
+    """The passphrase only goes from pipe to pipe: not into an argument, a file or a log."""
+    key = d["id"]
+    if not secret:
+        return problem("Not unlocked", "No passphrase was given.", again=True)
+    progress("Unlocking…")
+    if not now(d):
+        return problem("Not unlocked", GONE)
+    r = udisks("unlock", address(d["node"], d["top"]), "--key-file", "/dev/stdin", secret=secret)
+    if r.returncode:
+        d = storage().get(key)
+        if not d:
+            return problem("Not unlocked", GONE)
+        if d["locked"]:
+            wrong = re.search(r"passphrase|Operation not permitted", r.stderr)
+            return problem("Not unlocked", "Wrong passphrase" if wrong else r, again=bool(wrong))
+    for _ in range(10):                                         # until what is inside shows up
+        d = storage().get(key)
+        if not d or not d["locked"]:
+            break
+        time.sleep(0.2)
+    return do_open(key, note)
+
+
+class NoNotes(Exception):
+    """The small file of a disk can't be written."""
+
+
+class Note:
+    """What is known about one disk since it was plugged in (its number is never
+    used again): one small file per disk in the runtime folder, locked while
+    something is done with it. Its words:
+      closed   an eject has closed everything on it
+      busy     an eject has begun; still there later = nobody saw how it ended
+      failed   writing to it failed once. The kernel tells that only once: the
+               next eject works, and what was lost stays lost
+      unknown  how an earlier eject ended is not known"""
+    def __init__(self, file):
+        self.file = file
+        file.seek(0)
+        self.words = set(file.read().split())
+
+    @staticmethod
+    def path(disk):
+        folder = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "devicectl")
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        return os.path.join(folder, key_of(disk["path"], disk).replace("/", "_"))
+
+    def save(self, words):
+        self.words = words
+        try:
+            self.file.seek(0)
+            self.file.truncate()
+            self.file.write(" ".join(sorted(words)))
+            self.file.flush()
+        except OSError as e:
+            raise NoNotes(f"{self.file.name}: {e.strerror}") from e
+
+    def add(self, word):
+        self.save(self.words | {word})
+
+    def drop(self, word):
+        if word in self.words:
+            self.save(self.words - {word})
+
+
+def closed_by_us(disk, open_at):
+    """An eject has closed it, after it was last seen open (seconds)."""
+    try:
+        path = Note.path(disk)
+        with open(path) as f:
+            return "closed" in f.read().split() and os.stat(path).st_mtime > open_at
+    except OSError:
+        return False
+
+
+@contextlib.contextmanager
+def alone(d):
+    """Gives the disk's note, or None while something else is being done with the disk."""
+    try:
+        f = open(Note.path(d["top"]), "a+")
+    except OSError as e:
+        raise NoNotes(f"{e.filename}: {e.strerror}") from e
+    with f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield None
+            return
+        yield Note(f)
+
+
+def users_of(where):
+    found = run("lsof", "-w", "-Fc", "+f", "--", where).stdout.splitlines()
+    names = sorted({plain(line[1:], 20) for line in found if line.startswith("c")})
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
+# What udisks says when only the switching off did not work. All of these come
+# after it has written the last data (udisks 2.12, handle_power_off): the disk
+# can be removed. Everything not listed here counts as "not confirmed".
+STAYS_ON = re.compile(r"^Error powering off drive: (No usb device|Error opening /sys/\S+/remove for device removal: .*"
+                      r"|Error writing to sysfs file /sys/\S+/remove: .*) \(udisks-error-quark, 0\)$")
+IN_USE = re.compile(r"DeviceBusy|target is busy|Device or resource busy|in use")
+AGAIN = "Wait until its light stops blinking, then eject it again"
+
+
+def do_eject(d, note):
+    """Close everything on the disk, then switch it off. It is called removable
+    only when every step said yes about this very disk (path and number)."""
+    disk = now(d)
+    if not disk:
+        return problem("Not ejected", GONE)
+    names = list(dict.fromkeys(x["name"] for x in storage().values() if x["disk"] == d["disk"]))    # every partition goes
+    name = " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names) or d["name"]
+    readonly = readonly_mounts()
+    opened = [m for p in parts(disk) for m in mounts_of(p)]
+    changed = [m for m in opened if m not in readonly]
+
+    if note.words & {"busy", "unknown"}:
+        note.add("unknown")
+    note.save(note.words - {"closed"} | {"busy"})
+
+    def no(text, state="Not ejected", **more):
+        return problem(state, text, name, **more)
+
+    def pulled(closed=False):
+        return no("Check the files on it: it was closed, but it is not confirmed that everything is written." if changed and closed else
+                  "Check the files on it: the last changes may be missing." if changed else
+                  "It was open read only: no changes are missing." if opened else
+                  "Nothing on it was open.", "Pulled out too early", gone=True)
+
+    def stopped(r, step):
+        """A step that did not say yes: say what is known."""
+        if r.returncode == LATE:
+            note.add("unknown")
+            return no(f"{AGAIN}: {step} is not finished after {PATIENCE // 60} minutes.", "Not confirmed")
+        if not now(d):
+            return pulled(step == "switching it off")
+        if denied(r):
+            return no(f"Eject it again and give the administrator password: {step} needs it.")
+        if step == "locking it":
+            return no(f"Eject it again: {step} failed ({reason(r)[:60]}).")
+        note.add("failed")
+        return no(f"Check the files on it: {step} failed ({reason(r)[:60]}).")
+
+    progress("Writing the rest and closing it…")
+    for part in parts(disk):
+        for where in mounts_of(part):
+            if not now(d):
+                return pulled()
+            r = udisks("unmount", address(part, disk))          # writes the rest first
+            if r.returncode and "Error.NotMounted" not in r.stderr:     # not mounted any more: looked at again below
+                if IN_USE.search(r.stderr) and now(d):
+                    return no(f"Close {users_of(where) or 'what uses it'} and eject it again: still in use.")
+                return stopped(r, "writing the rest")
+    disk = now(d)
+    for part in parts(disk) if disk else ():
+        if part.get("fstype") == "crypto_LUKS" and part.get("children"):
+            if not now(d):
+                return pulled()
+            r = udisks("lock", address(part, disk))
             if r.returncode:
-                if "busy" in r.stderr:
-                    users = sorted(set(re.sub(r"^c", "", line) for line in
-                                       run("lsof", "-w", "-Fc", "+f", "--", x["mount"]).stdout.splitlines() if line.startswith("c")))
-                    r = subprocess.CompletedProcess([], 1, "", "Still in use" + (" by " + ", ".join(users) if users else "") + ". Close it and try again.")
-                return problem(f"{d['name']} was not ejected", r)
-        if x["type"] and x["fs"] != x["path"]:
-            run("udisksctl", "lock", "-b", x["path"], "--no-user-interaction")
-    # Switches the port off. SD card readers can't; unmounted is enough then.
-    run("udisksctl", "power-off", "-b", d["disk"], "--no-user-interaction")
-    notify(f"{d['name']} can be removed", "Everything is written.", "media-eject")
-    return 0
+                if IN_USE.search(r.stderr) and now(d):
+                    return no("Close what uses it and eject it again: it could not be locked.")
+                return stopped(r, "locking it")
+
+    def still_open(disk):
+        return any(mounts_of(p) or (p.get("fstype") == "crypto_LUKS" and p.get("children")) for p in parts(disk))
+
+    disk = now(d)
+    if not disk:
+        return pulled()                                         # the kernel says yes to closing a disk that is gone
+    if still_open(disk):
+        return no("Eject it again: something opened it meanwhile.")
+    note.add("closed")
+
+    def done(off):
+        """Every step said yes now. What went wrong before is not undone by that."""
+        if not off:
+            note.drop("closed")                                 # it stays: pulling it out while open is worth a warning again
+        if note.words & {"failed", "unknown"}:
+            return no("Check the files on it: " + ("an earlier write failed." if "failed" in note.words else
+                                                   "how an earlier eject ended is not known."),
+                      "Closed and switched off" if off else "Closed", off=off)
+        return success(name, off=off)
+
+    if not by_number(disk.get("disk-seq")):                     # by its name alone another stick could be hit, or meant
+        return no("Remove it only when its light has stopped blinking. It is closed, but not switched off: udev has no unique name for it.",
+                  "Not confirmed")
+    progress("Switching it off…")
+    r = udisks("power-off", address(disk, disk))
+    if r.returncode == 0:
+        return done(True)
+    note.drop("closed")
+    disk = now(d) if r.returncode != LATE else None
+    if disk and STAYS_ON.match(r.stderr.strip()) and not still_open(disk):     # SD card readers
+        return done(False)
+    if disk and "part of the same device" in r.stderr:
+        other = re.search(r"/dev/\S+", r.stderr)
+        return no(f"Eject the other disk in the same reader or case first{f' ({other[0]})' if other else ''}, then this one again. "
+                  "This one is closed.", "Not confirmed")
+    if disk and IN_USE.search(r.stderr):
+        return no("Close the program or volume group that uses the whole disk, then eject it again.")
+    if disk and re.search(r": Error (syncing|closing) /", r.stderr):
+        return stopped(r, "writing the last data")
+    if disk and not denied(r):
+        note.add("unknown")
+        return no(f"{AGAIN}. It is closed, but switching it off failed ({reason(r)[:60]}).", "Not confirmed")
+    return stopped(r, "switching it off")
 
 
 def actions_for(d):
@@ -222,14 +569,123 @@ def actions_for(d):
     return [("open", "Open"), ("view", "Read only"), ("eject", "Eject")]
 
 
-def do(action, path):
-    return {"open": lambda: do_open(path), "view": lambda: do_open(path, True), "unlock": lambda: do_unlock(path),
-            "eject": lambda: do_eject(path), "phone": lambda: launch("dolphin", path)}[action]()
+def do(action, key):
+    """One action on a storage device (its key), or "phone" (an address)."""
+    if action == "phone":
+        launch("dolphin", key)
+        return 0
+    try:
+        d = storage().get(key)
+        if not d:
+            return problem("Not done", GONE)
+        if action == "unlock" and not PANEL:                    # only asks; opening comes back here
+            return do_unlock(key)
+        with alone(d) as note:
+            if not note:
+                return problem("Not done", "Wait: something else is still being done with this disk.")
+            if action == "eject":
+                try:
+                    end = do_eject(d, note)
+                except NoAnswer:
+                    note.add("unknown")
+                    note.drop("closed")
+                    return problem("Not confirmed", f"{AGAIN}: the list of devices could not be read.", d["name"])
+                except Stopped:
+                    note.add("unknown")
+                    note.drop("closed")
+                    raise
+                note.drop("busy")
+                return end
+            note.drop("closed")
+            return do_unlock(key, note) if action == "unlock" else do_open(key, note, action == "view")
+    except NoAnswer:
+        return problem("Not done", "Try again: the list of devices could not be read.")
+    except NoNotes as e:
+        return problem("Not finished", f"No place to remember what is done with the disk: {e}")
+
+
+# ---- For the panel (config/quickshell/apps/Devices) --------------------------------
+def panel(*call):
+    """Ask Quickshell to show its panel. Only its own "ok" counts: qs ends
+    with 0 also when there is no such panel."""
+    return run("qs", "ipc", "call", "devices", *call, timeout=2).stdout.strip() == "ok"
+
+
+def listing(found=None):
+    """Everything the panel shows."""
+    if found is None:
+        found = storage(FIELDS + SPACE)
+    out = []
+    for d in found.values():
+        top, show = d["top"], d["show"]
+        same = [x["id"] for x in found.values() if x["disk"] == d["disk"]]
+        kind = ("card" if re.match(r"mmcblk", top["name"]) or re.search(r"\b(SD|MMC|Card)\b", top.get("model") or "", re.I)
+                else "stick" if top.get("rm") else "disk")
+        use = re.fullmatch(r"(\d+)%", show.get("fsuse%") or "")
+        out.append({"id": d["id"], "disk": d["disk"], "name": d["name"], "size": d["size"], "type": d["type"],
+                    "kind": kind, "encrypted": d["node"].get("fstype") == "crypto_LUKS", "part": same.index(d["id"]) + 1, "parts": len(same),
+                    "disks": sum(x["path"] == d["path"] for x in found.values()),        # one volume on several disks
+                    "state": "locked" if d["locked"] else "blank" if not d["fs"] else "open" if d["mount"] else "closed",
+                    "readonly": d["readonly"],
+                    "used": show.get("fsused") if d["mount"] else None, "space": show.get("fssize") if d["mount"] else None,
+                    "percent": int(use[1]) if use and d["mount"] else None,
+                    "actions": [{"do": a, "label": label} for a, label in actions_for(d)]})
+    for ident, u in usb_devices().items():
+        if u["phone"]:
+            out.append({"id": "usb:" + ident, "disk": "", "name": u["name"], "size": "", "type": None, "kind": "phone" if u["mtp"] else "camera",
+                        "encrypted": False, "part": 1, "parts": 1, "disks": 1, "state": "phone", "readonly": False, "used": None, "space": None,
+                        "percent": None, "actions": [{"do": "phone", "label": "Show files"}]})
+    return out
+
+
+def follow():
+    """The list, and again after every change, until the panel closes. With it:
+    what was pulled out while open since the last one."""
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    seen, last = Seen(), None
+    with contextlib.closing(changes(250, sys.stdout.fileno())) as events:
+        for _ in events:
+            try:
+                _, _, pulled = seen.update(storage(FIELDS + SPACE))
+                now_there = listing(seen.disks)
+            except NoAnswer:
+                continue
+            if pulled or now_there != last:
+                print(json.dumps({"devices": now_there, "pulled": {d["id"]: d["readonly"] for d in pulled}}), flush=True)
+            last = now_there
+    return 1
+
+
+def do_listed(action, ident):
+    """`do`: only something that is in the list now, and only what the list offers for it."""
+    global PANEL, LISTENER
+    PANEL, entry = True, None
+
+    def stop(*_):
+        raise Stopped
+    signal.signal(signal.SIGTERM, stop)                         # Quickshell ends or restarts
+    try:
+        entry = next((e for e in listing() if e["id"] == ident), None)
+        if not entry:
+            return problem("Not done", GONE)
+        if action not in [a["do"] for a in entry["actions"]]:
+            return problem("Not done", "Look at it and try again: it changed meanwhile.")
+        if action == "phone":
+            do(action, "mtp:/" if entry["kind"] == "phone" else "camera:/")
+            tell(ok=True, title="", text="", opened=True)
+            return 0
+        return do(action, ident)
+    except NoAnswer:
+        return problem("Not done", "Try again: the list of devices could not be read.")
+    except Stopped:
+        LISTENER = False
+        return problem("Not confirmed", (AGAIN if action == "eject" else "Try again") + ": it was interrupted.", entry["name"] if entry else "Device")
 
 
 # ---- Menu ----------------------------------------------------------------------------
 def pick(prompt, rows):
     """Index of the chosen row, None when cancelled."""
+    prompt = "󰕓  " + prompt                                     # never an option: a device can be named "--help"
     p = subprocess.run(["rofi", "-config", MENU, "-dmenu", "-no-custom", "-format", "i", "-p", prompt, "-l", str(len(rows))],
                        input="\n".join(rows), capture_output=True, text=True)
     return int(p.stdout) if p.returncode == 0 and p.stdout.strip().isdigit() else None
@@ -240,7 +696,9 @@ def state(d):
 
 
 def do_menu():
-    entries = [(f"󰕓  {d['name']}   {d['size']}, {state(d)}", d["name"], [(a, d["path"], label) for a, label in actions_for(d)])
+    if panel("toggle"):
+        return 0
+    entries = [(f"󰕓  {d['name']}   {d['size']}, {state(d)}", d["name"], [(a, d["id"], label) for a, label in actions_for(d)])
                for d in storage().values()]
     entries += [(f"󰄜  {u['name']}", u["name"], [("phone", "mtp:/" if u["mtp"] else "camera:/", "Show files")])
                 for u in usb_devices().values() if u["phone"]]
@@ -256,9 +714,85 @@ def do_menu():
 
 
 # ---- The service ----------------------------------------------------------------------
+def changes(calm, reader=None):
+    """Waits without polling. Goes on at the start and when it is quiet again
+    after a change (for `calm` ms: one stick = many events). Ends with udevadm,
+    or when nobody reads our output (`reader`) any more."""
+    events = subprocess.Popen(["udevadm", "monitor", "--udev", "--subsystem-match=block", "--subsystem-match=usb"],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    try:
+        with open("/proc/self/mounts", "rb") as mounts:
+            poll = select.poll()
+            poll.register(events.stdout, select.POLLIN)
+            poll.register(mounts, select.POLLERR | select.POLLPRI)
+            if reader is not None:
+                poll.register(reader, 0)                        # 0: only "closed" is told
+            yield
+            waiting = False
+            while True:
+                ready = poll.poll(calm if waiting else None)
+                if not ready:
+                    waiting = False
+                    yield
+                for fd, _ in ready:
+                    if fd == reader:
+                        return
+                    if fd == events.stdout.fileno():
+                        if not os.read(fd, 65536):
+                            return
+                    else:
+                        mounts.seek(0)
+                        mounts.read()
+                    waiting = True
+    finally:
+        events.terminate()
+        events.wait()
+
+
+def mounted_now():
+    with open("/proc/self/mounts", "rb") as f:
+        return {re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), line.split()[1]).decode(errors="replace") for line in f}
+
+
+class Seen:
+    """The disks as they were last, to tell "closed, then removed" from "pulled out while open"."""
+    def __init__(self):
+        self.disks, self.shut, self.open_at, self.lock = {}, set(), {}, threading.Lock()
+        threading.Thread(target=self.look, daemon=True).start()
+
+    def look(self):
+        """Notes at once what is unmounted while it is still there. On its own:
+        an ejected stick can be gone before the next list is even read."""
+        with open("/proc/self/mounts", "rb") as mounts:
+            poll = select.poll()
+            poll.register(mounts, select.POLLERR | select.POLLPRI)
+            while True:
+                poll.poll()                                     # sleeps until something is mounted or unmounted
+                mounts.seek(0)
+                mounts.read()
+                with self.lock:
+                    mounted = mounted_now()
+                    self.shut -= {key for key in self.shut if self.disks[key]["mount"] in mounted}      # opened again
+                    self.shut |= {key for key, d in self.disks.items()
+                                  if d["mount"] and d["mount"] not in mounted and os.path.exists(d["path"])}
+
+    def update(self, disks):
+        """([gone], [new], [of the gone ones: pulled out while open])"""
+        with self.lock:
+            looked, mounted = time.time(), mounted_now()
+            self.shut = {key for key in self.shut if (disks.get(key) or self.disks[key])["mount"] not in mounted}
+            gone = [d for key, d in self.disks.items() if key not in disks]
+            new = [d for key, d in disks.items() if key not in self.disks]
+            pulled = [d for d in gone if d["mount"] and d["id"] not in self.shut and not closed_by_us(d["top"], self.open_at.get(d["id"], 0))]
+            self.disks = disks
+            self.shut &= disks.keys()
+            self.open_at = {key: looked if d["mount"] in mounted else self.open_at.get(key, 0) for key, d in disks.items()}
+        return gone, new, pulled
+
+
 class Watch:
     def __init__(self):
-        self.disks, self.usb, self.notes, self.lock = {}, {}, {}, threading.Lock()
+        self.seen, self.usb, self.notes, self.lock = Seen(), {}, {}, threading.Lock()
 
     def ask(self, key, title, body, icon, actions, path):
         """One notification in the background: the watching goes on meanwhile."""
@@ -279,11 +813,11 @@ class Watch:
 
     def new_disk(self, d):
         if not d["fs"]:
-            self.ask(d["path"], d["name"], f"{d['size']}, empty or in a format that can't be read here", "dialog-warning",
-                     actions_for(d), d["path"])
+            self.ask(d["id"], d["name"], f"{d['size']}, empty or in a format that can't be read here", "dialog-warning",
+                     actions_for(d), d["id"])
         elif not d["mount"]:
             body = f"{d['size']}, {'encrypted' if d['locked'] else d['type']}"
-            self.ask(d["path"], d["name"], body, "drive-removable-media-usb", actions_for(d), d["path"])
+            self.ask(d["id"], d["name"], body, "drive-removable-media-usb", actions_for(d), d["id"])
 
     def new_usb(self, key, u):
         if u["phone"]:
@@ -296,45 +830,35 @@ class Watch:
             notify(f"{u['kind']} connected", body, u["icon"])
 
     def update(self, first=False):
-        disks, usb = storage(), usb_devices()
-        for path in self.disks.keys() - disks.keys():
-            self.forget(path)
-            if self.disks[path]["mount"]:
-                notify(f"{self.disks[path]['name']} was pulled out while open",
-                       "The last changes may be missing on it. Next time eject it first (SUPER+CTRL+D).", "dialog-warning", urgency="critical")
-        for path in disks.keys() - self.disks.keys():
-            print(f"new: {path} {disks[path]['type']} {disks[path]['size']}", flush=True)
-            self.new_disk(disks[path])
+        usb = usb_devices()
+        try:
+            gone, new, pulled = self.seen.update(storage())
+        except NoAnswer:
+            return                                              # not known is not gone; the next change looks again
+        for d in gone:
+            self.forget(d["id"])
+        for d in pulled:
+            notify(f"{d['name']} was pulled out while open",
+                   ("It was open read only, so no changes are missing." if d["readonly"] else "The last changes may be missing on it.") +
+                   " Next time eject it first (SUPER+CTRL+D).", "dialog-warning", urgency="normal" if d["readonly"] else "critical")
+        for d in new:
+            print(f"new: {d['path']} {d['type']} {d['size']}", flush=True)
+            self.new_disk(d)
         for key in self.usb.keys() - usb.keys():
             self.forget(key)
         for key in usb.keys() - self.usb.keys():
             if not first:                                       # at login: only disks, not the built-in camera
                 print(f"new: {usb[key]['kind']} {usb[key]['name']}", flush=True)
                 self.new_usb(key, usb[key])
-        self.disks, self.usb = disks, usb
+        self.usb = usb
 
     def run(self):
-        events = subprocess.Popen(["udevadm", "monitor", "--udev", "--subsystem-match=block", "--subsystem-match=usb"],
-                                  stdout=subprocess.PIPE)
-        mounts = open("/proc/self/mounts")                      # tells when something was mounted or unmounted
-        poll = select.poll()
-        poll.register(events.stdout, select.POLLIN)
-        poll.register(mounts, select.POLLERR | select.POLLPRI)
-        self.update(first=True)
-        waiting = False
-        while True:
-            ready = poll.poll(700 if waiting else None)         # wait until it is quiet: one stick = many events
-            if not ready:
-                waiting = False
-                self.update()
-            for fd, what in ready:
-                if fd == events.stdout.fileno():
-                    if not os.read(fd, 65536):
-                        return 1                                # udevadm ended: systemd starts us again
-                else:
-                    mounts.seek(0)
-                    mounts.read()
-                waiting = True
+        first = True
+        with contextlib.closing(changes(700)) as events:
+            for _ in events:
+                self.update(first)
+                first = False
+        return 1                                                # udevadm ended: systemd starts us again
 
 
 def main(args):
@@ -343,6 +867,13 @@ def main(args):
         return Watch().run()
     if what == "menu":
         return do_menu()
+    if what == "follow":
+        return follow()
+    if what == "do" and len(rest) == 2:
+        return do_listed(*rest)
+    if what == "list" and rest == ["--json"]:
+        print(json.dumps(listing()))
+        return 0
     if what == "list":
         for d in storage().values():
             print(f"{d['path']}  {d['name']}  {d['size']}  {d['type'] or '-'}  {d['mount'] or state(d)}")
@@ -350,7 +881,9 @@ def main(args):
             print(f"usb  {u['kind']}: {u['name']}")
         return 0
     if what in ("open", "view", "unlock", "eject") and len(rest) == 1 and rest[0].startswith("/dev/"):
-        return do(what, rest[0])
+        # The path is looked up once; from here on it is this very device.
+        key = next((d["id"] for d in storage().values() if d["path"] == rest[0]), None)
+        return do(what, key) if key else problem("Not done", GONE)
     print(__doc__, file=sys.stderr)
     return 1
 
@@ -358,5 +891,7 @@ def main(args):
 if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
+    except NoAnswer:
+        sys.exit("devicectl: lsblk gives no list of devices")
     except KeyboardInterrupt:
         sys.exit(0)

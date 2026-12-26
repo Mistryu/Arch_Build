@@ -487,6 +487,21 @@ Tested by command with simulated devices, and reading a real stick. By hand:
 - [ ] USB keyboard, mouse, headset: a notice that says what it is.
 - [ ] SD card, USB hub, dock: nothing announced twice; after sleep no new notes.
 
+The panel (SUPER+CTRL+D), tested with a simulated udisks2:
+
+- [ ] Plug in and pull out while it is open: the list follows within a second.
+- [ ] Eject right after copying a big file: "Writing the rest", then "Safe to
+      remove", the light goes off, and no "pulled out" warning comes.
+- [ ] Eject while a terminal is in a folder of the stick: "Not ejected. Close ...".
+- [ ] Encrypted stick: a wrong passphrase asks again, the right one opens it;
+      after ejecting and plugging in it is locked again.
+- [ ] SD card: after ejecting it stays in the list, "Safe to remove".
+- [ ] Pull a stick out while "Writing the rest" is shown: "Pulled out too
+      early", never "Safe to remove".
+- [ ] `ls /dev/disk/by-diskseq/` lists the plugged-in stick and its partitions
+      (without that link an eject ends with "not confirmed").
+- [ ] A disk mounted with sudo: Eject closes the panel and asks for the password.
+
 ## Touch mode (modules/touch)
 
 Tested by command: the state changes, the way back (every start key, too

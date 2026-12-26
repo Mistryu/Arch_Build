@@ -537,7 +537,7 @@ Scope {
                             : card.beside ? "Enter copy    Del delete    Alt+P pin    Alt+Del clear all    ↓ ↑  Ctrl+j k"
                             : "Enter copy    Del delete    Alt+P pin    Alt+Del clear all"
                         textFormat: Text.PlainText
-                        color: root.note ? Theme.orange : Theme.muted
+                        color: root.note ? Theme.orange : Theme.darkForeground
                         font.family: Theme.font; font.pixelSize: 11
                     }
                     // For the mouse and a finger.

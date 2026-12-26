@@ -89,7 +89,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+I | Next keyboard layout (US ↔ PL) |
 | SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
 | SUPER+CTRL+V | Clipboard history; again: close |
-| SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (j k choose, Enter / l apply, Esc / h / q cancel) |
+| SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (see Devices); again: close |
 | SUPER+M | Media: what plays (Spotify, browser, mpv ...), Spotify's playlists, queue, devices (also: click the clock) |
 | SUPER+CTRL+M | System panel: CPU, memory, network, Bluetooth, battery, storage (opens the page shown last) |
 | SUPER+CTRL+T | Touch mode on / off (see Touch mode) |
@@ -192,6 +192,16 @@ New windows open to the right / below (`force_split = 2`).
 | f | Storage: file manager |
 | b | btop |
 | Esc / q | Close |
+
+### Devices (SUPER+CTRL+D, inside the panel)
+| Key | Action |
+|---|---|
+| j / k (↓ ↑), g / G | Choose a device, first / last |
+| h / l (← →, Tab), Enter / Space | Choose one of its buttons, press it |
+| o / r / e / u | Open (show files) / open read only / eject / unlock |
+| passphrase | Enter unlock, Tab show it, Esc back |
+| Esc / q / click outside | Close (an eject goes on; its result comes as a notification) |
+| Without Quickshell (rofi) | j / k choose, Enter / l apply, Esc / h / q cancel |
 
 ### Settings (SUPER+CTRL+S, inside the window)
 | Key | Action |

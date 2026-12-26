@@ -20,6 +20,7 @@ import qs.apps.Osd
 import qs.apps.PowerMenu
 import qs.apps.Clipboard
 import qs.apps.Calculator
+import qs.apps.Devices
 
 ShellRoot {
     Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
@@ -37,6 +38,7 @@ ShellRoot {
     Projector {}      // second screen: laptop only / extend / mirror / external (SUPER+SHIFT+P)
     System { id: systemApp }   // CPU, memory, network, battery, storage (their bar items, SUPER+CTRL+M)
     Touch {}          // touch mode's dock and swipes (SUPER+CTRL+T, modules/touch)
+    Devices {}        // USB sticks, disks, SD cards, phones: open, eject, unlock (SUPER+CTRL+D)
     Overview {}       // every workspace with its windows (SUPER+E)
     Osd {}            // popup at the right edge: volume, mic, output, brightness (modules/media-keys)
     // The bar, when chosen instead of Waybar (`settingsctl bar quickshell`);

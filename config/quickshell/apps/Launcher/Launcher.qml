@@ -384,7 +384,7 @@ Scope {
                         anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
                         text: root.inside ? "Enter open    Esc back" : "=  calculate    @  windows    >  actions    #  clipboard    ↓ ↑  Ctrl+j k"
-                        color: Theme.muted
+                        color: Theme.darkForeground
                         font.family: Theme.font; font.pixelSize: 11
                     }
                 }

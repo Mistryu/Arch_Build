@@ -7,7 +7,8 @@
 // ---- What may reach qalc ----
 // qalc has functions that run programs, read and write files, and others that build
 // such a call from pieces of text. So: only the functions named here, and no text.
-// What gets past this still meets the closed box (`box` below).
+// A harmless function written without brackets can still get through ("latex 5");
+// nothing here is the last barrier: that is the closed box (`box` below).
 // The launcher script reads this line too (rofi fallback): keep it one line.
 var FUNCTIONS = "sqrt cbrt root abs sgn exp ln log log2 log10 lg lb sin cos tan cot sec csc asin acos atan atan2 arcsin arccos arctan arccot sinh cosh tanh asinh acosh atanh round floor ceil trunc int frac min max mean average median sum total product factorial binomial perm gcd lcm mod rem div hypot pow solve isprime days"
 const allowed = FUNCTIONS.split(" ")
