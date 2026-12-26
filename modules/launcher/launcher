@@ -3,7 +3,7 @@
 # module (see README.md next to this file).
 #
 #   launcher               app launcher (SUPER+SPACE), again: close
-#   launcher calc [expr]   calculator: Enter copies the result (SUPER+CTRL+C)
+#   launcher calc [expr]   calculator, again: close (SUPER+CTRL+C)
 #   launcher windows [t]   window switcher, all workspaces (SUPER+CTRL+W)
 #   launcher clipboard [t] clipboard history (same as SUPER+CTRL+V)
 #   launcher actions [t]   system actions: lock, settings, themes, ...
@@ -22,6 +22,14 @@ bin="$HOME/.local/bin"
 
 # The Quickshell app; false when it is not there.
 panel() { timeout 2 qs ipc call launcher "$@" >/dev/null 2>&1; }
+# The calculator is its own app; the key pressed again closes it. It answers
+# "ok": the exit code of `qs ipc call` is 0 even without such an app. The time
+# goes with it: a Quickshell that was busy and wakes up later must not open the
+# calculator beside the rofi one.
+calculator() {
+    local until=$(( $(date +%s%3N) + 1700 ))
+    [[ $(timeout 2 qs ipc call calculator summon "$until" "$1" 2>/dev/null) == ok ]]
+}
 
 # --- App launcher ----------------------------------------------------------
 apps() {
@@ -53,13 +61,52 @@ run() {
 }
 
 # --- Calculator (rofi-calc + libqalculate) ----------------------------------
-# Type a sum ("2+2", "15% of 80", "5 km in miles", "sqrt(2)"). Enter copies
-# the result to the clipboard (wl-copy). Results never leave the computer
-# (currency rates are the one exception: qalc may refresh them on its own).
+# Only the fallback of the Quickshell calculator (config/quickshell/apps/
+# Calculator): simpler, but with the same two barriers. Type a sum ("2+2",
+# "15% of 80", "5 km in miles", "1,5*2"), Enter copies the result and closes.
+# rofi-calc copies through a shell command, so qalc_offline lets no quote out.
+# Its Enter would only add to a list and Ctrl+Enter copy: swapped here.
 calc() {
-    exec rofi -show calc -modi calc -no-show-match -no-sort -filter "${1:-}" \
-        -calc-command "echo -n '{result}' | wl-copy" \
-        -theme-str 'entry { placeholder: "Calculate, Enter copies the result"; } listview { lines: 6; }'
+    exec rofi -show calc -modi calc -qalc-binary "$self" -no-history -no-show-match -no-sort \
+        -run-command "{cmd}" -filter "${1:-}" \
+        -kb-accept-entry "Control+Return" -kb-accept-custom "Return,KP_Enter" \
+        -calc-command "printf %s '{result}' | wl-copy" \
+        -theme-str 'entry { placeholder: "Calculate, Enter copies the result"; } listview { enabled: false; }'
+}
+
+# What rofi-calc runs as its qalc: -s "update_exchange_rates 1days" [+u8] SUM.
+# No download of new rates (they come only with `qalc -e 1`), only the functions
+# of common/qalc.js, and the same closed box as there: no files, no network.
+no() { printf 'error: %s\n' "$1"; exit 1; }
+qalc_offline() {
+    local sum=${!#} known name home=/home/.local/share/qalculate out code=0
+    known=" $(sed -n 's/^var FUNCTIONS = "\([a-z0-9 ]*\)"$/\1/p' "$(dirname "$self")/../../config/quickshell/common/qalc.js") "
+    (( ${#sum} <= 200 )) || no "too long"
+    sum=$(sed -E 's/^[ =]+//; s/[ =]+$//' <<<"$sum")
+    [[ $sum =~ [^][:alnum:][:space:].,+*/^%\(\)\!\<\>=€£¥\$°²³×÷√π\;-] || $sum == *[][_]* ]] && no "a sign that does not belong here"
+    [[ ${sum,,} =~ command|plot|load|save|export|include|exrates|concat|char|function|expression|register|replace|title|string ]] && no "not possible here"
+    while read -r name; do
+        [[ -z $name || $name =~ ^(to|in|of|and|or|mod|pi|e|x)$ || $known == *" $name "* ]] || no "unknown function $name"
+    done < <(grep -oP '[\p{L}][\p{L}\p{N}]*(?=\s*\()' <<<"$sum")
+    if [[ $sum == *,* ]]; then                       # one decimal comma per number
+        [[ $sum =~ [0-9],[0-9]+[.,][0-9] || $sum =~ [.][0-9]+,[0-9] ]] && no "unclear number"
+        [[ $sum =~ [a-z][0-9]*\ *\([^\)]*[0-9],[0-9] ]] && no "write 1.5, and a semicolon between values"
+        sum=$(sed -E 's/([0-9]),([0-9])/\1.\2/g' <<<"$sum")
+    fi
+    [[ $sum =~ [0-9]{4}-[0-9]{2}-[0-9]{2} || $sum =~ %\ *\^|\^[-+0-9.]+\ *% ]] && no "write it without this date or percent"
+    sum=$(sed -E 's/([0-9.]+) *% *(of|z) +/(\1\/100)*/g; s/^(.*[^ ]) +(in|to) +/\1 to /; / to (hex|bin|oct|dec|fraction|base|factors|percent|roman|sci|time)/! s/^(.*) to ([^-])/\1 to -\2/' <<<"$sum")
+    out=$(prlimit --core=0 --cpu=2 --as=700000000 timeout 2 \
+        bwrap --unshare-all --die-with-parent --new-session --clearenv \
+        --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib /lib64 --symlink usr/bin /bin \
+        --ro-bind-try /etc/localtime /etc/localtime --dev /dev --proc /proc --tmpfs /tmp --tmpfs /home \
+        --ro-bind-try "${XDG_DATA_HOME:-$HOME/.local/share}/qalculate" "$home" \
+        --setenv HOME /home --setenv PATH /usr/bin --setenv LC_ALL C.UTF-8 \
+        qalc --defaults -s "update_exchange_rates 0" -s "limimpl on" -s "curconv off" -- "$sum" </dev/null 2>/dev/null) || code=$?
+    [[ -n $out && $code -le 1 ]] || no "no answer (too long to work out, or bubblewrap is missing)"
+    [[ $out == *error:* || $out == *"Division by zero"* ]] && no "$(grep -m1 -E 'error:|Division' <<<"$out" | tr -cd '[:alnum:] .')"
+    # Into a shell command between two quotes: nothing that could end them.
+    # Plain signs: rofi-calc cuts "≈ €8.79" in the middle of a letter.
+    grep -v '^warning:' <<<"$out" | sed 's/\$/USD /g; s/€/EUR /g; s/£/GBP /g; s/−/-/g; s/≈/=/g' | tr -d "'\"\\\\\`"
 }
 
 # --- Window switcher ---------------------------------------------------------
@@ -138,7 +185,8 @@ hidden() {
 case "${1:-}" in
     "")        panel toggle || apps ;;
     run)       shift; run "$@" ;;
-    calc)      panel open "=${2:-}" || calc "${2:-}" ;;
+    calc)      calculator "${2:-}" || calc "${2:-}" ;;
+    -s)        qalc_offline "$@" ;;
     windows)   panel open "@${2:-}" || windows "${2:-}" ;;
     clipboard) exec "$bin/clipboard-menu" filter "${2:-}" ;;
     actions)   panel open ">${2:-}" || actions "${2:-}" ;;

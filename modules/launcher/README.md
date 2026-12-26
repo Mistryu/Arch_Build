@@ -14,7 +14,7 @@ Look and the menu keys (Ctrl+j / Ctrl+k, arrows) are in `config/rofi/`.
 
 ## Packages
 
-`rofi` (already there), `rofi-calc` + `libqalculate` (calculator); all official repos, in
+`rofi` (already there), `rofi-calc` + `libqalculate` + `bubblewrap` (calculator); all official repos, in
 `packages.txt` (`@stage base`). `jq` reads the window list.
 
 ## Keys and prefixes
@@ -22,7 +22,7 @@ Look and the menu keys (Ctrl+j / Ctrl+k, arrows) are in `config/rofi/`.
 | Keys | Command | What |
 |---|---|---|
 | SUPER+SPACE | `launcher` | App launcher |
-| SUPER+CTRL+C | `launcher calc` | Calculator: Enter copies the result |
+| SUPER+CTRL+C | `launcher calc` | Calculator (`config/quickshell/apps/Calculator`; rofi-calc without Quickshell) |
 | SUPER+CTRL+W | `launcher windows` | Every window on every workspace, with icons; Enter goes there |
 | | `launcher actions` | Lock, power menu, settings, themes, wallpaper, ... |
 
@@ -53,11 +53,12 @@ what else an app can do, such as a private window; Esc closes.
 ## Notes
 
 - **Calculator:** qalc (libqalculate) understands units, percentages and
-  currencies; nothing you type is sent anywhere (it may refresh exchange rates
-  itself).
-  qalc can also run programs and read files, so the launcher allows only known
-  functions and runs it in a closed box (bubblewrap): no home folder, no network.
-  The rofi fallback does not have this yet: don't paste sums from strangers there.
+  currencies; nothing you type is sent anywhere and exchange rates are not
+  downloaded by itself (rofi-calc would, every day: `launcher` prevents it).
+  What it can do and its limits: config/quickshell/README.md, "Calculator".
+  qalc can also run programs and read files, so only known functions pass and it
+  runs in a closed box (bubblewrap), in the rofi fallback too. That one is simpler:
+  no quotes, times or dates, one decimal comma per number, and it keeps no history.
 - **Window switcher:** built from `hyprctl clients` (rofi's own window mode
   is for X11). Focusing a window on another workspace switches to it.
 - **Actions:** the list is fixed in the script (`actions`); add a line

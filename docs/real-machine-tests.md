@@ -616,7 +616,10 @@ LOOK of every page needs one pass by eye):
 - [ ] **Launcher prefixes:** SUPER+SPACE, type `=2+2` Enter: the calculator opens
       with 4 (Enter copies). Same for `:smile`, `@kitty`, `#`, `>lock`.
       A normal app search still launches apps as before.
-- [ ] **Calculator** (SUPER+CTRL+C): `15% of 80` = 12; Enter, then paste.
+- [ ] **Calculator** (SUPER+CTRL+C): `15% of 80` = 12; Enter, then paste. `1,5+1` = 2.5.
+      The key again closes it; the history is still there the next time.
+- [ ] Calculator in touch mode: the number buttons with a finger; no on-screen
+      keyboard until the field is tapped, then the buttons make room for it.
 - [ ] **Window switcher** (SUPER+CTRL+W): lists windows of other workspaces with
       icons; Enter jumps there. Also windows in the scratchpad.
 - [ ] Recording with OBS: the bar's privacy indicator (screen share) shows while it records.

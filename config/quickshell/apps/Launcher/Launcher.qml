@@ -29,7 +29,7 @@ Scope {
 
     function show(t) { inside = null; text = t || ""; index = 0; open = true; readWindows.running = true; readActions.running = true; readHidden.running = true }
     function hide() { open = false; inside = null; text = "" }
-    onTextChanged: { index = 0; inside = null; sum() }
+    onTextChanged: { index = 0; inside = null }
 
     // ---- What there is to find ----
     readonly property var apps: DesktopEntries.applications.values.filter(e => !e.noDisplay && !hidden.includes(e.id)).map(e => ({
@@ -70,50 +70,12 @@ Scope {
         }
     }
 
-    // ---- Calculator (qalc; nothing leaves the computer) ----
-    // qalc has functions that run programs and read files. It gets a box without
-    // the home folder, network or desktop (bubblewrap); only its own settings and
-    // exchange rates are in it, read-only. No bubblewrap = no result.
-    readonly property var box: {
-        const home = Quickshell.env("HOME")
-        const conf = (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config") + "/qalculate"
-        const data = (Quickshell.env("XDG_DATA_HOME") || home + "/.local/share") + "/qalculate"
-        return ["timeout", "2", "bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
-            "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64", "--symlink", "usr/bin", "/bin",
-            "--ro-bind-try", "/etc/localtime", "/etc/localtime", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/home",
-            "--ro-bind-try", conf, "/home/.config/qalculate", "--ro-bind-try", data, "/home/.local/share/qalculate",
-            "--setenv", "HOME", "/home", "--setenv", "PATH", "/usr/bin", "--setenv", "LANG", Quickshell.env("LANG") || "C.UTF-8"]
-    }
-    property string result: ""
-    property string resultFor: ""
-    function sum() {
-        if (!text.startsWith("=") && !Match.isSum(text)) { result = ""; resultFor = ""; soon.stop(); return }
-        soon.restart()
-    }
-    Timer {
-        id: soon
-        interval: 60
-        onTriggered: {
-            const t = root.text.replace(/^=/, "")
-            if (qalc.running) { restart(); return }
-            if (!t.trim() || !Match.safeSum(t)) { root.result = ""; root.resultFor = ""; return }
-            qalc.asked = root.text
-            qalc.command = root.box.concat(["qalc", "-t", "--", Match.forQalc(t)])
-            qalc.running = true
-        }
-    }
-    Process {
-        id: qalc
-        property string asked: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (qalc.asked !== root.text) return              // typed on meanwhile
-                const lines = text.trim().split("\n")
-                root.result = lines[lines.length - 1]
-                root.resultFor = qalc.asked
-            }
-        }
-    }
+    // ---- Calculator (common/Qalc.qml; nothing leaves the computer) ----
+    readonly property string sumText: text.startsWith("=") ? text.slice(1) : Match.isSum(text) ? text : ""
+    onSumTextChanged: if (sumText.trim()) qalc.ask(sumText); else qalc.stop()
+    Qalc { id: qalc }
+    // Enter before the answer: the copy is still made, for what was typed then.
+    Qalc { id: late; onWaitingChanged: if (!waiting && result !== "") Quickshell.execDetached(["wl-copy", "--", result]) }
 
     // ---- Used how often (only names of apps, kept on this computer) ----
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/launcher"
@@ -163,21 +125,23 @@ Scope {
         return sumRow().concat(best(apps.concat(extra), q), best(windows, q, 50).slice(0, 5))
     }
     function sumRow() {
-        return resultFor === text && result !== "" ? [{ kind: "sum", id: "", name: result, sub: "Enter copies it", glyph: "󰃬" }] : []
+        return qalc.result !== "" && !qalc.waiting ? [{ kind: "sum", id: "", name: (qalc.about ? "≈ " : "") + qalc.result, value: qalc.result, glyph: "󰃬",
+            sub: qalc.note || (qalc.reading ? "read as  " + qalc.reading : "Enter copies it") }]
+            : qalc.waiting && sumText.trim() ? [{ kind: "sum", id: "", name: "…", value: "", sub: "", glyph: "󰃬" }] : []
     }
     onRowsChanged: if (index >= rows.length) index = Math.max(0, rows.length - 1)
 
     function start(r) {
         if (!r) return
         const extraOf = inside
-        const words = query
+        const words = query, typed = sumText
         hide()
         switch (r.kind) {
         case "app":       remember(r.id); Quickshell.execDetached(["uwsm", "app", "--", r.id + ".desktop"]); break
         case "extra":     remember(extraOf.id); Quickshell.execDetached(["uwsm", "app", "--", extraOf.id + ".desktop:" + r.id]); break
         case "window":    Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ window = 'address:" + r.id + "' })"]); break
         case "action":    remember(r.id); Quickshell.execDetached([bin + "launcher", "do", r.id]); break
-        case "sum":       Quickshell.execDetached(["wl-copy", "--", r.name]); break
+        case "sum":       if (r.value) Quickshell.execDetached(["wl-copy", "--", r.value]); else late.ask(typed); break
         case "clipboard": Quickshell.execDetached([bin + "clipboard-menu", "filter", words]); break
         }
     }
@@ -404,7 +368,7 @@ Scope {
                     Text {
                         anchors.centerIn: parent
                         visible: root.rows.length === 0
-                        text: root.mode === "sum" ? (root.query ? "…" : "Type a sum: 15% of 80, 5 km in miles, sqrt(2)") : "Nothing found"
+                        text: root.mode === "sum" ? (root.query ? qalc.problem || "…" : "Type a sum: 15% of 80, 5 km in miles, sqrt(2)") : "Nothing found"
                         color: Theme.muted
                         font.family: Theme.font; font.pixelSize: 13
                     }

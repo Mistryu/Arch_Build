@@ -11,6 +11,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Wallpaper picker + change effect (`apps/Wallpaper/`) | SUPER+CTRL+SPACE (`wallpaper`, which calls `qs ipc call wallpaper toggle`) | the rofi list (`wallpaper menu`, same key); without the effect the wallpaper switches at once |
 | App launcher (`apps/Launcher/`) | SUPER+SPACE, the bar's Arch logo (`launcher`, which calls `qs ipc call launcher toggle`) | the same menus in rofi, same keys (modules/launcher) |
 | Clipboard history (`apps/Clipboard/`) | SUPER+CTRL+V, `#` in the launcher, the quick panel (`clipboard-menu`, which calls `qs ipc call clipboard toggle`) | the rofi list, same key (modules/clipboard) |
+| Calculator (`apps/Calculator/`) | SUPER+CTRL+C (`launcher calc`, which calls `qs ipc call calculator toggle`) | rofi-calc, same key (modules/launcher) |
 | Cheat sheet (`apps/Cheatsheet/`) | SUPER+/ (`qs ipc call cheatsheet toggle`) | read `docs/shortcuts.md` |
 | Quick panel (`apps/QuickPanel/`) | SUPER+A or the sliders icon at the right end of the bar (`qs ipc call quickpanel toggle`) | the bar items: speaker → pavucontrol (when Quickshell is down; normally the settings app's Sound page), network → nm-connection-editor, Bluetooth → blueman, eye / moon / gauge / bell toggles; tool keys |
 | Settings (`apps/Settings/`) | SUPER+CTRL+S, the gear in the quick panel, "Settings" in the launcher (`qs ipc call settings toggle`) | `settingsctl list / get / set` in a terminal (modules/settings), the config files, the existing scripts and keys |
@@ -31,6 +32,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | `shell.qml` | entry point: loads every app |
 | `Theme.qml` | colours of the active theme (`Theme.accent`, ...), from `~/.local/state/theme/current/quickshell.json` (modules/theme); `themectl` tells it to reload on every switch (`qs ipc call theme reload`) |
 | `common/` | pieces shared by several apps: the carousel of slanted cards (`CoverFlow`, `CoverSlot`, `CoverStage`); `ScrollFade` (a list fades at its top / bottom edge where more can be scrolled to: `ScrollFade { target: list; color: <colour behind the list> }`); `Peek` (an app's card as a hover preview from the bar); `Players` (which media player is shown, its icon and window) and `Cover` (its picture, checked first), for the media card and the quick panel |
+| `common/Qalc.qml` + `qalc.js` | a typed calculation answered by qalc, for the calculator and the launcher's `=` (see "Calculator") |
 | `apps/<Name>/` | one folder per app; each has an `IpcHandler` so a Hyprland key can open it |
 | `systemd/quickshell.service` | runs one Quickshell in the background (linked into `~/.config/systemd/user/`, enabled by `install-config.sh`) |
 
@@ -512,6 +514,45 @@ app), DankMaterialShell (MIT; leaving `playerctld` out).
 | `Slider.qml` / `MediaButton.qml` / `colors.js` | building blocks |
 
 IPC `media`: `toggle`, `open`, `close`, `status` (JSON), `press <key>`.
+
+## Calculator
+
+`apps/Calculator/`, with qalc (libqalculate) behind it. Keys: `docs/shortcuts.md`
+("Calculator"). The history holds 50 calculations, only in memory: it is gone when
+Quickshell ends.
+
+`common/qalc.js` turns what is typed into what qalc understands, for the launcher's
+`=` too. A sum that can be read in two ways is asked back or explained under the
+result ("read as ..."), never answered silently:
+
+- **Comma and dot** are both a decimal sign: `1,5+1` = 2.5; `1.234,5` and `1 234,5`
+  are 1234.5. `1,000` and `1.000` are 1, and the line below says so. `1'000` is 1000. In a function with several
+  values, `;` or a comma with a space stands between them; `max(1,5)` is asked back.
+- `15% of 80`, `80+15%` = 92, `100/10%` = 1000; `10%3` is the remainder.
+- `8/2(2+2)` = 16, from left to right. `log` is the natural logarithm in qalc: it
+  says so; `log10` is the other one. Angles are radians without `°`.
+- `12:4` divides; h:mm with two digits (`10:30`, `1h30m`) is a time, which the line
+  below says. `2026-12-24` and `24.12.2026` are days: `2026-12-24 - today`.
+- `20 C + 5 C` is about degrees; `68 °F + 1` asks for the unit.
+- Polish habits: `15% z 80`, `2 mln`, `3 tys`, `tg`, `ctg`, `NWD`, `NWW`, `zł`.
+- Unknown words are an error (qalc alone reads `foo` as femto-byte-byte).
+
+Going on after Enter (and Tab, "ans") uses the number only when it is shown in full,
+otherwise the sum in brackets: `1/3`, then `*3`, is `(1/3)*3` = 1.
+
+**Security:** qalc has functions that run programs and read or write files, and
+others that build such a call from pieces of text. So there are two barriers, both in
+`common/qalc.js`: only the functions in `FUNCTIONS` pass, and no quoted text; and qalc
+runs in a closed box (bubblewrap) without home folder, network and desktop, read-only.
+Without bubblewrap there is no result. What is typed is one argument, never a shell
+command. qalc gets 2 seconds and 700 MB, and stops when you type on or close the window
+(only an Enter still waiting for its result is finished, and copied).
+**Exchange rates** are the ones on this computer, with their date; nothing is
+downloaded by itself. New ones when you want them: `qalc -e 1` (goes online,
+to the European Central Bank).
+
+IPC `calculator`: `toggle`, `open <text>`, `summon <until ms> <text>`, `close`, `type <text>`, `press <key>`,
+`button <label>`, `status` (JSON).
 
 ## Calendar
 

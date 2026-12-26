@@ -19,11 +19,13 @@ import qs.apps.Launcher
 import qs.apps.Osd
 import qs.apps.PowerMenu
 import qs.apps.Clipboard
+import qs.apps.Calculator
 
 ShellRoot {
     Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
     PowerMenu {}      // lock, sleep, log out, reboot, shut down (SUPER+ESCAPE, modules/power-menu)
     Clipboard {}      // clipboard history (SUPER+CTRL+V)
+    Calculator {}     // SUPER+CTRL+C, `launcher calc`
     ThemeMenu {}
     Cheatsheet {}
     QuickPanel {}

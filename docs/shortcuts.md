@@ -23,7 +23,7 @@ keeps its own. Exception: ALT+TAB.
 |---|---|
 | SUPER+RETURN | Terminal (kitty) |
 | SUPER+SPACE | App launcher; again: close. Finds apps, open windows and actions; a sum shows its result. First character: `=` calculator, `@` windows, `#` clipboard, `>` actions (lock, settings, themes...). Keys: see App launcher below |
-| SUPER+CTRL+C | Calculator (Enter copies the result) |
+| SUPER+CTRL+C | Calculator: the result while you type, units and currencies, a history; again: close. Keys: see Calculator below |
 | SUPER+CTRL+W | Window switcher: every window on every workspace |
 | SUPER+SHIFT+B or SUPER+SHIFT+RETURN | Browser (Brave) |
 | SUPER+SHIFT+ALT+B | Browser, private window |
@@ -128,6 +128,20 @@ New windows open to the right / below (`force_split = 2`).
 | Alt+Delete | clear all except pins; asks first (y / n) |
 | Shift+↓ ↑ or Ctrl+Shift+j / k | scroll the preview |
 | Esc | close |
+### Calculator (SUPER+CTRL+C, inside the calculator)
+| Key | Action |
+|---|---|
+| type | `15% of 80`, `1,5+1` (comma or dot), `5 km to miles`, `20 C to F`, `255 to hex`, `sqrt(2)`, `sin(30°)`; between two values `;`: `max(1; 5)` |
+| Enter | Copy the result and keep the calculation in the history; Enter again: close |
+| + - * / ^ straight after Enter | Go on with the result (or with the sum in brackets, when the result is rounded or converted); anything else starts a new calculation |
+| ↓ / ↑, Ctrl+j / Ctrl+k | Choose an older calculation |
+| Enter / Tab on it (click its left / right side) | Put the calculation back / insert its result |
+| Tab | Insert the last result |
+| Delete / Ctrl+Delete on it | Remove it / empty the history |
+| Ctrl+c (click the result) | Copy the result (or the selected text) |
+| Ctrl+l | Clear the line |
+| Ctrl+b (the 123 button) | Number buttons on / off (always there in touch mode) |
+| Esc | Close |
 
 ### Quick panel (SUPER+A, inside the panel)
 | Key | Action |
@@ -287,7 +301,7 @@ The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
 |---|---|
 | Any menu with a search box | type to filter, Enter = choose, Esc = cancel, Ctrl+j / Ctrl+k (or ↓ ↑) = move |
 | App launcher without Quickshell | prefix `=` `@` `#` `>` + text + Enter opens calculator / windows / clipboard / actions with that text |
-| Calculator | type a sum ("15% of 80", "5 km in miles"), Enter = copy result |
+| Calculator without Quickshell | type a sum ("15% of 80", "5 km in miles", "1,5*2"), Enter = copy the result and close |
 | Window switcher | Enter = go to that window (and its workspace) |
 | Clipboard history without Quickshell | Enter = copy back (then Ctrl+V; **Ctrl+Shift+V** in kitty), Delete = remove entry, Alt+Delete = clear all |
 | Power menu without Quickshell, "No / Yes" questions, screens list (no search box) | j / k (↓ ↑) = move, Enter / l = choose, Esc / h / q = cancel |
