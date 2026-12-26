@@ -17,9 +17,11 @@ import qs.apps.Bar
 import qs.apps.Touch
 import qs.apps.Launcher
 import qs.apps.Osd
+import qs.apps.PowerMenu
 
 ShellRoot {
     Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
+    PowerMenu {}      // lock, sleep, log out, reboot, shut down (SUPER+ESCAPE, modules/power-menu)
     ThemeMenu {}
     Cheatsheet {}
     QuickPanel {}

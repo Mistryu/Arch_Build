@@ -20,6 +20,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | System panel (`apps/System/`) | SUPER+CTRL+M, or click network, Bluetooth, CPU, RAM or battery in the bar (`qs ipc call system toggle <page>`) | btop (the CPU / RAM click without Quickshell, right click, SUPER+SHIFT+T) |
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
 | Volume / brightness popup (`apps/Osd/`) | the volume, mute, microphone, brightness and keyboard light keys (`media`, which calls `qs ipc call -- osd show ...`) | a notification with a bar, as before (modules/media-keys) |
+| Power menu (`apps/PowerMenu/`) | SUPER+ESCAPE, the quick panel's power button (`power-menu`, which calls `qs ipc call powermenu toggle`) | the same menu in rofi (`modules/power-menu/power-menu`) |
 | Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
 ## Layout
@@ -316,6 +317,25 @@ screen, so the question is visible whichever screens the new layout uses.
 Keys: h / l (← →, j / k, Tab) choose, 1-5 pick directly, Enter apply,
 Esc / q close; while asking: y / Enter keep, n / Esc go back. IPC:
 `projector` (`toggle`, `open`, `close`, `status`, `press <key>`).
+
+## Power menu
+
+`apps/PowerMenu/PowerMenu.qml`: large buttons in one row (two rows where the
+screen is narrow) for lock, sleep, hibernate, log out, reboot, shut down. The last
+three ask No / Yes in the same card, No chosen. It lies above everything, also
+fullscreen windows. Keys: `docs/shortcuts.md` ("Power menu").
+
+The app decides nothing: `power-menu list` says which entries exist (hidden in the
+settings, can it hibernate), `power-menu do <id>` runs one, detached from Quickshell
+(`modules/power-menu/README.md`). It closes before the command starts, so a double tap runs it once;
+a held key only moves. Against a second click on the same spot: "Yes" lies over the
+buttons that don't ask (or below all of them), "No" or nothing over those that do,
+and a press that begins in the first half second of the question never counts.
+Closed, nothing runs.
+
+IPC: `powermenu` (`toggle`, `summon <until>`: toggle, but ignored after that time
+in ms, used by the script; `open`, `close`, `status`, `press <key>`: a real key
+press, `c` locks and `s` sleeps).
 
 ## System panel
 

@@ -63,6 +63,14 @@ detailed test in the sections further down; these are the ones that don't.
 - [ ] Power menu > Log out / Reboot / Shut down, answer "No": nothing
       happens, no error.
 
+- [ ] Power menu as a Quickshell app (SUPER+ESCAPE; the VM and hidden desktop
+      only ran fake commands): Lock, Sleep, Hibernate, then Log out, Reboot and
+      Shut down with "Yes": each does its job once, and after the log out the
+      machine really reboots / turns off. `journalctl -t power-menu` has one
+      line for each. A finger on every button; a double tap on Reboot, quick
+      or slow, asks or closes the menu but never reboots.
+- [ ] Power menu with Quickshell stopped (`systemctl --user stop quickshell`):
+      SUPER+ESCAPE opens the rofi list, Sleep locks first.
 - [ ] SUPER+CTRL+L locks; wrong password turns the field red; right one
       unlocks. Clicking "US" on the lock screen switches to PL.
 - [ ] Power menu → Sleep, wake up: comes back **locked**.

@@ -221,6 +221,16 @@ New windows open to the right / below (`force_split = 2`).
 | / or Backspace | Edit the search again |
 | Esc | Clear the search |
 
+### Power menu (SUPER+ESCAPE)
+| Key | Action |
+|---|---|
+| h j k l (arrows, Tab), g / G | Move, first / last |
+| Enter (Space) | Choose |
+| c / s / b | Lock / sleep / hibernate at once |
+| o / r / d | Log out / reboot / shut down: asks No / Yes first (No is chosen) |
+| in the question | Arrows or h j k l and Enter, or y / n; Esc = back to the buttons |
+| Esc / q / click outside | Close |
+
 ### Touch mode (SUPER+CTRL+T, or fold the screen over)
 | Finger | Action |
 |---|---|
@@ -268,8 +278,7 @@ The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
 | Calculator | type a sum ("15% of 80", "5 km in miles"), Enter = copy result |
 | Window switcher | Enter = go to that window (and its workspace) |
 | Clipboard history | Enter = copy back (then Ctrl+V; **Ctrl+Shift+V** in kitty), Delete = remove entry, Alt+Delete = clear all |
-| Power menu, "No / Yes" questions, screens list (no search box) | j / k (↓ ↑) = move, Enter / l = choose, Esc / h / q = cancel |
-| Power menu | Reboot / log out / shut down ask "No / Yes" (No is first) |
+| Power menu without Quickshell, "No / Yes" questions, screens list (no search box) | j / k (↓ ↑) = move, Enter / l = choose, Esc / h / q = cancel |
 | Projector menu without Quickshell (SUPER+SHIFT+P) | choose a layout, then "Go back / Keep" (Go back is first; no answer = back after 15 s) |
 
 ## Waybar clicks (config/waybar/config.jsonc)

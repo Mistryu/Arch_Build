@@ -36,7 +36,7 @@ Arch_Build/
 │   ├── night-light/          Warm screen in the evening (hyprsunset) + toggle
 │   ├── notifications/        swaync settings
 │   ├── devices/              New USB sticks, disks, phones: ask what to do
-│   ├── power-menu/           Lock / sleep / log out / reboot / shut down
+│   ├── power-menu/           Lock / sleep / log out / reboot / shut down (Quickshell, rofi without it)
 │   ├── launcher/             App launcher with prefixes; calculator, window switcher
 │   ├── screenshot/           PRINT keys, satty, text from the screen (OCR)
 │   ├── settings/             settingsctl: owner of the settings app's choices (SUPER+CTRL+S);
