@@ -150,6 +150,7 @@ Singleton {
         ],
         notifications: [
             "dnd | Do not disturb | silence popups",
+            "notify.app | Notifications: Quickshell or swaync | program daemon",
             "notify.positionX | Popup position (left / right) | corner",
             "notify.positionY | Popup position (top / bottom) | corner",
             "notify.control-center-positionY | Notification centre position | history",

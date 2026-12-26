@@ -42,6 +42,7 @@ each app loads its file **last**:
 | Hyprland | `hyprland.lua` | `dofile` at the end of `config/hypr/hyprland.lua`, after `local.lua` (Performance mode's file still comes after it) |
 | hypridle | `hypridle.conf` | `modules/lock/hypridle.conf` defines `$dim_after` ...; `source =` redefines them |
 | hyprsunset | `hyprsunset.conf` | same, `$warm`, `$night_at`, `$day_at` (the `night-light` script reads both files) |
+| Notifications (Quickshell), and which program shows them | `notifications.json` | written once chosen (`settingsctl notifications ...`) or on a new installation (`settingsctl apply --fresh`, by install-config.sh); no file = swaync |
 | swaync | `swaync.json` | JSON has no include: a full copy of the repo config with the changes merged in; the drop-in `modules/notifications/swaync.service.d/` starts swaync with it while it exists |
 | Waybar | `waybar.jsonc` | `include` in `config.jsonc`: Waybar keeps the first value it finds, so this file comes before `defaults.jsonc` |
 | kitty | `kitty.conf` | `include` on the last line of `config/kitty/kitty.conf` |
@@ -55,7 +56,7 @@ Settings that already have an owner with its own state are **not** copied
 into `settings.json`; the app calls the owner: theme (`themectl`), wallpaper
 (`wallpaper set`), Normal / Performance (`modectl`), layout per workspace
 (`layoutctl`), night light on / off (`night-light`), stay awake
-(`stay-awake`), do not disturb (`swaync-client`), volumes and devices
+(`stay-awake`), do not disturb (`notifyctl`), volumes and devices
 (WirePlumber), networks (NetworkManager), Bluetooth (BlueZ), time zone
 (`timedatectl`), language (`localectl`), autostart (`~/.config/autostart`),
 login screen (`login-theme`).

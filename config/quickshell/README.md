@@ -24,6 +24,7 @@ stay on the proven tools: Waybar, rofi, swaync, hyprlock.
 | Volume / brightness popup (`apps/Osd/`) | the volume, mute, microphone, brightness and keyboard light keys (`media`, which calls `qs ipc call -- osd show ...`) | a notification with a bar, as before (modules/media-keys) |
 | Power menu (`apps/PowerMenu/`) | SUPER+ESCAPE, the quick panel's power button (`power-menu`, which calls `qs ipc call powermenu toggle`) | the same menu in rofi (`modules/power-menu/power-menu`) |
 | Devices (`apps/Devices/`) | SUPER+CTRL+D (`devicectl menu`, which calls `qs ipc call devices toggle`) | the same choices in rofi, same key; `devicectl` in a terminal (modules/devices) |
+| Notifications (`apps/Notifications/`): popups and centre, once chosen with `settingsctl notifications quickshell` | by themselves; centre: SUPER+CTRL+comma, the bar's bell (`notifyctl toggle`) | swaync: starts by itself whenever a notification comes and Quickshell is not there (see "Notifications") |
 | Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
 ## Layout
@@ -275,6 +276,50 @@ IPC: `overview` (`toggle`, `open`, `close`, `status`, `press <key>`,
 `at <x> <y>` = the workspace at a screen point, `layout <workspace>` = where
 its miniature and window boxes are, `previews on|off`).
 
+## Notifications
+
+`apps/Notifications/`: popups (bottom right, at most five, in the lower half
+of the screen) and a centre with the history, on Quickshell's own
+notification service. **One program at a time** owns the bus name
+`org.freedesktop.Notifications`: Quickshell or swaync. How the switch and the
+fallback work, and how to go back: `modules/notifications/README.md`.
+
+- **Popups:** low 5 s, normal 10 s, critical until dismissed (settings), or
+  the time the sender asks for. The mouse on one stops its clock. Click = its
+  main action (none: just dismissed), right click or × = dismiss, pull it to
+  the side = dismiss. A new one never moves the others under the mouse.
+- **Not shown as popup, only kept in the centre:** with do not disturb, over
+  a fullscreen window (unless "Popups over fullscreen" is on), and when one
+  app sends more than 8 in 10 s, or five critical ones are on the screen.
+  **Critical ones always show** (low battery).
+- **Transient ones** (volume, brightness) are never kept.
+- **Centre:** grouped by app, newest first. Up to 100, at most 40 per app;
+  critical ones are dropped last. Only in memory: gone when Quickshell
+  restarts (a reload of its files keeps them). Images are copied to
+  `$XDG_RUNTIME_DIR` (readable only by you) while their notification is kept.
+- **What apps send is not trusted:** plain text only (markup is removed), long
+  texts are cut, no picture is loaded from the network, a link is a button
+  that shows its host (http / https only) and opens only when pressed.
+  Pictures are only shown as copies that `notes-data` has checked and written:
+  drawing pixels whose size is a lie crashes Quickshell 0.3.
+- Do not disturb is saved in swaync's own setting, so both agree on it.
+
+| File | What |
+|---|---|
+| `Notes.qml` | the list, the service, limits, do not disturb, the handover, IPC |
+| `NoteItem.qml` / `Note.qml` | one notification / its card |
+| `Popups.qml` / `Centre.qml` / `Slide.qml` | the two windows / pulling a card away |
+| `text.js` | plain text, login code, link |
+| `SwayncWatch.qml` | mirror of swaync's notifications while that is the daemon |
+| `WindowFinder.qml` | the window of the app that sent it |
+| `notifyctl` | what the keys and bars call; swaync's start check |
+| `notes-data` | helper: checks pictures (Python) |
+
+```bash
+qs ipc call notifications status     # what is shown, as JSON
+qs ipc call notifications press j    # a key in the open centre (for checking)
+```
+
 ## Quick panel
 
 Quick access in a floating card at the top right, as tall as its content
@@ -291,38 +336,28 @@ password field); Bluetooth devices (connect, pair, search); what's playing
 (MPRIS); the latest notifications; tools (screenshot, colour picker,
 clipboard, theme menu, cheat sheet, system panel, screens / projector).
 
-**Notifications:** swaync stays the only notification daemon.
-`NotifyWatch.qml` only *listens* on your session bus (`busctl --user
-monitor`, no root) for new notifications, the id swaync gives them and
-"closed" signals, and keeps them in memory (never on disk).
+**Notifications:** the same list as in "Notifications" above, whoever shows
+them (`Notes.qml`; while that is swaync, `SwayncWatch.qml` mirrors it by
+listening on your session bus).
 
 - The panel shows the **newest four**, newest on top. × (x / Delete)
-  dismisses one in swaync too, and the next older one moves in at the bottom.
-  "Clear all" clears swaync; "N more in the notification centre" opens
-  swaync's own list.
+  dismisses one, and the next older one moves in at the bottom. "Clear all"
+  clears everything; "N more in the notification centre" opens the centre.
 - **The section does not shrink while the panel is open:** after dismissing,
   the freed room stays empty so nothing jumps under the mouse. It gets its
   real size the next time the panel opens.
-- **Click / Enter = go on with it:** the window of the app that sent it is
-  focused (found by the notification's desktop entry or app name = window
-  class, or by the sender's process id) and the notification is dismissed, as
-  swaync does after an action. When no window is found (a script's
-  notification, an app without a window), swaync's centre opens instead and
-  nothing is dismissed.
-- **Why not the notification's real action?** swaync 0.12 has no way to run
-  the action of one chosen notification from outside: its only call
-  (`LatestInvokeAction`, `swaync-client -a`) presses a *button* of the newest
-  *popup*, never the default action and never an older one, and the
-  `ActionInvoked` signal an app waits for may only come from the daemon. So
-  an "open this chat / this file" action still needs a click in swaync
-  (popup or centre); the panel brings you to the app.
-- **Notifications from before Quickshell started** are only in swaync: it
-  has no D-Bus call that lists what it holds, only the count. They show as
-  "N more in the notification centre".
+- **Click / Enter = go on with it:** with Quickshell its main action (open
+  this chat, this file), or when it has none the window of the app that sent
+  it (found by the desktop entry or app name = window class, or by the
+  sender's process id). While swaync shows them it is always the window:
+  swaync has no way to run the action of one chosen notification from
+  outside. No window found = the centre opens and nothing is dismissed.
+- Notifications swaync got before Quickshell started show only as "N more":
+  swaync has no call that lists what it holds.
 
 Data comes from Quickshell's own services (Networking = NetworkManager,
 Bluetooth = BlueZ, Pipewire, Mpris, UPower) and from our scripts for the
-script-owned toggles (`swaync-client`, `night-light`, `modectl`,
+script-owned toggles (`night-light`, `modectl`,
 `stay-awake`), so the bar and the panel always agree.
 
 | File | What |
@@ -332,7 +367,6 @@ script-owned toggles (`swaync-client`, `night-light`, `modectl`,
 | `NotesSection.qml` / `NoteCard.qml` | the notifications box / one notification |
 | `Tile.qml` / `PSlider.qml` / `ListRow.qml` / `IconButton.qml` / `Block.qml` / `Heading.qml` | building blocks |
 | `Calendar.qml` | month calendar (Monday first) |
-| `NotifyWatch.qml` | read-only mirror of swaync's notifications (bus monitor); finds the sender's window |
 | `PanelFocus.qml` | keyboard focus (j / k through everything, in screen order) |
 
 ```bash

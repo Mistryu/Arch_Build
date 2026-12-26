@@ -147,6 +147,11 @@ check_services() {
             else ok "waybar.service is off: the Quickshell bar is the bar (settingsctl bar status)"; fi
             continue
         fi
+        # The same for notifications (settingsctl notifications).
+        if [[ $unit == swaync.service && $state != active && $(timeout 3 qs ipc call notifications owns 2>/dev/null) == true ]]; then
+            ok "swaync.service is off: Quickshell shows the notifications (settingsctl notifications)"
+            continue
+        fi
         if [[ $state == active ]]; then ok "$unit is running"
         else
             bad "$unit is $state"

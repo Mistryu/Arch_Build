@@ -98,6 +98,16 @@ say() {     # say <urgency> <title> <text>: a notification (replaces the last on
     logger -t powerctl "$2: $3"
     notify-send -u "$1" -a "Power" -h string:x-canonical-private-synchronous:battery "$2" "$3" 2>/dev/null || true
 }
+# A Quickshell that hangs keeps the notifications to itself: the warning would
+# wait for ever. No answer in 2 s (124 = timed out): end it; systemd starts it
+# again and it, or swaync, shows the warning.
+free_notifications() {
+    grep -qsE '"app": *"quickshell"' "${XDG_CONFIG_HOME:-$HOME/.config}/arch-build/overrides/notifications.json" || return 0
+    timeout -k 1 2 qs ipc call notifications owns >/dev/null 2>&1
+    case $? in 124|137) ;; *) return 0 ;; esac
+    logger -t powerctl "Quickshell hangs: ending it, so the battery warning can be shown"
+    timeout 5 systemctl --user kill -s KILL quickshell.service 2>/dev/null || true
+}
 do_or_print() { if [[ -n $DRY ]]; then echo "[dry-run] $*"; else "$@"; fi; }
 
 # The profile Normal mode should use now. modectl (modules/mode) asks this;
@@ -168,6 +178,7 @@ check() {
             if [[ $level != critical ]]; then
                 level=critical
                 echo "$src $level" > "$state"
+                free_notifications
                 if [[ $critical_action == none ]]; then
                     say critical "Battery critical: $pct %" "Plug in the charger now."
                 else

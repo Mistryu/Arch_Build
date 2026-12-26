@@ -26,6 +26,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import qs
 import qs.common
+import qs.apps.Notifications
 
 Scope {
     id: panel
@@ -86,7 +87,7 @@ Scope {
                 brightness: Math.round(panel.brightness * 100),
                 privacy: { mic: panel.micUsers, screen: panel.screenUsers, camera: panel.cameraUsers },
                 player: panel.player ? panel.player.identity : "",
-                notes: { count: notes.count, shown: notesSec.shown.map(n => n.id + " " + n.summary),
+                notes: { count: Notes.count, shown: notesSec.shown.map(n => (n.nid ?? n.id) + " " + n.summary),
                          more: notesSec.more, height: notesSec.height } })
         }
         // Press a key as if typed (testing): j k h l x q enter space esc tab up down left right delete.
@@ -213,7 +214,6 @@ Scope {
         }
     }
 
-    NotifyWatch { id: notes }
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Binding {
@@ -415,8 +415,8 @@ Scope {
                             width: grid.cell
                             icon: "󰂛"; label: "Do not disturb"
                             sub: on ? "popups hidden" : "off"
-                            on: notes.dnd                     // live from swaync
-                            toggleCommand: ["swaync-client", "-d", "-sw"]
+                            on: Notes.dnd
+                            onToggled: Notes.setDnd(!Notes.dnd)
                         }
                         Tile {
                             id: nightTile
@@ -648,14 +648,13 @@ Scope {
                     // ---- 7. Media ----
                     MediaSection { player: panel.player; active: panel.open }
 
-                    // ---- 8. Notifications (the newest four; the rest in swaync) ----
+                    // ---- 8. Notifications (the newest four; the rest in the centre) ----
                     NotesSection {
                         id: notesSec
-                        watch: notes
                         now: clock.date
                         open: panel.open
                         onActed: panel.hide()
-                        onCentre: panel.closeAndRun(["swaync-client", "-op", "-sw"])
+                        onCentre: panel.closeAndRun([Notes.ctl, "open"])
                     }
 
                     // ---- 9. Tools ----

@@ -1,16 +1,17 @@
-// Read-only mirror of the notifications swaync is holding, for the quick panel.
+// Read-only mirror of the notifications swaync is holding, while swaync is the
+// notification daemon (the choice, or the fallback): for the quick panel, and
+// for taking over from swaync without losing any (Notes.qml).
 //
-// swaync stays the one notification daemon. This only *listens* on the
-// session bus with `busctl --user monitor` (no root needed: it is your own
-// bus) and remembers the notifications in memory: nothing is written to disk.
+// This only *listens* on the session bus with `busctl --user monitor` (no root
+// needed: it is your own bus) and remembers the notifications in memory:
 //   - Notify call        -> a new notification (app, summary, body, time)
 //   - its method return  -> the id swaync gave it (needed to dismiss it)
 //   - NotificationClosed -> dismissed in swaync, or by us: drop it
-// `swaync-client -s` streams the count; when it reaches 0 (Clear all in
+//   - NameOwnerChanged   -> swaync came or went
+// `swaync-client -s` streams the count; when it stays 0 (Clear all in
 // swaync) the list is emptied too. Notifications sent before Quickshell
 // started are not known here: swaync has no D-Bus call that lists what it
 // holds (only the count), so those stay in swaync's own list (bell).
-// The list survives config reloads, not a restart of Quickshell.
 //
 // "Open" a notification (`open()`): swaync offers no way to run the action of
 // one chosen notification from outside (its only call, LatestInvokeAction,
@@ -21,9 +22,18 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "text.js" as T
 
 Scope {
     id: w
+
+    property bool active: false          // swaync is the daemon now
+    property bool leaving: false         // swaync is being stopped: only listen (its client would start it again)
+    onLeavingChanged: if (leaving) sub.running = false
+    property bool counted: false         // the count is known
+    property double last: 0              // when the last one came (ms), also a short-lived one
+    signal ended()                       // the name has a new owner, perhaps
+    onActiveChanged: { counted = false; count = 0; if (active) { monitor.running = true; sub.running = true } else { leaving = false; monitor.running = false; sub.running = false; items = []; pending = ({}) } }
 
     // newest first: { id, app, summary, body, time, entry, sender }.
     property var items: []
@@ -31,7 +41,7 @@ Scope {
     // text: live JavaScript objects cannot move to the reloaded engine.
     PersistentProperties {
         id: keep
-        reloadableId: "quickpanel-notes"
+        reloadableId: "swaync-notes"
         property string json: "[]"
         property bool ready: false
         onLoaded: {                      // the old list is back (or this is the first start)
@@ -57,66 +67,14 @@ Scope {
     }
     // Focus the sender's window, then dismiss the notification. `done(found)`
     // is called with false when no window was found (nothing is dismissed).
-    // The window is looked for by the app's desktop entry / name (= window
-    // class) and by the process id behind the sender's bus connection.
     function open(it, done) {
-        if (finder.running) return
-        finder.note = it
-        finder.done = done
-        finder.command = ["sh", "-c",
-            // line 1: "u <pid>" of the sender (empty when it has left the bus); then the windows
-            "busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus "
-            + "GetConnectionUnixProcessID s \"$1\" 2>/dev/null || echo; hyprctl clients -j",
-            "sh", it.sender || ""]
-        finder.running = true
+        finder.find([it.entry, it.app], 0, it.sender, found => { if (found) dismiss(it); done(found) })
     }
-    function windowFor(it, pid, clients) {
-        // "org.mozilla.firefox" also matches the class "firefox"
-        const names = [it.entry, (it.entry || "").split(".").pop(), it.app]
-            .filter(x => x).map(x => x.toLowerCase())
-        const hits = clients.filter(c => c.mapped && (
-            (pid > 0 && c.pid === pid)
-            || names.includes((c.class || "").toLowerCase())
-            || names.includes((c.initialClass || "").toLowerCase())))
-        // several windows: the one used last
-        hits.sort((a, b) => a.focusHistoryID - b.focusHistoryID)
-        return hits[0] || null
-    }
-    Process {
-        id: finder
-        property var note: null
-        property var done: null
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let win = null
-                try {
-                    const nl = text.indexOf("\n")
-                    const pid = parseInt(text.slice(0, nl).replace(/^u\s+/, "")) || 0
-                    win = w.windowFor(finder.note, pid, JSON.parse(text.slice(nl + 1)))
-                } catch (e) {}
-                if (win) {
-                    // A moment later: the closing panel hands the keyboard
-                    // back to the window used before, which would undo this.
-                    Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec hyprctl dispatch \"$1\"", "sh",
-                        "hl.dsp.focus({ window = \"address:" + win.address + "\" })"])
-                    w.dismiss(finder.note)
-                }
-                if (finder.done) finder.done(win !== null)
-                finder.note = finder.done = null
-            }
-        }
-    }
+    WindowFinder { id: finder }
 
     function clearAll() {
         Quickshell.execDetached(["swaync-client", "-C", "-sw"])
         items = []
-    }
-
-    // Plain text: drop markup tags (<b>, <a href>...) and decode basic entities.
-    function plain(s) {
-        return (s || "").replace(/<[^>]*>/g, "")
-                        .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-                        .replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&")
     }
 
     function handle(m) {
@@ -126,12 +84,14 @@ Scope {
             // "OSD") and other short-lived ones are not news: keep them out.
             // (hints arrive as { name: { type, data } })
             const hints = d[6] || {}
+            w.last = Date.now()
             const hint = k => hints[k] ? hints[k].data : undefined
             // (Not "x-canonical-private-synchronous": battery and screen messages use
             // it only to replace their previous one, and they are news.)
             if (d[0] === "OSD" || hint("transient")) return
-            const it = { id: 0, app: plain(d[0]), summary: plain(d[3]), body: plain(d[4]), time: new Date(),
-                         entry: String(hint("desktop-entry") || ""), sender: m.sender }
+            const it = { id: 0, app: T.line(d[0], 80), summary: T.line(d[3], 300), body: T.body(d[4], 4000), time: new Date(),
+                         urgency: Number(hint("urgency") ?? 1),
+                         entry: T.line(hint("desktop-entry"), 200), sender: m.sender }
             const old = d[1] ? items.find(x => x.id === d[1]) : null
             if (old) { it.id = old.id; items = [it].concat(items.filter(x => x !== old)) }
             else items = [it].concat(items).slice(0, max)
@@ -144,25 +104,27 @@ Scope {
         } else if (m.type === "signal" && m.member === "NotificationClosed") {
             const [id, reason] = m.payload.data
             if (reason !== 1) items = items.filter(x => x.id !== id)   // 1 = popup timed out: swaync keeps it
+        } else if (m.type === "signal" && m.member === "NameOwnerChanged") {
+            lostAt = Date.now(); emptied.stop(); settle.restart()
+            ended()
         }
     }
 
     Process {
         id: monitor
-        running: true
         command: ["busctl", "--user", "monitor", "--json=short",
             "--match=type='method_call',interface='org.freedesktop.Notifications',member='Notify'",
             "--match=type='method_return',sender='org.freedesktop.Notifications'",
-            "--match=type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'"]
+            "--match=type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'",
+            "--match=type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.freedesktop.Notifications'"]
         stdout: SplitParser {
             onRead: line => { try { w.handle(JSON.parse(line)) } catch (e) {} }
         }
-        onExited: restart.start()
+        onExited: if (w.active) { restart.start(); w.ended() }
     }
 
     Process {
         id: sub
-        running: true
         command: ["swaync-client", "-s"]
         stdout: SplitParser {
             onRead: line => {
@@ -170,17 +132,26 @@ Scope {
                     const s = JSON.parse(line)
                     w.count = s.count ?? 0
                     w.dnd = !!s.dnd
-                    if (w.count === 0) w.items = []
+                    if (w.count === 0) emptied.restart(); else emptied.stop()
+                    w.counted = true
                 } catch (e) {}
             }
         }
-        onExited: restart.start()
+        onExited: if (w.active) { restart.start(); w.ended() }
     }
+
+    function follow() { if (active) { counted = false; restart.start() } }
+
+    // swaync-client also says 0 when swaync itself goes away. Then the items are
+    // still needed (Notes.qml takes them over), so: empty only if it stayed.
+    property double lostAt: 0
+    Timer { id: emptied; interval: 400; onTriggered: w.items = [] }
+    Timer { id: settle; interval: 3000; onTriggered: if (w.active) w.items = w.items.filter(x => x.time.getTime() > w.lostAt) }
 
     // If swaync restarts, the streams end: start them again after a pause.
     Timer {
         id: restart
         interval: 3000
-        onTriggered: { monitor.running = true; sub.running = true }
+        onTriggered: if (w.active) { monitor.running = true; sub.running = !w.leaving }
     }
 }

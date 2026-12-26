@@ -283,11 +283,13 @@ bind("SUPER + CTRL + W", "Window switcher (all workspaces)", hl.dsp.exec_cmd("$H
 bind("SUPER + SHIFT + SPACE", "Hide / show the bar", hl.dsp.exec_cmd("pkill -SIGUSR1 -x waybar || qs ipc call bar toggle"))
 
 -- Notifications (modules/notifications). xkb names the key "comma".
-bind("SUPER + comma",              "Dismiss newest notification",            hl.dsp.exec_cmd("swaync-client --close-latest -sw"))
-bind("SUPER + SHIFT + comma",      "Dismiss all notifications",              hl.dsp.exec_cmd("swaync-client --close-all -sw"))
-bind("SUPER + ALT + comma",        "Run newest notification's main action",  hl.dsp.exec_cmd("swaync-client --action 0 -sw"))
-bind("SUPER + CTRL + comma",       "Notification centre (history)",          hl.dsp.exec_cmd("swaync-client --toggle-panel -sw"))
-bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.dsp.exec_cmd("swaync-client --toggle-dnd -sw"))
+-- notifyctl asks Quickshell, or swaync when that shows them.
+local notify = "$HOME/.config/quickshell/apps/Notifications/notifyctl "
+bind("SUPER + comma",              "Dismiss newest notification",            hl.dsp.exec_cmd(notify .. "close-latest"))
+bind("SUPER + SHIFT + comma",      "Dismiss all notifications",              hl.dsp.exec_cmd(notify .. "close-all"))
+bind("SUPER + ALT + comma",        "Run newest notification's main action",  hl.dsp.exec_cmd(notify .. "action"))
+bind("SUPER + CTRL + comma",       "Notification centre (history)",          hl.dsp.exec_cmd(notify .. "toggle"))
+bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.dsp.exec_cmd(notify .. "dnd"))
 
 -- Screenshots (modules/screenshot): copied to the clipboard, not saved;
 -- save from satty with Ctrl+S.

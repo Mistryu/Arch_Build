@@ -18,7 +18,7 @@ hyprpolkitagent, cliphist, matugen, Brave (the browser itself).
 
 | Slot | Default installed | Main alternative | Decide when |
 |---|---|---|---|
-| Notifications | `swaync` (for now) | `mako`, Quickshell | Revisit with the Quickshell sidebar |
+| Notifications | own Quickshell popups + centre once chosen (2026-12-25); `swaync` = fallback | `mako`, Quickshell | Revisit with the Quickshell sidebar |
 | Launcher / menus | `hyprlauncher` + `rofi` (comparing) | `fuzzel` | Before the launcher button on the bar |
 | Audio mixer | own Quickshell panel: Settings > Sound (2026-11-15); `pavucontrol` = fallback without Quickshell | `hyprpwcenter` | Any time |
 | Network UI | `nm-applet` + `nm-connection-editor` (for now) | own Quickshell panel | Later, with Quickshell |

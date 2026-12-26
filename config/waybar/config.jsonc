@@ -73,7 +73,7 @@
   // swaync: bell with unread count; left click = notification centre,
   // right click = do not disturb on/off.
   "custom/notifications": {
-    "exec": "swaync-client -swb",                          // -s subscribe, -w waybar JSON
+    "exec": "~/.config/quickshell/apps/Notifications/notifyctl feed",   // a JSON line per change, from Quickshell or swaync
     "return-type": "json",
     "format": "{icon}",
     "format-icons": {
@@ -83,8 +83,8 @@
       "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛"
     },
     "tooltip": true,
-    "on-click": "swaync-client -t -sw",
-    "on-click-right": "swaync-client -d -sw",
+    "on-click": "~/.config/quickshell/apps/Notifications/notifyctl toggle",
+    "on-click-right": "~/.config/quickshell/apps/Notifications/notifyctl dnd",
     "escape": true
   },
 

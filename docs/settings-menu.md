@@ -149,12 +149,13 @@ Sound has everything pavucontrol had (apps recording, camera and screen use, car
 
 | Setting | Default | Stored / changed by |
 |---|---|---|
-| Do not disturb | off | `swaync-client -dn / -df` |
+| Shown by: swaync / Quickshell | Quickshell on a new install, else swaync until chosen | key `notify.app` (`settingsctl notifications ...`) |
+| Do not disturb | off | `notifyctl dnd on / off` (config/quickshell/apps/Notifications) |
 | Popup side, top / bottom; centre position | right, bottom; top | keys `notify.positionX`, `notify.positionY`, `notify.control-center-positionY` |
 | Popup time: normal / low / urgent | 10 / 5 s / until dismissed | keys `notify.timeout`, `notify.timeout-low`, `notify.timeout-critical` |
 | Popup width, centre width | 500, 500 | keys `notify.notification-window-width`, `notify.control-center-width` |
 | Popups over fullscreen | under | key `notify.layer` |
-| Group by app, copy button for codes | off, on | keys `notify.notification-grouping`, `notify.notification-2fa-action` |
+| Group by app, copy button for codes | on, on | keys `notify.notification-grouping`, `notify.notification-2fa-action` |
 
 ## Default Applications
 

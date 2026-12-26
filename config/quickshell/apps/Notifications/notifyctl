@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# notifyctl: one way to talk to the notifications, whoever shows them now:
+# Quickshell (config/quickshell/apps/Notifications) or swaync, the fallback.
+# The keys (config/hypr/bindings.lua), both bars and the settings app call it.
+#
+#   notifyctl close-latest | close-all       the newest popup / everything
+#   notifyctl action [N]                     newest popup: its main action, or button N (from 0)
+#   notifyctl toggle | open                  the notification centre
+#   notifyctl dnd [toggle | on | off | status]   do not disturb
+#   notifyctl count                          how many are kept
+#   notifyctl fullscreen on|off              config/hypr/windows.lua: no popups over a fullscreen window
+#   notifyctl feed                           for Waybar's bell: a JSON line per change
+#   notifyctl owner                          quickshell | swaync | other | none
+#   notifyctl may-start | gone | take        internal: the switch between the two (README.md)
+#
+# Which one is chosen: `settingsctl notifications quickshell | swaync`.
+set -uo pipefail
+
+choice_file="${XDG_CONFIG_HOME:-$HOME/.config}/arch-build/overrides/notifications.json"
+
+# Who has the name org.freedesktop.Notifications on the session bus. Asking
+# this way never starts swaync, unlike every swaync-client call.
+owner() {
+    local pid comm
+    pid=$(timeout 3 busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
+          GetConnectionUnixProcessID s org.freedesktop.Notifications 2>/dev/null) || { echo none; return; }
+    comm=$(cat "/proc/${pid#u }/comm" 2>/dev/null)
+    case $comm in
+        # With a process id: only that Quickshell counts (it asks about itself).
+        qs|quickshell) if [[ -z ${1:-} || ${pid#u } == "$1" ]]; then echo quickshell; else echo other; fi ;;
+        swaync)        echo swaync ;;
+        *)             echo other ;;
+    esac
+}
+
+# No file = never chosen on this machine: swaync, as before this app existed.
+chosen() { if grep -qsE '"app": *"quickshell"' "$choice_file"; then echo quickshell; else echo swaync; fi; }
+
+# swaync.service asks this before it starts (swaync.service.d/quickshell-first.conf).
+# 10 = stay away, anything else = start. swaync is started by the session, when
+# Quickshell ends (gone, below), and by the bus whenever a notification is sent
+# and nobody is there to take it. The bus keeps notifications until somebody has
+# the name. Quickshell shows those; swaync drops what comes before its window is
+# there. So: wait for a Quickshell that comes back, but not a moment longer.
+may_start() {
+    local end=$((SECONDS + 8)) Job SubState ExecMainCode ExecMainStatus ExecMainExitTimestampMonotonic
+    local line idle=0 tried=0
+    if [[ $(chosen) == swaync ]] || ! command -v qs >/dev/null; then
+        # Just chosen: Quickshell restarts to let go of the name.
+        while ((SECONDS < end)) && [[ $(owner) == quickshell ]]; do sleep 0.1; done
+        return 0
+    fi
+    while ((SECONDS < end)); do
+        [[ $(owner) == none ]] || return 10
+        Job='' SubState='' ExecMainCode=0 ExecMainStatus=0 ExecMainExitTimestampMonotonic=0
+        while IFS= read -r line; do
+            case ${line%%=*} in Job|SubState|ExecMain*) printf -v "${line%%=*}" %s "${line#*=}" ;; esac
+        done < <(timeout 3 systemctl --user show quickshell.service \
+                 -p Job,SubState,ExecMainCode,ExecMainStatus,ExecMainExitTimestampMonotonic 2>/dev/null)
+        case $SubState in
+            running|start*) tried=1 ;;                    # loading
+            failed) return 0 ;;
+            dead|'')
+                # Stopped and nobody starts it again. Never run yet: at login it may
+                # not have begun, give it two seconds.
+                if [[ -z $Job || $Job == 0 ]]; then
+                    [[ ${ExecMainExitTimestampMonotonic:-0} == 0 ]] || return 0
+                    (( ++idle >= 10 )) && return 0
+                fi ;;
+            *)  # It has just ended, systemd will start it again. Pointless when it
+                # ended by itself with an error (code 1 = "exited": its files don't
+                # load), or when it was back meanwhile and crashed again.
+                [[ $ExecMainCode == 1 && $ExecMainStatus != 0 ]] && return 0
+                (( tried )) && return 0 ;;
+        esac
+        sleep 0.2
+    done
+    return 0
+}
+
+# quickshell.service calls this each time Quickshell has ended (ExecStopPost):
+# start swaync now, not at the next notification. Its check above decides
+# whether Quickshell comes back. Not when the session is ending.
+gone() {
+    [[ $(chosen) == quickshell ]] || return 0
+    local job; job=$(timeout 3 systemctl --user show -P Job graphical-session.target 2>/dev/null)
+    [[ -z $job || $job == 0 ]] || return 0
+    timeout 3 systemctl --user is-active -q graphical-session.target || return 0
+    systemctl --user start --no-block swaync.service
+}
+
+# Quickshell asks: is it ours? Prints "ok" when it did it, else nothing.
+answer() {      # answer <question> <what it must look like>
+    local a; [[ $(owner) == quickshell ]] || return 1
+    a=$(timeout 2 qs ipc call notifications "$1" 2>/dev/null); [[ $a =~ $2 ]] && echo "$a"
+}
+panel() {
+    local a i
+    for i in 1 2 3 4 5; do
+        a=$(timeout 2 qs ipc call notifications run "$1" "${2:-}" 2>/dev/null)
+        [[ $a == ok ]] && return 0
+        # "no" while it has the name: it got it this moment, ask again.
+        [[ $a == no && $(owner) == quickshell ]] || return 1
+        sleep 0.2
+    done
+    return 1
+}
+sway() {
+    if [[ $(owner) == quickshell ]]; then
+        # It shows notifications but does not answer (it hangs, or could not load a
+        # changed file). Never start swaync beside it. A key has no terminal: say it
+        # on the screen, through Hyprland.
+        echo "notifyctl: Quickshell shows the notifications but does not answer: systemctl --user restart quickshell" >&2
+        [[ $cmd == count || ${*: -1} == --get-dnd ]] || timeout 2 hyprctl notify 3 8000 0 "Quickshell does not answer. Restart it: systemctl --user restart quickshell" >/dev/null 2>&1
+        exit 1
+    fi
+    # Nobody there (Quickshell just stopped): start swaync first.
+    if [[ $(owner) == none ]]; then timeout 20 systemctl --user start swaync.service 2>/dev/null; fi
+    timeout 5 swaync-client -sw "$@"
+}
+
+cmd=${1:-}
+case $cmd in
+    close-latest) panel close-latest || sway --close-latest ;;
+    close-all)    panel close-all || sway --close-all ;;
+    action)
+        # swaync has no "main action" of its own here: its first button, as before.
+        [[ ${2:-} =~ ^[0-9]?$ ]] || { echo "notifyctl: action [0-9]" >&2; exit 1; }
+        panel action "${2:-}" || sway --action "${2:-0}" ;;
+    toggle)       panel toggle || sway --toggle-panel ;;
+    open)         panel open || sway --open-panel ;;
+    dnd)
+        case ${2:-toggle} in
+            toggle) panel dnd toggle || sway --toggle-dnd ;;
+            on)     panel dnd on || sway --dnd-on ;;
+            off)    panel dnd off || sway --dnd-off ;;
+            status) answer dnd '^(true|false)$' || sway --get-dnd ;;
+            *)      echo "notifyctl: dnd [toggle | on | off | status]" >&2; exit 1 ;;
+        esac ;;
+    count) answer count '^[0-9]+$' || sway --count ;;
+    fullscreen)
+        # Quickshell sees fullscreen windows itself. A swaync that is not
+        # running is not started just for this.
+        [[ $(owner) == swaync ]] || exit 0
+        if [[ ${2:-} == on ]]; then sway --inhibitor-add fullscreen; else sway --inhibitor-remove fullscreen; fi >/dev/null ;;
+    feed)
+        # One JSON line per change, for Waybar's bell.
+        old=''
+        while :; do
+            if [[ $(chosen) == swaync || $(owner) == swaync ]]; then
+                # Looks again every half minute: Quickshell may have been chosen or
+                # be back. setpriv: the client ends when this script does.
+                old=''; setpriv --pdeathsig TERM timeout 30 swaync-client -swb; sleep 1
+            else
+                new=$(answer bell '^\{') && [[ $new != "$old" ]] && { echo "$new" || exit; old=$new; }
+                sleep 3
+            fi
+        done ;;
+    owner)     owner "${2:-}" ;;
+    may-start) may_start; exit $? ;;
+    gone)      gone ;;
+    take)
+        # The name is free at once then; Quickshell waits for exactly that.
+        # reset-failed: a swaync stopped while starting is not a failure.
+        systemctl --user stop swaync.service
+        systemctl --user reset-failed swaync.service 2>/dev/null
+        owner ;;
+    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

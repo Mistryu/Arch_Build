@@ -22,6 +22,11 @@ ExecStart=/usr/bin/qs
 # up without its bar (a QML error after an update) still leaves you a bar.
 # --no-block: queue it and go on; "-": never fail Quickshell because of it.
 ExecStartPost=-/usr/bin/systemctl --user start --no-block waybar.service
+# Whenever it has ended: have the fallback for notifications ready at once
+# (it waits when Quickshell is about to come back; modules/notifications).
+ExecStopPost=-/bin/sh -c 'f=%h/.config/quickshell/apps/Notifications/notifyctl; [ ! -x "$$f" ] || exec "$$f" gone'
+# One that hangs must not keep the notifications for the usual 90 s.
+TimeoutStopSec=5
 Restart=on-failure
 RestartSec=2
 

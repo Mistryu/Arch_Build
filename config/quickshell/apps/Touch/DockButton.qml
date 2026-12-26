@@ -42,6 +42,9 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             text: b.label; textFormat: Text.PlainText
             color: b.ink; font.family: Theme.font; font.pixelSize: 11
+            // Upright the buttons are narrow: a long label gets smaller, not wider.
+            width: b.width - 6; horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
         }
     }
     TapHandler {

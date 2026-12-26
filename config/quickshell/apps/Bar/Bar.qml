@@ -35,6 +35,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Services.SystemTray
 import qs
+import qs.apps.Notifications
 import "../Clock/Dates.js" as Dates
 
 Scope {
@@ -153,19 +154,22 @@ Scope {
     readonly property ScriptStatus camera: ScriptStatus { command: [root.bin + "privacy", "camera"]; interval: 5; running: root.shown }
     readonly property ScriptStatus mode: ScriptStatus { command: [root.bin + "modectl", "status"]; interval: 60; running: root.shown }
 
-    // ---- Notifications: swaync's own Waybar feed (one line per change) ------
-    property var notes: ({})
+    // ---- Notifications: Quickshell's own (apps/Notifications), or while swaync
+    // is the daemon its Waybar feed (one line per change) ------
+    property var swayNotes: ({})
+    readonly property var notes: Notes.swaync ? swayNotes : Notes.bell
+    readonly property bool feed: shown && Notes.swaync && !Notes.leaving
     Process {
         id: notesFeed
-        running: root.shown
+        running: root.feed
         command: ["swaync-client", "-swb"]
-        stdout: SplitParser { onRead: line => { try { root.notes = JSON.parse(line) } catch (e) {} } }
+        stdout: SplitParser { onRead: line => { try { root.swayNotes = JSON.parse(line) } catch (e) {} } }
         // swaync restarted (or not up yet at login): connect again.
-        onExited: if (root.shown) notesRetry.start()
+        onExited: if (root.feed) notesRetry.start()
     }
-    // Qt.binding: a plain `running = true` would cut the link to `shown`, and
+    // Qt.binding: a plain `running = true` would cut the link to `feed`, and
     // the feed would then keep running after the bar hides.
-    Timer { id: notesRetry; interval: 3000; onTriggered: if (root.shown) notesFeed.running = Qt.binding(() => root.shown) }
+    Timer { id: notesRetry; interval: 3000; onTriggered: if (root.feed) notesFeed.running = Qt.binding(() => root.feed) }
     readonly property string notesIcon: {
         const a = notes.alt ?? ""
         return a.startsWith("dnd") ? "󰂛" : a.endsWith("-notification") || a === "notification" ? "󰂚" : "󰂜"

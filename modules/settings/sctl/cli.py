@@ -179,6 +179,29 @@ def cmd_bar(args):
     print(live.bar_status(data))
 
 
+def cmd_notifications(args):
+    """settingsctl notifications [status | swaync | quickshell]: which program
+    shows them (live.notify_app)."""
+    what = args[0] if args else "status"
+    data = store.load()
+    if what == "status" and len(args) <= 1:
+        print(live.notify_status(data))
+        return
+    if what not in ("swaync", "quickshell") or len(args) != 1:
+        raise Bad("usage: settingsctl notifications [status | swaync | quickshell]")
+    if what == "quickshell" and not shutil.which("qs"):
+        raise Bad("Quickshell (qs) is not installed: staying with swaync")
+    data["notify.app"] = what
+    store.save(data)
+    generate.all_files(data)
+    if not live.notify_app(data):
+        data["notify.app"] = "swaync"
+        store.save(data)
+        generate.all_files(data)
+        raise Bad("Quickshell did not take the notifications within 8 s (see `qs log`): back to swaync")
+    print(live.notify_status(data) if what == "quickshell" else "swaync shows the notifications in a moment; Quickshell restarts (its panels close)")
+
+
 def cmd_apps(args):
     data = store.load()
     if len(args) == 2 and args[0] == "unset":
@@ -207,7 +230,10 @@ def main(args):
             cmd_keys()
         elif cmd == "apply":
             data = store.load()
-            generate.all_files(data)
+            # --fresh: the installer found nothing of ours here. Checked again: a
+            # machine with any settings or generated files never gets a new choice.
+            fresh = "--fresh" in rest and not data and not (store.OVERRIDES / "bar.json").exists()
+            generate.all_files(data, fresh=fresh)
             if "--files-only" not in rest:
                 live.apply_all(data)
         elif cmd == "reset":
@@ -235,6 +261,8 @@ def main(args):
             autostart.switch(rest[0], rest[1] == "on")
         elif cmd == "apps":
             cmd_apps(rest)
+        elif cmd == "notifications":
+            cmd_notifications(rest)
         elif cmd == "bar":
             cmd_bar(rest)
         else:

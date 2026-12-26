@@ -220,6 +220,15 @@ if [[ $COMMAND == install ]]; then
     fi
 fi
 
+# A really new installation: nothing of ours configured before. Only then may a
+# setup script pick a new default (modules/settings/setup: notifications by
+# Quickshell); an existing desktop keeps what it runs.
+if [[ ! -e $HOME/.config/arch-build && ! -L $HOME/.config/quickshell && ! -L $HOME/.config/swaync ]]; then
+    export ARCH_BUILD_FRESH=yes
+else
+    unset ARCH_BUILD_FRESH
+fi
+
 # Everything printed from here on also goes to a log file.
 mkdir -p "$STATE_DIR"
 LOG_FILE="$STATE_DIR/install-config-$STAMP.log"

@@ -21,12 +21,14 @@ import qs.apps.PowerMenu
 import qs.apps.Clipboard
 import qs.apps.Calculator
 import qs.apps.Devices
+import qs.apps.Notifications
 
 ShellRoot {
     Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
     PowerMenu {}      // lock, sleep, log out, reboot, shut down (SUPER+ESCAPE, modules/power-menu)
     Clipboard {}      // clipboard history (SUPER+CTRL+V)
     Calculator {}     // SUPER+CTRL+C, `launcher calc`
+    Notifications {}  // popups and their centre, when chosen instead of swaync (SUPER+CTRL+comma)
     ThemeMenu {}
     Cheatsheet {}
     QuickPanel {}

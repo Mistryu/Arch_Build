@@ -37,11 +37,13 @@ pick_window() {
 }
 
 # Copy the shot, then show a notification with an "Edit" button. The waiting
-# part runs in the background, so the key press returns at once.
+# part runs in the background, so the key press returns at once. A newer shot
+# replaces the notification (and the picture: Edit always means the last one).
 copy_and_notify() {
     wl-copy --type image/png < "$last"
     (
         action=$(notify-send -a Screenshot -i "$last" -A edit=Edit \
+            -h string:x-canonical-private-synchronous:screenshot \
             "Screenshot copied" "Paste with Ctrl+V. Edit: annotate or save.") || true
         [[ $action == edit ]] && satty --filename "$last"
     ) >/dev/null 2>&1 &

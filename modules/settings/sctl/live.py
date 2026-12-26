@@ -9,7 +9,8 @@ import sys
 import time
 
 from . import generate, monitors
-from .store import BIN, KEYS, OVERRIDES, RUNTIME, HYPR_KEY, MONITOR_KEY, APPS_KEY, run
+from .store import notify_app as chosen_notify_app
+from .store import BIN, KEYS, NOTIFYCTL, OVERRIDES, RUNTIME, HYPR_KEY, MONITOR_KEY, APPS_KEY, run
 
 
 def sh(*cmd, timeout=10):
@@ -44,7 +45,9 @@ def night():
 def notifications():
     """swaync reads overrides/swaync.json only when started with it (see the
     unit drop-in in modules/notifications): restart when the file it runs with
-    is not the one it should use, else just reload."""
+    is not the one it should use, else just reload. Quickshell's own
+    notifications read overrides/notifications.json again."""
+    sh("qs", "ipc", "call", "notifications", "reload", timeout=3)
     want = (OVERRIDES / "swaync.json").exists()
     pid = run(["systemctl", "--user", "show", "-P", "MainPID", "swaync.service"]).strip()
     try:
@@ -134,6 +137,51 @@ def bar_status(data):
     return f"chosen:  {chosen}" + ("" if "bar.app" in data else " (the default)") + f"\nrunning: {running}"
 
 
+# ---- Which program shows notifications (notify.app) ------------------------------
+# One owner of org.freedesktop.Notifications at a time, and never none:
+#  - "quickshell": Quickshell takes the name, and asks swaync to stop once
+#    that holds no notification any more (nothing is lost).
+#  - "swaync": Quickshell can only let go of the name by restarting.
+#  - swaync.service is started by the bus itself when a notification comes and
+#    nobody has the name (swaync.service.d/quickshell-first.conf).
+def notify_owner():
+    return run([str(NOTIFYCTL), "owner"], timeout=5).strip()
+
+
+def notify_app(data):
+    """Make the chosen program show the notifications. False = nobody does it
+    (then swaync was started)."""
+    if not in_session():
+        return True                                  # the next login starts the right one
+    sh("systemctl", "--user", "daemon-reload")       # the start check may be new here
+    if chosen_notify_app(data) == "quickshell":
+        sh("qs", "ipc", "call", "notifications", "reload", timeout=3)
+        for _ in range(16):                          # up to 8 s
+            if notify_owner() in ("quickshell", "swaync"):   # swaync: until it holds nothing
+                return True
+            time.sleep(0.5)
+        sh("systemctl", "--user", "start", "--no-block", "swaync.service")
+        return False
+    # --no-block: this may be called from the settings app, which goes down with
+    # Quickshell; systemd does both on its own then. swaync's start check waits
+    # until the name is free.
+    if notify_owner() == "quickshell":
+        sh("systemctl", "--user", "restart", "--no-block", "quickshell.service")
+    sh("systemctl", "--user", "start", "--no-block", "swaync.service")
+    return True
+
+
+def notify_status(data):
+    chosen = chosen_notify_app(data)
+    owner = notify_owner()
+    text = f"chosen:  {chosen}\nshowing: {owner}"
+    if chosen == "quickshell" and owner == "swaync":
+        held = run(["swaync-client", "-c", "-sw"], timeout=5).strip() or "?"
+        text += (f"\nswaync still holds {held} notification(s). Quickshell takes over when it holds none "
+                 "(read them: SUPER+CTRL+comma, dismiss all: SUPER+SHIFT+comma)")
+    return text
+
+
 def dropdown(data):
     """The rule decides the size of the NEXT drop-down terminal; one that is
     already running (it keeps running, hidden) is resized and moved here."""
@@ -196,6 +244,9 @@ def apply(key, data):
     elif key.startswith("power."):
         # powerctl reads its file at every check; only the profile is set now.
         sh(str(BIN / "modectl"), "power")
+    elif key == "notify.app":
+        if not notify_app(data):
+            print("settingsctl: Quickshell does not take the notifications (see `qs log`); swaync shows them", file=sys.stderr)
     elif key.startswith("notify."):
         notifications()
     elif key.startswith("look."):
@@ -237,7 +288,9 @@ def apply_many(keys, data):
         kind = key if APPS_KEY.match(key) else key.split(".")[0]
         if kind == "look":
             kind = "look-icons" if "icons" in key else "look-wallpaper" if "wallpaper" in key else "look"
-        if key == "bar.app":
+        if key == "notify.app":
+            kind = "notify.app"
+        elif key == "bar.app":
             kind = "bar.app"                         # its own step: which program, not how it looks
         elif kind in ("bar", "dropdown"):
             kind = "bar" if any(k.startswith("bar.") and k != "bar.app" for k in keys) else "dropdown"   # bar() does both

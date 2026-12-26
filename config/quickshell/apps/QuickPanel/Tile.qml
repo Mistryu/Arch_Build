@@ -5,7 +5,7 @@
 // Two ways to get the state:
 //   - bind `on` directly (Quickshell services: Wi-Fi, Bluetooth, mic), or
 //   - give `stateCommand` (+ `parse`) and `toggleCommand`: the tile runs them
-//     (scripts: night-light, modectl, stay-awake, swaync-client).
+//     (scripts: night-light, modectl, stay-awake).
 import QtQuick
 import Quickshell
 import Quickshell.Io

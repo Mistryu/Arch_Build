@@ -157,6 +157,31 @@ detailed test in the sections further down; these are the ones that don't.
 
 - [ ] In fullscreen (video, game): no popups; they appear in the centre.
 
+### Quickshell notifications (`settingsctl notifications quickshell`)
+
+The hidden test desktop had no real systemd user units and another bus program
+(dbus-daemon, here it is dbus-broker), so the switch must be tried here:
+
+- [ ] Before choosing: `systemctl --user daemon-reload`, `systemctl --user
+      restart swaync`, `notify-send hi`: swaync shows it as always.
+- [ ] `settingsctl notifications quickshell`, SUPER+SHIFT+comma; about 12 s
+      later `settingsctl notifications` says "showing: quickshell".
+      `notify-send hi` looks new; `systemctl --user status swaync`: not
+      running, not failed.
+- [ ] **Crash:** `systemctl --user kill -s KILL quickshell; notify-send -u
+      critical "after a crash"`: shown within about 5 s, by Quickshell.
+- [ ] **Gone:** `systemctl --user stop quickshell; notify-send -u critical
+      "no Quickshell"`: swaync shows it at once. The five keys work.
+      `systemctl --user start quickshell`, dismiss all: Quickshell has them
+      again after about 12 s.
+- [ ] Log out and in: Quickshell shows the notifications, swaync is not failed
+      (`diagnose`). In Plasma: Plasma's own.
+- [ ] **Hang:** `systemctl --user kill -s STOP quickshell`, wait 5 s, `systemctl
+      --user stop quickshell`: done within 5 s, swaync takes over.
+- [ ] A chat or mail app: picture, buttons, click opens the right chat.
+- [ ] Finger: tap a button, pull a popup and a card in the centre to the side.
+- [ ] `settingsctl notifications swaync`: swaync shows `notify-send hi`.
+
 ## Clipboard (modules/clipboard)
 
 - [ ] With the chosen **password manager**: copy a password, then

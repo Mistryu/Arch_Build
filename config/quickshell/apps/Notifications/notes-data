@@ -1,0 +1,225 @@
+#!/usr/bin/python3 -I
+"""notes-data: checks the pictures of notifications for Quickshell (Notes.qml).
+
+  notes-data watch         runs while Quickshell shows the notifications: listens on the
+                           session bus and prints one JSON line per notification:
+                           {"id": 7, "file": "<checked copy of its pixels>" or "", "big": false, "again": false}
+                           again = the same id was sent with exactly the same content
+  notes-data copy PATH...  per picture file one line: the path of a checked private copy, or empty
+
+Why: a notification can come from any program. Quickshell (0.3) shows pixels without
+checking that there are as many as the size says, and would open any file it is told to.
+Nothing is shown before its answer from here; no answer = the text without a picture.
+Copies are in $XDG_RUNTIME_DIR (memory, gone at logout), folder mode 700. Never the web.
+"""
+import contextlib, hashlib, json, os, re, select, signal, stat, struct, subprocess, sys, tempfile, zlib
+
+MOST_FILE = 10 << 20            # bytes of a picture file
+MOST_SIDE = 8192                # pixels
+MOST_PIXELS = 1024              # side of a picture sent as pixels (they are icons and faces)
+MOST_LINE = 24 << 20            # one bus message as JSON
+FOLDER = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "arch-build-notes")
+TRUSTED = ("/usr/share/", "/var/lib/flatpak/", os.path.expanduser("~/.local/share/flatpak/"), os.path.expanduser("~/.local/share/icons/"))
+
+
+def pixels(hints):
+    """The picture sent as pixels, as a PNG; None = there is none, or it is not what it says."""
+    # The same order as Quickshell looks for them. Only the hints themselves, not
+    # something of that name inside another one.
+    p = next((hints[k] for k in ("image-data", "image_data", "icon_data") if k in hints), None)
+    if not p or p.get("type") != "(iiibiiay)":
+        return None
+    w, h, row, alpha, bits, channels, data = p["data"]
+    if not (0 < w <= MOST_PIXELS and 0 < h <= MOST_PIXELS) or bits != 8 or channels != (4 if alpha else 3):
+        return None
+    if not w * channels <= row <= w * channels + 64 or len(data) < (h - 1) * row + w * channels:
+        return None
+    data = bytes(data)
+    raw = b"".join(b"\0" + data[y * row:y * row + w * channels] for y in range(h))
+
+    def part(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    return (b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if alpha else 2, 0, 0, 0))
+            + part(b"IDAT", zlib.compress(raw, 1)) + part(b"IEND", b""))
+
+
+def folder():
+    os.makedirs(FOLDER, mode=0o700, exist_ok=True)
+    s = os.lstat(FOLDER)
+    if not stat.S_ISDIR(s.st_mode) or s.st_uid != os.getuid() or s.st_mode & 0o077:
+        raise OSError("not a private folder")
+
+
+def store(data, name=None):
+    """Write a private copy (mode 600), return its path."""
+    folder()
+    fd, tmp = tempfile.mkstemp(dir=FOLDER, prefix="p", suffix=".png")
+    out = f"{FOLDER}/{name}" if name else tmp
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        if name:
+            os.replace(tmp, out)
+    except OSError:                                 # the disk (memory) is full
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+    # At most 150 files / 60 MB: the oldest go first. (Quickshell may delete one meanwhile.)
+    files = []
+    for e in os.scandir(FOLDER):
+        with contextlib.suppress(OSError):
+            files.append((e.stat().st_mtime, e.stat().st_size, e.path))
+    total = 0
+    for i, (_, n, p) in enumerate(sorted(files, reverse=True)):
+        total += n
+        if (i >= 150 or total > 60 << 20) and p != out:
+            with contextlib.suppress(OSError):
+                os.unlink(p)
+    return out
+
+
+def lines(stream):
+    """Whole lines up to MOST_LINE, of longer ones the start: (line, complete)."""
+    parts, size = [], 0
+    ask = select.poll()
+    ask.register(stream, select.POLLIN)
+    ask.register(1, 0)                              # tells when nobody reads our answers any more
+    while True:
+        if any(fd == 1 for fd, _ in ask.poll()):
+            return                                  # Quickshell has gone or started itself anew
+        chunk = os.read(stream.fileno(), 1 << 16)
+        if not chunk:
+            return
+        while True:
+            i = chunk.find(b"\n")
+            piece = chunk if i < 0 else chunk[:i]
+            if size <= MOST_LINE:
+                parts.append(piece)
+            size += len(piece)
+            if i < 0:
+                break
+            yield b"".join(parts), size <= MOST_LINE
+            parts, size, chunk = [], 0, chunk[i + 1:]
+
+
+def content(line):
+    """A fingerprint of what a Notify call says: without the id it replaces and
+    its timeout. Quickshell does not tell when the same is sent once more."""
+    line = line[line.find(b'"data":['):]
+    line = re.sub(rb'^"data":\[("(?:[^"\\]|\\.)*"),\d+', rb"\1", line, count=1)
+    return hashlib.sha256(re.sub(rb",-?\d+\]\}\}?$", b"", line)).digest()
+
+
+def watch():
+    name = "org.freedesktop.Notifications"
+    p = subprocess.Popen(["busctl", "--user", "monitor", "--json=short",
+                          f"--match=type='method_call',interface='{name}',member='Notify'",
+                          f"--match=type='method_return',sender='{name}'"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    signal.signal(signal.SIGTERM, lambda *_: (p.kill(), os._exit(0)))
+    last = {}                                       # id -> what it said last
+    waiting = {}                                    # (sender, cookie) -> its verdict
+    for line, complete in lines(p.stdout):
+        if line.startswith(b'{"type":"method_call"'):
+            head = line[:2000].decode("utf-8", "replace")
+            cookie, sender = re.search(r'"cookie":(\d+)', head), re.search(r'"sender":"([^"]*)"', head)
+            if not cookie or not sender:
+                continue
+            png = None
+            if complete and re.search(rb'"(image-data|image_data|icon_data)":', line):
+                try:
+                    png = pixels(json.loads(line)["payload"]["data"][6])
+                except (ValueError, KeyError, IndexError, TypeError, AttributeError, OverflowError):
+                    pass
+            if len(waiting) > 200:
+                waiting.clear()
+            waiting[sender[1], int(cookie[1])] = {"content": content(line), "png": png, "big": not complete or len(line) > 12 << 20}
+        elif waiting and complete:
+            try:
+                m = json.loads(line)
+                known = waiting.pop((m.get("destination"), m.get("reply_cookie")), None)
+                if not known or m["payload"]["type"] != "u":
+                    continue
+                ident = m["payload"]["data"][0]
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                continue
+            again = last.pop(ident, None) == known["content"]
+            last[ident] = known["content"]              # the newest at the end
+            if len(last) > 300:
+                del last[next(iter(last))]
+            try:
+                path = store(known["png"]) if known["png"] and len(FOLDER) > 20 else ""
+            except OSError:
+                path = ""
+            try:
+                print(json.dumps({"id": ident, "file": path, "big": known["big"], "again": again}), flush=True)
+            except BrokenPipeError:
+                break
+    p.kill()
+    return 0
+
+
+def size_of(b):
+    """(width, height, ending) of a PNG, JPEG, GIF or WebP, read from its header; None = something else."""
+    if b[:8] == b"\x89PNG\r\n\x1a\n" and b[12:16] == b"IHDR":
+        return *struct.unpack(">II", b[16:24]), "png"
+    if b[:4] == b"GIF8":
+        return *struct.unpack("<HH", b[6:10]), "gif"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        if b[12:16] == b"VP8X":
+            return int.from_bytes(b[24:27], "little") + 1, int.from_bytes(b[27:30], "little") + 1, "webp"
+        if b[12:16] == b"VP8L":
+            n = int.from_bytes(b[21:25], "little")
+            return (n & 0x3fff) + 1, (n >> 14 & 0x3fff) + 1, "webp"
+        if b[12:16] == b"VP8 ":
+            w, h = struct.unpack("<HH", b[26:30])
+            return w & 0x3fff, h & 0x3fff, "webp"
+    if b[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(b) and b[i] == 0xff:
+            kind = b[i + 1]
+            if kind == 0xff:
+                i += 1
+            elif 0xc0 <= kind <= 0xcf and kind not in (0xc4, 0xc8, 0xcc):
+                h, w = struct.unpack(">HH", b[i + 5:i + 9])
+                return w, h, "jpg"
+            else:
+                i += 2 + struct.unpack(">H", b[i + 2:i + 4])[0]
+    return None
+
+
+def copy(path):
+    try:
+        # SVG icons only from where packages install them (an SVG can do more than a picture).
+        real = os.path.realpath(path)
+        if real.endswith((".svg", ".svgz")):
+            return real if real.startswith(TRUSTED) and os.path.isfile(real) and os.path.getsize(real) < 1 << 20 else ""
+        fd = os.open(real, os.O_RDONLY | os.O_NONBLOCK)         # NONBLOCK: a pipe must not stop us
+        with os.fdopen(fd, "rb") as f:
+            s = os.fstat(fd)
+            if not stat.S_ISREG(s.st_mode) or s.st_size > MOST_FILE:
+                return ""
+            data = f.read(MOST_FILE + 1)
+        size = size_of(data)
+        if not size or len(data) > MOST_FILE or not (0 < size[0] <= MOST_SIDE and 0 < size[1] <= MOST_SIDE):
+            return ""
+        name = f"{hashlib.sha256(data).hexdigest()[:32]}.{size[2]}"
+        out = f"{FOLDER}/{name}"
+        if not os.path.exists(out):
+            return store(data, name)
+        folder()
+        os.utime(out)
+        return out
+    except (OSError, ValueError, struct.error, IndexError):
+        return ""
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["watch"] :
+        sys.exit(watch())
+    if len(sys.argv) > 2 and sys.argv[1] == "copy" and len(FOLDER) > 20:
+        for path in sys.argv[2:]:
+            print(copy(path), flush=True)
+        sys.exit(0)
+    print(__doc__, file=sys.stderr)
+    sys.exit(1)

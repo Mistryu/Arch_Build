@@ -164,8 +164,8 @@ reload_apps() {
     # background service that reads its colours at start: restart it if it
     # runs (it starts again by itself when an app asks for a dialog).
     timeout 3 systemctl --user try-restart xdg-desktop-portal-gtk.service 2>/dev/null || true
-    # swaync: reload its CSS (theme.css is a link to ours).
-    timeout 3 swaync-client -rs -sw >/dev/null 2>&1 || true
+    # swaync, if it runs (asking would start it): reload its CSS (theme.css is a link to ours).
+    systemctl --user is-active --quiet swaync.service && timeout 3 swaync-client -rs -sw >/dev/null 2>&1 || true
 }
 
 # Desktop settings that live in files apps also write (so they can't be

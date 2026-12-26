@@ -48,7 +48,7 @@ PanelWindow {
             enabled: TouchMode.on
             acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
             function pull() {
-                win.bar.run(from.x > strip.width / 2 ? "qs ipc call quickpanel toggle" : "swaync-client -t -sw")
+                win.bar.run(from.x > strip.width / 2 ? "qs ipc call quickpanel toggle" : "~/.config/quickshell/apps/Notifications/notifyctl toggle")
             }
             onDown: if (win.top) pull()
             onUp: if (!win.top) pull()
@@ -95,12 +95,12 @@ PanelWindow {
                 onLeftClicked: win.bar.run("~/.local/bin/weather window")
                 onRightClicked: if (win.bar.weather) win.bar.weather.refresh()     // Waybar: update now
             }
-            Chip {                                // custom/notifications (swaync)
+            Chip {                                // custom/notifications (Quickshell or swaync)
                 text: win.bar.notesIcon
                 color: (win.bar.notes.alt ?? "").startsWith("dnd") ? Theme.yellow : Theme.foreground
                 tip: win.bar.notes.tooltip ?? ""; below: win.top
-                onLeftClicked: win.bar.run("swaync-client -t -sw")
-                onRightClicked: win.bar.run("swaync-client -d -sw")
+                onLeftClicked: win.bar.run("~/.config/quickshell/apps/Notifications/notifyctl toggle")
+                onRightClicked: win.bar.run("~/.config/quickshell/apps/Notifications/notifyctl dnd")
             }
             Chip {                                // custom/stay-awake
                 text: win.narrow ? "" : win.bar.stayAwake.text      // also in the quick panel

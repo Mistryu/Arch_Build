@@ -109,6 +109,19 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+comma | Notification centre (history) |
 | SUPER+CTRL+ALT+comma | Do not disturb on / off |
 
+### Notification centre (SUPER+CTRL+comma or the bar's bell, with Quickshell notifications)
+| Key | Action |
+|---|---|
+| j / k (↓ ↑), Page Down / Up, g / G | Move, first / last |
+| Enter (click) | Its main action, else the app's window; on a title: fold the group |
+| 1-9 | Its buttons |
+| Space (right click) | The whole text |
+| h / l (← →) | Fold / unfold the group, show the rest of it |
+| x / Delete (×, pull to the side) | Dismiss |
+| X / C | Dismiss all of this app / everything |
+| D | Do not disturb on / off |
+| Esc / q | Close |
+
 ### App launcher (SUPER+SPACE, inside the launcher)
 | Key | Action |
 |---|---|
@@ -148,7 +161,7 @@ New windows open to the right / below (`force_split = 2`).
 |---|---|
 | j / k (↓ ↑, Tab) | Move between tiles, sliders, rows, buttons |
 | h / l (← →) | Change the focused slider by 5 % (elsewhere: move) |
-| Enter / Space | Toggle the tile, open the list, mute (on a slider); on a notification: go to its app and dismiss it (no window found: open swaync's centre) |
+| Enter / Space | Toggle the tile, open the list, mute (on a slider); on a notification: go to its app and dismiss it (no window found: open the centre) |
 | x / Delete | Dismiss the focused notification (the next older one moves in) |
 | Right-click a tile | Open the system panel at Wi-Fi networks / Bluetooth |
 | Esc / q | Close |

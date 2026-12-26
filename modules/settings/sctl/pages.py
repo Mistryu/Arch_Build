@@ -14,7 +14,7 @@ import re
 import shutil
 
 from . import defapps, projector, system
-from .store import (BIN, HOME, KEYS, OVERRIDES, REPO, RUNTIME, HYPR_KEY, hypr_option, hypr_read, load, run)
+from .store import (BIN, HOME, KEYS, NOTIFYCTL, OVERRIDES, REPO, RUNTIME, HYPR_KEY, hypr_option, hypr_read, load, notify_app, run)
 
 
 def values(data, keys):
@@ -236,8 +236,13 @@ def power(data):
 # ---- Notifications ------------------------------------------------------------------------
 def notifications(data):
     out = values(data, [k for k in KEYS if k.startswith("notify.")])
-    out["dnd"] = run(["swaync-client", "-D", "-sw"]).strip() == "true"
-    out["count"] = run(["swaync-client", "-c", "-sw"]).strip()
+    # The program in use is its own default: "Defaults" never switches it.
+    app = out["v"]["notify.app"] = notify_app(data)
+    out["spec"]["notify.app"] = dict(out["spec"]["notify.app"], default=app)
+    out["changed"] = [k for k in out["changed"] if k != "notify.app"]
+    out["dnd"] = run([str(NOTIFYCTL), "dnd", "status"]).strip() == "true"
+    out["count"] = run([str(NOTIFYCTL), "count"]).strip()
+    out["owner"] = run([str(NOTIFYCTL), "owner"]).strip()
     return out
 
 
@@ -245,7 +250,7 @@ def notifications(data):
 UNITS = [  # the user units this desktop runs (install-config.sh USER_UNITS + the audio stack)
     ("waybar.service", "The bar"),
     ("quickshell.service", "Own panels and apps (this app too)"),
-    ("swaync.service", "Notifications"),
+    ("swaync.service", "Notifications, when Quickshell does not show them"),
     ("hypridle.service", "Idle: dim, lock, screen off, sleep"),
     ("hyprpaper.service", "Wallpaper"),
     ("hyprsunset.service", "Night light schedule"),

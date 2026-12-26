@@ -22,6 +22,7 @@ REPO = Path(__file__).resolve().parents[3]          # .../Arch_Build
 # can write there, and a planted trial file would be applied.
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
 BIN = HOME / ".local/bin"
+NOTIFYCTL = REPO / "config/quickshell/apps/Notifications/notifyctl"
 
 # "Never" for an idle step: hypridle has no off switch per step, so the
 # step gets a timeout nobody reaches (about three years).
@@ -68,7 +69,10 @@ KEYS = {
     "night.warm":  spec("int", 4500, 1500, 6000, help="evening colour temperature (K)"),
     "night.start": spec("str", "20:00", pattern=TIME, help="night light on at (HH:MM)"),
     "night.end":   spec("str", "7:00", pattern=TIME, help="night light off at (HH:MM)"),
-    # --- notifications (modules/notifications/swaync/config.json)
+    # --- notifications (modules/notifications/swaync/config.json; the same options
+    # for Quickshell's own, which reads overrides/notifications.json)
+    "notify.app": spec("str", "quickshell", choices=["swaync", "quickshell"],
+                       help="which program shows notifications (settingsctl notifications ...)"),
     "notify.positionX": spec("str", "right", choices=["left", "center", "right"]),
     "notify.positionY": spec("str", "bottom", choices=["top", "center", "bottom"]),
     "notify.control-center-positionY": spec("str", "top", choices=["top", "bottom"]),
@@ -77,7 +81,7 @@ KEYS = {
     "notify.timeout-critical": spec("int", 0, 0, 600, help="0 = until dismissed"),
     "notify.notification-window-width": spec("int", 500, 250, 900),
     "notify.control-center-width":      spec("int", 500, 300, 900),
-    "notify.notification-grouping":     spec("bool", False),
+    "notify.notification-grouping":     spec("bool", True),
     "notify.notification-2fa-action":   spec("bool", True),
     "notify.layer": spec("str", "top", choices=["top", "overlay"], help="overlay = popups also over fullscreen"),
     # --- look (modules/theme: themectl look / reload)
@@ -130,6 +134,18 @@ CONFIRM_KEYS = {"hypr.input.kb_layout", "hypr.input.kb_variant", "hypr.input.kb_
 
 def needs_confirm(key):
     return key in CONFIRM_KEYS or bool(MONITOR_KEY.match(key))
+
+
+def notify_app(data):
+    """The program that shows notifications: the choice, else the one in use (a
+    reset must never switch it), else swaync (never chosen on this machine)."""
+    if "notify.app" in data:
+        return data["notify.app"]
+    try:
+        app = json.loads((OVERRIDES / "notifications.json").read_text()).get("app")
+    except (OSError, ValueError, AttributeError):
+        app = None
+    return app if app in KEYS["notify.app"]["choices"] else "swaync"
 
 
 def load():

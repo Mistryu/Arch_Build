@@ -72,6 +72,10 @@ systemctl --user status power-watch     # "active (exited)" = no battery here; "
 journalctl -t powerctl                  # every warning and action
 ```
 
+Before the critical warning powerctl asks Quickshell for an answer (2 s, only
+when it shows the notifications): one that hangs is ended, so the warning is
+seen (modules/notifications).
+
 ### Trying it without a battery (or without draining one)
 
 `POWER_SUPPLY_DIR` points powerctl at a folder that looks like

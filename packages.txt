@@ -111,7 +111,7 @@ xdg-user-dirs                   # ~/Documents, ~/Downloads, ...
 waybar                  # (decided) the bar, configured first
 quickshell              # (decided) 1-2 small panels next to Waybar
 qt6-svg                 # SVG icons in Quickshell
-swaync                  # (for now) notifications + centre with DND; may move to Quickshell
+swaync                  # notifications + centre: fallback for Quickshell's own (settingsctl notifications)
 libnotify               # notify-send, used by my scripts
 upower                  # battery level and charging state (quick panel, settings Power page)
 

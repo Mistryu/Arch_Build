@@ -1,9 +1,10 @@
-// Notifications (swaync): do not disturb, where popups appear, how long
-// they stay. The keys are swaync's own option names; settingsctl merges
-// them into a copy of the repo's config and swaync reloads it.
+// Notifications: which program shows them (Quickshell, or swaync), do not disturb, where popups appear, how long
+// they stay. The keys are swaync's own option names; settingsctl hands
+// them to both (Quickshell: overrides/notifications.json, swaync: a merged config).
 import QtQuick
 import qs
 import qs.apps.Settings
+import qs.apps.Notifications
 
 Page {
     id: page
@@ -19,12 +20,22 @@ Page {
             label: "Do not disturb"
             hint: "Popups are hidden; notifications still collect in the centre (SUPER+CTRL+ALT+comma, right click on the bell)"
             checked: page.d.dnd === true
-            onToggled: on => Ctl.exec(["swaync-client", on ? "-dn" : "-df", "-sw"], () => page.reload())
+            onToggled: on => Ctl.exec([Notes.ctl, "dnd", on ? "on" : "off"], () => page.reload())
         }
         ActionRow { label: "Notification centre"; hint: (page.d.count || "0") + " waiting  ·  SUPER+CTRL+comma"; button: "Open"
-                    onActivated: Ctl.leave(["swaync-client", "-op", "-sw"]) }
+                    onActivated: Ctl.leave([Notes.ctl, "open"]) }
         ActionRow { sid: "notify-test"; label: "Send a test notification"; hint: "Shows where and how long popups appear, with the applied settings (hidden behind this window until you close it)"; button: "Send"
                     onActivated: Ctl.launch(["notify-send", "-a", "Settings", "Test notification", "This is how a normal notification looks."]) }
+    }
+
+    Section {
+        title: "Program"
+        ChoiceRow {
+            skey: "notify.app"
+            label: "Shown by"
+            hint: "swaync is the fallback and starts by itself if Quickshell fails. Quickshell takes over once swaync holds nothing more. Choosing swaync restarts Quickshell: this window closes and its list is emptied. Now: " + (page.d.owner || "?")
+            options: [{ value: "swaync", text: "swaync" }, { value: "quickshell", text: "Quickshell" }]
+        }
     }
 
     Section {
@@ -53,7 +64,7 @@ Page {
         }
         SwitchRow { skey: "notify.notification-grouping"; label: "Group by app"; hint: "Several notifications of one app fold into one" }
         SwitchRow { skey: "notify.notification-2fa-action"; label: "Copy button for login codes"; hint: "A notification with a code (123 456) gets a COPY button" }
-        ActionRow { label: "Everything else"; hint: "modules/notifications/swaync/config.json (all options: /etc/xdg/swaync/configSchema.json)"; button: "Edit file"
+        ActionRow { label: "Everything else (swaync)"; hint: "modules/notifications/swaync/config.json (all options: /etc/xdg/swaync/configSchema.json)"; button: "Edit file"
                     onActivated: Ctl.edit(Ctl.home + "/.config/swaync/config.json") }
     }
 }
