@@ -55,6 +55,9 @@ what else an app can do, such as a private window; Esc closes.
 - **Calculator:** qalc (libqalculate) understands units, percentages and
   currencies; nothing you type is sent anywhere (it may refresh exchange rates
   itself).
+  qalc can also run programs and read files, so the launcher allows only known
+  functions and runs it in a closed box (bubblewrap): no home folder, no network.
+  The rofi fallback does not have this yet: don't paste sums from strangers there.
 - **Window switcher:** built from `hyprctl clients` (rofi's own window mode
   is for X11). Focusing a window on another workspace switches to it.
 - **Actions:** the list is fixed in the script (`actions`); add a line

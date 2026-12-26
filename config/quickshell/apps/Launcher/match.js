@@ -105,5 +105,15 @@ function forQalc(text) {
         // "-": one unit (3.1 mi), not a mix (3 mi + 188 yd + ...).
         .replace(/\s+(?:in|to)\s+(?=[a-z€$£°])/gi, " to -")
 }
-// qalc can also draw, load and run things: a calculator needs none of that.
-function safeSum(text) { return text.length < 200 && !/\b(command|plot|load|save|export|include)/i.test(text) }
+// qalc can also draw, load and run things, and build such a call from pieces of
+// text. So no text (quotes) and only these functions; what gets past this still
+// meets the closed box qalc runs in (Launcher.qml).
+var FUNCTIONS = ("sqrt cbrt root abs exp ln log log2 log10 sin cos tan asin acos atan sinh cosh tanh round floor ceil trunc "
+    + "min max mean average sum factorial gcd lcm mod rem").split(" ")
+function safeSum(text) {
+    text = text.replace(/(\d)\s?['"](?![\p{L}_])/gu, "$1 ")             // 5'3": feet and inches
+    if (text.length >= 200 || /["'`\\;{}\n]/.test(text)) return false
+    if (/command|plot|load|save|export|include|concatenate|char|function|base|dec\s*\(/i.test(text)) return false
+    const calls = text.match(/[\p{L}_][\p{L}\p{N}_]*(?=\s*\()/gu) || []
+    return calls.every(name => FUNCTIONS.indexOf(name.toLowerCase()) >= 0 || /^(in|to|of|pi|e|x)$/i.test(name))
+}

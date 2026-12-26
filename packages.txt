@@ -121,6 +121,7 @@ rofi                    # (decided) script menus, launcher when Quickshell is do
                         # alternative: hyprlauncher (Hypr ecosystem, still 0.1.x)
 rofi-calc               # rofi plugin: calculator (SUPER+CTRL+C, prefix "=" in the launcher)
 libqalculate            # the calculator (qalc) of the launcher and rofi-calc
+bubblewrap              # the closed box the launcher's qalc runs in: no files, no network
 hyprlock                # (decided) lock screen
 hypridle                # (decided) idle: dim, lock, screen off
 hyprpaper               # (decided) static wallpaper

@@ -71,6 +71,19 @@ Scope {
     }
 
     // ---- Calculator (qalc; nothing leaves the computer) ----
+    // qalc has functions that run programs and read files. It gets a box without
+    // the home folder, network or desktop (bubblewrap); only its own settings and
+    // exchange rates are in it, read-only. No bubblewrap = no result.
+    readonly property var box: {
+        const home = Quickshell.env("HOME")
+        const conf = (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config") + "/qalculate"
+        const data = (Quickshell.env("XDG_DATA_HOME") || home + "/.local/share") + "/qalculate"
+        return ["timeout", "2", "bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+            "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64", "--symlink", "usr/bin", "/bin",
+            "--ro-bind-try", "/etc/localtime", "/etc/localtime", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/home",
+            "--ro-bind-try", conf, "/home/.config/qalculate", "--ro-bind-try", data, "/home/.local/share/qalculate",
+            "--setenv", "HOME", "/home", "--setenv", "PATH", "/usr/bin", "--setenv", "LANG", Quickshell.env("LANG") || "C.UTF-8"]
+    }
     property string result: ""
     property string resultFor: ""
     function sum() {
@@ -85,7 +98,7 @@ Scope {
             if (qalc.running) { restart(); return }
             if (!t.trim() || !Match.safeSum(t)) { root.result = ""; root.resultFor = ""; return }
             qalc.asked = root.text
-            qalc.command = ["timeout", "2", "qalc", "-t", "--", Match.forQalc(t)]
+            qalc.command = root.box.concat(["qalc", "-t", "--", Match.forQalc(t)])
             qalc.running = true
         }
     }
