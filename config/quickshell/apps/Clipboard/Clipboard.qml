@@ -267,6 +267,7 @@ Scope {
         active: root.open
         PanelWindow {
             id: win
+            onVisibleChanged: if (!visible) root.hide()    // its screen was unplugged
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: TouchMode.panelExclusion
@@ -497,12 +498,12 @@ Scope {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 spacing: 10
                                 Repeater {
-                                    model: ["No", "Yes"]
+                                    model: ["Yes", "No"]
                                     Rectangle {
                                         id: choice
                                         required property int index
                                         required property string modelData
-                                        readonly property bool sel: root.yes === (index === 1)
+                                        readonly property bool sel: root.yes === (index === 0)
                                         width: 110; height: TouchMode.on ? 46 : 36
                                         color: sel ? Theme.selection : Theme.lighterBackground
                                         border.width: 1; border.color: sel ? Theme.accent : Theme.border
@@ -512,8 +513,8 @@ Scope {
                                             color: Theme.foreground
                                             font.family: Theme.font; font.pixelSize: 13
                                         }
-                                        HoverHandler { cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) root.yes = choice.index === 1 }
-                                        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; longPressThreshold: 0; onTapped: root.answer(choice.index === 1) }
+                                        HoverHandler { cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) root.yes = choice.index === 0 }
+                                        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; longPressThreshold: 0; onTapped: root.answer(choice.index === 0) }
                                     }
                                 }
                             }
@@ -531,10 +532,10 @@ Scope {
                         anchors { left: parent.left; leftMargin: 20; right: clear.visible ? clear.left : parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
                         text: root.note ? root.note
-                            : root.asking ? "y yes    n no    ← →  Enter choose    Esc back"
+                            : root.asking ? "h l move    Enter choose    y / n    Esc back"
                             : !root.entries.length ? "Esc close"
                             : TouchMode.keysOff ? "Tap an entry to copy it"
-                            : card.beside ? "Enter copy    Del delete    Alt+P pin    Alt+Del clear all    ↓ ↑  Ctrl+j k"
+                            : card.beside ? "Enter copy    Del delete    Alt+P pin    Alt+Del clear all    ↓ ↑ Ctrl+j k move"
                             : "Enter copy    Del delete    Alt+P pin    Alt+Del clear all"
                         textFormat: Text.PlainText
                         color: root.note ? Theme.orange : Theme.darkForeground

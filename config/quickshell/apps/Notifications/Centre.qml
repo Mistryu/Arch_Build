@@ -108,6 +108,7 @@ Scope {
         active: root.open
         PanelWindow {
             id: win
+            onVisibleChanged: if (!visible) root.hide()    // its screen was unplugged
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Normal          // below the bar
@@ -127,7 +128,7 @@ Scope {
                 height: Math.min(most, head.height + (root.rows.length ? column.height + 16 : 120) + foot.height + 2)
                 Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 color: Theme.background
-                border.width: 1; border.color: Theme.border
+                border.width: 1; border.color: Theme.accent
                 clip: true
                 focus: true
                 Component.onCompleted: forceActiveFocus()
@@ -158,19 +159,26 @@ Scope {
                 Item {
                     id: head
                     x: 1; y: 1
-                    width: parent.width - 2; height: TouchMode.on ? 56 : 46
+                    width: parent.width - 2; height: TouchMode.on ? 56 : 50
                     Text {
-                        anchors { left: parent.left; leftMargin: 16; right: tools.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        id: headIcon
+                        x: 20; anchors.verticalCenter: parent.verticalCenter
+                        text: "󰂚"
+                        color: Theme.accent
+                        font.family: Theme.font; font.pixelSize: 20
+                    }
+                    Text {
+                        anchors { left: headIcon.right; leftMargin: 16; right: tools.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
-                        text: "Notifications" + (Notes.history.length ? "  ·  " + Notes.history.length : "")
+                        text: "Notifications" + (Notes.history.length ? " · " + Notes.history.length : "")
                         color: Theme.foreground
-                        font.family: Theme.font; font.pixelSize: 14; font.bold: true
+                        font.family: Theme.font; font.pixelSize: 17
                     }
                     Row {
                         id: tools
                         anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         spacing: 8
-                        Tool { text: Notes.dnd ? "󰂛  Do not disturb: on" : "󰂚  Do not disturb"; on: Notes.dnd; onUsed: Notes.setDnd(!Notes.dnd) }
+                        Tool { text: Notes.dnd ? "󰂛  Do not disturb" : "󰂚  Do not disturb"; on: Notes.dnd; onUsed: Notes.setDnd(!Notes.dnd) }
                         Tool { text: "Clear all"; visible: Notes.history.length > 0; onUsed: Notes.clearAll() }
                     }
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
@@ -295,9 +303,9 @@ Scope {
                     width: parent.width - 2; height: 32
                     Rectangle { width: parent.width; height: 1; color: Theme.border }
                     Text {
-                        anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
-                        text: root.said || (root.rows.length ? "Enter open   space more   x dismiss   X app   C all   D quiet" : "D do not disturb   Esc close")
+                        text: root.said || (root.rows.length ? "Enter open    space more    x dismiss    X app    C all    D quiet" : "D do not disturb    Esc close")
                         textFormat: Text.PlainText
                         color: Theme.darkForeground
                         font.family: Theme.font; font.pixelSize: 11

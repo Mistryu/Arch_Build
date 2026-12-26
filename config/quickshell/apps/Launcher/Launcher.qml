@@ -182,6 +182,7 @@ Scope {
         active: root.open
         PanelWindow {
             id: win
+            onVisibleChanged: if (!visible) root.hide()    // its screen was unplugged
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: TouchMode.panelExclusion
@@ -383,7 +384,7 @@ Scope {
                     Text {
                         anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
-                        text: root.inside ? "Enter open    Esc back" : "=  calculate    @  windows    >  actions    #  clipboard    ↓ ↑  Ctrl+j k"
+                        text: root.inside ? "Enter open    Esc back" : "= calculate    @ windows    > actions    # clipboard    ↓ ↑ Ctrl+j k move"
                         color: Theme.darkForeground
                         font.family: Theme.font; font.pixelSize: 11
                     }

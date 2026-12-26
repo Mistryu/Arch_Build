@@ -258,6 +258,7 @@ Scope {
         active: root.open
         PanelWindow {
             id: win
+            onVisibleChanged: if (!visible) root.hide()    // its screen was unplugged
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: TouchMode.panelExclusion
@@ -269,7 +270,7 @@ Scope {
 
             Rectangle {
                 id: card
-                readonly property int rowHeight: TouchMode.on ? 84 : 70
+                readonly property int rowHeight: TouchMode.on ? 84 : 76
                 readonly property int room: Math.floor((win.height - y - 24 - head.height - foot.height - 12) / rowHeight)
                 width: Math.min(640, parent.width - 24)
                 x: (parent.width - width) / 2
@@ -307,19 +308,19 @@ Scope {
                 Item {
                     id: head
                     x: 1; y: 1
-                    width: parent.width - 2; height: 48
+                    width: parent.width - 2; height: 50
                     Text {
                         id: headIcon
                         x: 20; anchors.verticalCenter: parent.verticalCenter
                         text: "󰕓"
                         color: Theme.accent
-                        font.family: Theme.font; font.pixelSize: 18
+                        font.family: Theme.font; font.pixelSize: 20
                     }
                     Text {
-                        anchors { left: headIcon.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                        anchors { left: headIcon.right; leftMargin: 16; verticalCenter: parent.verticalCenter }
                         text: "Devices"
                         color: Theme.foreground
-                        font.family: Theme.font; font.pixelSize: 15; font.bold: true
+                        font.family: Theme.font; font.pixelSize: 17
                     }
                     Text {
                         visible: root.broken && root.rows.length > 0
@@ -410,7 +411,7 @@ Scope {
                         elide: Text.ElideRight
                         text: root.asking !== "" ? "Enter unlock    Tab show / hide    Esc back"
                             : root.rows.length === 0 ? "Esc close"
-                            : "j k device    h l button    Enter    o open    r read only    e eject    Esc"
+                            : "j k device    h l button    Enter choose    o open    r read only    e eject    Esc close"
                         color: Theme.darkForeground
                         font.family: Theme.font; font.pixelSize: 11
                     }

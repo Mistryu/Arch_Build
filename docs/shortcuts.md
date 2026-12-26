@@ -141,6 +141,7 @@ New windows open to the right / below (`force_split = 2`).
 | Alt+Delete | clear all except pins; asks first (y / n) |
 | Shift+↓ ↑ or Ctrl+Shift+j / k | scroll the preview |
 | Esc | close |
+
 ### Calculator (SUPER+CTRL+C, inside the calculator)
 | Key | Action |
 |---|---|

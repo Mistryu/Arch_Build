@@ -185,6 +185,7 @@ Scope {
         active: root.open
         PanelWindow {
             id: win
+            onVisibleChanged: if (!visible) root.hide()    // its screen was unplugged
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: TouchMode.panelExclusion
@@ -474,9 +475,9 @@ Scope {
                         anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
                         text: TouchMode.keysOff ? "Tap the result to copy, a line to take it back"
-                            : root.index >= 0 ? "Enter take back   Tab its result   Del remove   Ctrl+Del all"
-                            : root.taken ? "Enter close   + - * / go on with the result"
-                            : "Enter copy   ↓ ↑ history   Ctrl+b buttons   Esc close"
+                            : root.index >= 0 ? "Enter take back    Tab its result    Del remove    Ctrl+Del all"
+                            : root.taken ? "Enter close    + - * / go on with the result"
+                            : "Enter copy    ↓ ↑ history    Ctrl+b buttons    Esc close"
                         color: Theme.darkForeground
                         font.family: Theme.font; font.pixelSize: 11
                     }

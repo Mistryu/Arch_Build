@@ -3,7 +3,7 @@
 Quickshell draws desktop UI from QML files. Here it is used for **non-critical
 parts only**, each with a fallback, because Quickshell is still alpha (its QML
 API may change until 1.0; see `docs/update-notes.md`). The important parts
-stay on the proven tools: Waybar, rofi, swaync, hyprlock.
+stay on the proven tools or fall back to them: Waybar, rofi, swaync, hyprlock.
 
 | App | Opens with | Fallback without Quickshell |
 |---|---|---|
@@ -475,6 +475,7 @@ qs ipc call osd status                                # what it shows; `osd clos
 
 The time stamp (microseconds) lets it ignore an older value that arrives
 late while a key is held (only while it is on screen, and up to 2 s older).
+
 ## Devices
 
 `apps/Devices/` (SUPER+CTRL+D): USB sticks, disks, SD cards, encrypted disks

@@ -185,6 +185,7 @@ Scope {
     CoverStage {
         id: win
         shown: root.open
+        onVisibleChanged: if (!visible && root.open) root.hide()    // its screen was unplugged
         layerName: "quickshell-powermenu"
         // Above everything, also in touch mode: a fullscreen window must not
         // hide it, and nothing in it needs the on-screen keyboard.
@@ -215,7 +216,7 @@ Scope {
                     font.family: Theme.font; font.pixelSize: 20
                 }
                 Text {
-                    anchors { left: glyph.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                    anchors { left: glyph.right; leftMargin: 16; verticalCenter: parent.verticalCenter }
                     text: "Power"
                     color: Theme.foreground
                     font.family: Theme.font; font.pixelSize: 17
@@ -362,8 +363,8 @@ Scope {
                     anchors { left: parent.left; leftMargin: 24; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
                     text: TouchMode.keysOff ? (root.question ? "Tap outside to cancel" : "Tap outside to close")
-                        : root.question ? "h j k l  move    Enter  choose    y / n    Esc  back"
-                        : "h j k l  move    Enter or letter  choose    Esc  close"
+                        : root.question ? "h j k l move    Enter choose    y / n    Esc back"
+                        : "h j k l move    Enter or letter choose    Esc close"
                     color: Theme.darkForeground
                     font.family: Theme.font; font.pixelSize: 11
                 }

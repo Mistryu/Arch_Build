@@ -46,7 +46,8 @@ Item {
             wrapMode: Text.Wrap; maximumLineCount: row.note && !row.busy ? 3 : 1
             text: !row.d ? "" : row.note ? row.note.text : row.app.about(row.d)
             textFormat: Text.PlainText
-            color: !row.note || row.busy ? Theme.darkForeground : row.note.kind === "ok" ? Theme.green : row.note.kind === "bad" ? Theme.orange : Theme.darkForeground
+            // On the selected row green and orange are too weak in some themes.
+            color: !row.note || row.busy ? Theme.darkForeground : row.sel ? Theme.foreground : row.note.kind === "ok" ? Theme.green : row.note.kind === "bad" ? Theme.orange : Theme.darkForeground
             font.family: Theme.font; font.pixelSize: 11
         }
         Item {                                    // how full it is; while busy: a bar that moves
