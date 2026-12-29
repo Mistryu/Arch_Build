@@ -317,5 +317,50 @@ konsole                 # [user] Plasma's terminal; also a spare terminal if kit
 # #############################################################################
 telegram-desktop        # [user] Telegram messenger; official repo, so no Flatpak needed
 spotify-launcher        # [user] Spotify's own app: official repo, fetches it from Spotify and checks the signature
-flatpak                 # [user] Flathub, for apps not in the repos (Discord...)
+flatpak                 # [user] Flathub, for apps not in the repos (Heroic, Zoom)
                         # moved out of base 2026-10-27: unused there, ~100 MB of deps
+
+# --- Everyday ----------------------------------------------------------------
+signal-desktop          # [user] Signal messenger, linked to the phone
+discord                 # [user] Discord: official repo, so no Flatpak needed
+firefox                 # [user] second browser beside Brave
+zotero                  # [user] collects sources and makes bibliographies
+xournalpp               # [user] handwritten notes, writing on PDFs (pen)
+pdfarranger             # [user] merge, split, turn and reorder PDF pages
+impression              # [user] writes ISO / IMG files to USB sticks (instead of balenaEtcher)
+krita                   # [user] drawing and painting
+gimp                    # [user] photo editing
+
+# --- LaTeX -------------------------------------------------------------------
+texlive-basic           # [user] LaTeX itself (pdflatex, lualatex)
+texlive-latexrecommended # the packages most documents use
+texlive-latexextra      # many more packages (large)
+texlive-fontsrecommended # the usual fonts
+texlive-pictures        # TikZ / PGF drawings
+texlive-binextra        # latexmk (builds a document completely), chktex
+
+# --- Programming -------------------------------------------------------------
+clang                   # [user] C / C++ compiler, clangd, clang-format
+cmake                   # [user] build system for C / C++ projects
+jdk25-openjdk           # [user] Java 25 (long-term support); more: `archlinux-java status`
+ruby                    # [user] Ruby
+aur:visual-studio-code-bin # [user] VS Code by Microsoft (`code` in the repos lacks some extensions); PKGBUILD read 2026-12-29
+
+# --- Network and security tools ----------------------------------------------
+wireshark-qt            # [user] look into network traffic, packet by packet
+nmap                    # [user] which devices and ports are there (only in networks you may test)
+tcpdump                 # [user] network traffic in the terminal
+hashcat                 # [user] tests how strong password hashes are
+intel-compute-runtime   # OpenCL for the Intel GPU: hashcat needs it
+
+# --- Containers --------------------------------------------------------------
+docker                  # [user] containers; always `sudo docker`: its group equals root
+docker-compose          # [user] several containers from one file (`sudo docker compose up`)
+docker-buildx           # builds images (`docker build`)
+
+# --- Games and Flatpak -------------------------------------------------------
+steam                   # [user] Steam; needs [multilib] in /etc/pacman.conf
+lib32-vulkan-intel      # 32-bit graphics driver for Steam's games (multilib)
+prismlauncher           # [user] Minecraft launcher
+flatpak:com.heroicgameslauncher.hgl # [user] Epic, GOG and Amazon games
+flatpak:us.zoom.Zoom    # [user] Zoom; as a Flatpak it sees less of the system

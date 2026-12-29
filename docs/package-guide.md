@@ -309,3 +309,120 @@ Lists installed packages with known vulnerabilities (CVEs) and whether an update
 Starts Spotify. The first start downloads Spotify's own app into your home
 folder and checks its signature; later starts keep it up to date.
 - Open it from the launcher (SUPER+SPACE), then log in once
+
+## telegram-desktop
+Telegram messenger.
+- Open it from the launcher and scan the code with your phone
+
+## signal-desktop
+Signal on the computer.
+- Phone: Settings > Linked devices > scan the code
+
+## discord
+Chat, voice and video.
+- Open it from the launcher
+
+## firefox
+The second browser, beside Brave.
+- `firefox --private-window`: a private window
+
+## zotero
+Collects papers and writes the bibliography.
+- Its browser add-on (zotero.org/download) saves a source with one click
+- LaTeX: right click a collection > Export > BibTeX
+
+## xournalpp
+Handwritten notes, and writing on PDFs.
+- File > Annotate PDF, then File > Export as PDF
+
+## pdfarranger
+Merge, split, turn and sort PDF pages by dragging.
+- Import several files, sort the pages, save as a new PDF
+
+## impression
+Writes an ISO or IMG file to a USB stick. **Everything on the stick is erased.**
+- Choose the image, choose the stick, Write
+
+## krita
+Drawing and painting, made for a pen.
+- Tab: hide / show all panels
+
+## gimp
+Photo editing.
+- File > Export As: save as PNG or JPG (Save makes GIMP's own .xcf)
+
+## texlive-basic
+LaTeX: documents from text files.
+- `latexmk -pdf paper.tex`: build it completely, bibliography included
+- `latexmk -pdf -pvc paper.tex`: again after every save
+- `latexmk -c`: remove the helper files
+
+## clang
+C / C++ compiler and tools.
+- `clang -Wall -g main.c -o main`: compile with warnings
+- `clang-format -i main.c`: tidy the code
+
+## cmake
+Builds C / C++ projects.
+- `cmake -B build && cmake --build build`: configure and build
+
+## jdk25-openjdk
+Java 25.
+- `java Main.java`: run a single file
+- `archlinux-java status`: which versions there are; `sudo archlinux-java set <name>`: switch
+
+## ruby
+The Ruby language.
+- `ruby script.rb`, `irb`: try something out
+- `gem install --user-install <name>`: a library, only for you
+
+## visual-studio-code-bin
+Microsoft's VS Code.
+- `code .`: open this folder
+- `code --list-extensions`: installed extensions
+
+## wireshark-qt
+Shows network traffic packet by packet.
+- `sudo tcpdump -i any -w trace.pcap`, then open trace.pcap: capturing needs root, looking doesn't
+- Filter: `dns`, `tcp.port == 443`, `ip.addr == 10.0.0.5`
+
+## nmap
+Finds devices and open ports. Only in networks you may test.
+- `nmap -sn 10.0.0.0/24`: which devices are there
+- `nmap -sV <address>`: which services answer
+
+## tcpdump
+Network traffic in the terminal.
+- `sudo tcpdump -i any port 53`: name lookups, live
+
+## hashcat
+Tests how strong password hashes are (your own).
+- `hashcat -I`: does it see the GPU?
+- `hashcat -b -m 0`: a short speed test
+
+## docker
+Containers. Always with sudo: whoever may use docker without it is root in practice.
+- `sudo docker run --rm -it debian bash`: a throw-away Debian
+- `sudo docker ps -a`, `sudo docker system prune`: what is there; tidy up
+- `-p 127.0.0.1:8080:80`: reachable only from this computer. **Without `127.0.0.1` Docker opens the port past the firewall**
+
+## docker-compose
+Several containers from one `compose.yaml`.
+- `sudo docker compose up -d`, `sudo docker compose logs -f`, `sudo docker compose down`
+
+## steam
+Games.
+- Settings > Storage: add the folder in ~/Games, it is in no snapshot
+- Compatibility > Proton: for Windows games
+
+## prismlauncher
+Minecraft with several versions and mod packs side by side.
+- Add Instance: a version or a mod pack
+
+## com.heroicgameslauncher.hgl
+Games from Epic, GOG and Amazon.
+- Log in to the shop, then install from the library
+
+## us.zoom.Zoom
+Video calls.
+- `flatpak run us.zoom.Zoom`, or from the launcher
