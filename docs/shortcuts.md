@@ -303,7 +303,8 @@ key down (while folded this needs a system setting: modules/touch/README.md).
 | F12 key, SUPER+SHIFT+S or PRINT | Area: drag, then move / resize the frame in satty |
 | Fn+SHIFT+F12 or SHIFT+PRINT | Whole screen (copied) |
 | Fn+CTRL+F12 or CTRL+PRINT | Click a window (copied) |
-| SUPER+SHIFT+O, Fn+CTRL+SHIFT+F12 or CTRL+SHIFT+PRINT | Drag an area: read its text (OCR) and copy it |
+| SUPER+SHIFT+O | Drag an area: read its text (OCR) and copy it |
+| Fn+CTRL+SHIFT+F12 or CTRL+SHIFT+PRINT | The same |
 | in satty: Enter / Ctrl+S / Esc | Copy / save / cancel |
 | in satty: o, then click | Add a picture (its window stays in front until you choose, or cancel with Esc) |
 
