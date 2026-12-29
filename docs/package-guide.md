@@ -426,3 +426,6 @@ Games from Epic, GOG and Amazon.
 ## us.zoom.Zoom
 Video calls.
 - `flatpak run us.zoom.Zoom`, or from the launcher
+- It only runs as an old X11 app, so it needs the screen's scale once, or it is
+  tiny: `flatpak override --user --env=QT_SCREEN_SCALE_FACTORS=1.6 us.zoom.Zoom`
+  (use the scale of your screen, then restart Zoom)

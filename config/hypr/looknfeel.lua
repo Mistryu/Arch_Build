@@ -143,6 +143,12 @@ hl.config({
         -- HDR videos are shown in normal colours instead.
         cm_auto_hdr = 0,
     },
+    xwayland = {
+        -- Old (X11) apps: don't enlarge their finished picture, that makes them
+        -- pixelated. They are sharp now, but small unless the app scales itself
+        -- (Zoom: see docs/package-guide.md).
+        force_zero_scaling = true,
+    },
     misc = {
         force_default_wallpaper = -1,    -- Set to 0 or 1 to disable the anime mascot wallpapers
         disable_hyprland_logo   = false, -- If true disables the random hyprland logo / anime girl background. :(
