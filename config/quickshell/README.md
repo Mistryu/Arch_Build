@@ -442,7 +442,8 @@ asks first; only your own programs can be ended.
 hover), a ping every 2 seconds to 1.1.1.1 (Cloudflare). The speed test only
 runs when started; it exchanges zeros with speed.cloudflare.com for about 13
 seconds, which can be several 100 MB on a fast line: not for a phone hotspot.
-The last result is kept in `~/.local/state/system-panel/`.
+The last result is kept in `~/.local/state/system-panel/`. After a lot of data
+Cloudflare refuses for a while: the page then says from when it works again.
 
 **Storage:** `du` over the system disk, at most every 10 minutes (r = now).
 File sizes are before btrfs compression, so the groups can add up to more than

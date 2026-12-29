@@ -456,6 +456,13 @@ def storage_scan():
 
 
 # ---- Speed test ------------------------------------------------------------------
+class Refused(OSError):
+    """The test server wants a break; `again` = when it answers again (Unix time)."""
+    def __init__(self, wait):
+        super().__init__("the test server wants a break")
+        self.again = int(time.time()) + int(wait) if str(wait or "").isdigit() else None
+
+
 class SpeedTest:
     """Several connections at once for a few seconds each way; the first second
     (connections speeding up) does not count. Nothing is sent but zeros."""
@@ -464,7 +471,7 @@ class SpeedTest:
     HEADERS = {"User-Agent": "speedtest-script/1.0"}
 
     def __init__(self):
-        self.lock, self.errors = threading.Lock(), []
+        self.lock, self.errors, self.refused = threading.Lock(), [], None
         self.new_part()
 
     def new_part(self):
@@ -519,7 +526,10 @@ class SpeedTest:
                                   headers={**self.HEADERS, "Content-Length": str(self.UP)})
                     r = c.getresponse()
                     if r.status == 429:
-                        raise OSError("too many tests in a short time, try again later")
+                        # Asking on would only annoy it, and fewer connections measure wrong.
+                        self.refused = Refused(r.getheader("Retry-After"))
+                        stop.set()
+                        return
                     if r.status != 200:
                         raise OSError(f"the test server answered {r.status}")
                     while not stop.is_set():
@@ -547,6 +557,8 @@ class SpeedTest:
         base, marks, speed = None, deque(maxlen=6), 0
         while (now := time.perf_counter() - start) < self.SECONDS:
             time.sleep(0.2)
+            if self.refused:
+                raise self.refused
             now, seen = time.perf_counter() - start, count[0]
             marks.append((now, seen))
             if base is None and now >= self.WARMUP:
@@ -568,9 +580,9 @@ class SpeedTest:
             down, a = self.measure("down")
             up, b = self.measure("up")
         except (OSError, http.client.HTTPException) as e:
-            self.say(phase="error", error=str(e) or "no connection")
+            self.say(phase="error", error=str(e) or "no connection", again=getattr(e, "again", None), refused=isinstance(e, Refused))
             return 1
-        result = {"at": int(time.time()), "down": down, "up": up, "ping": ping, "jitter": jitter, "bytes": a + b}
+        result = {"v": 2, "at": int(time.time()), "down": down, "up": up, "ping": ping, "jitter": jitter, "bytes": a + b}
         os.makedirs(STATE, exist_ok=True)
         with open(STATE + "/speedtest.json.new", "w") as f:
             json.dump(result, f)

@@ -139,7 +139,6 @@ Column {
             Heading {
                 text: "Speed test"
                 note: page.testing ? ({ ping: "measuring response time", down: "downloading", up: "uploading" })[page.speed.phase] ?? ""
-                    : page.speed.phase === "error" ? ""
                     : page.speed.at ? "last test " + page.sys.when(page.speed.at) + "  ·  used " + page.sys.size(page.speed.bytes) : "Cloudflare  ·  can use several 100 MB"
             }
             Item {
@@ -210,7 +209,10 @@ Column {
                 visible: page.speed.phase === "error"
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "The test did not work: " + (page.speed.error ?? "")
+                text: page.speed.refused
+                    ? "Cloudflare, the test server, allows only so much data in a while. "
+                      + (page.speed.again ? "Next test possible at " + Qt.formatTime(new Date(page.speed.again * 1000 + 59000), "HH:mm") + "." : "Try again later.")
+                    : "The test did not work: " + (page.speed.error ?? "")
                 textFormat: Text.PlainText
                 color: Theme.orange
                 font.family: Theme.font; font.pixelSize: 12

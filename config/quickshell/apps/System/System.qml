@@ -136,6 +136,7 @@ Scope {
 
     // ---- Speed test: only when asked; stops when the panel closes ----
     property var speed: ({})                      // { phase, down, up, ping, progress, ... }
+    property var lastSpeed: ({})                  // the last complete one; stays visible beside an error
     readonly property alias testing: speedTest.running
     function toggleSpeedTest() {
         if (testing) { speedTest.running = false; return }
@@ -151,7 +152,8 @@ Scope {
             onRead: line => {
                 let r
                 try { r = JSON.parse(line) } catch (e) { return }
-                if (r.phase === "done" || r.phase === "error") sys.speed = r
+                if (r.phase === "done") sys.speed = sys.lastSpeed = r
+                else if (r.phase === "error") sys.speed = Object.assign({}, sys.lastSpeed, r)
                 else {
                     const s = Object.assign({}, sys.speed, { phase: r.phase, progress: r.progress })
                     if (r.phase !== "ping") s[r.phase] = r.mbps
@@ -164,7 +166,13 @@ Scope {
         id: lastTest
         path: sys.state + "/speedtest.json"
         printErrors: false                        // none yet
-        onLoaded: { try { if (!sys.testing) sys.speed = JSON.parse(text()) } catch (e) {} }
+        onLoaded: {
+            let r = {}
+            try { r = JSON.parse(text()) } catch (e) {}
+            if (r.v !== 2) r = {}                 // older ones measured the upload wrong
+            sys.lastSpeed = r
+            if (!sys.testing) sys.speed = r
+        }
         onLoadFailed: if (!sys.testing) sys.speed = {}
     }
 
