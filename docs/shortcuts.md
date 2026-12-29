@@ -199,7 +199,7 @@ New windows open to the right / below (`force_split = 2`).
 | s | Network: start or stop the speed test |
 | e | Network: Wi-Fi networks (opens by itself when nothing is connected) |
 | in that list | j / k choose, Enter connect, d disconnect, x forget (asks), w Wi-Fi on / off, a connection editor (VPN, fixed address), Esc back; password: Tab shows it |
-| Bluetooth page | j / k choose, Enter connect or pair, d disconnect, x forget (asks), s search for new devices, w Bluetooth on / off, a blueman |
+| Bluetooth page | j / k choose, Enter connect or pair, d disconnect, x forget (asks), s search for new devices, w Bluetooth on / off, a Blueman (the older app, for a code to type or special settings) |
 | t | Battery: history of 24 hours / 7 days |
 | p | Battery: power settings |
 | r | Storage: scan again |
@@ -303,8 +303,9 @@ key down (while folded this needs a system setting: modules/touch/README.md).
 | F12 key, SUPER+SHIFT+S or PRINT | Area: drag, then move / resize the frame in satty |
 | Fn+SHIFT+F12 or SHIFT+PRINT | Whole screen (copied) |
 | Fn+CTRL+F12 or CTRL+PRINT | Click a window (copied) |
-| Fn+CTRL+SHIFT+F12 or CTRL+SHIFT+PRINT | Drag an area: read its text (OCR) and copy it |
+| SUPER+SHIFT+O, Fn+CTRL+SHIFT+F12 or CTRL+SHIFT+PRINT | Drag an area: read its text (OCR) and copy it |
 | in satty: Enter / Ctrl+S / Esc | Copy / save / cancel |
+| in satty: o, then click | Add a picture (its window stays in front until you choose, or cancel with Esc) |
 
 The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
 

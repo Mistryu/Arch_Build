@@ -70,7 +70,8 @@ case "${1:-}" in
         # written to disk); only the text ends up in the clipboard.
         # Languages: tesseract language codes joined with "+", e.g. "eng+pol".
         # Each needs its package (tesseract-data-pol, ...); see README.md.
-        langs=${SCREENSHOT_OCR_LANGS:-eng}
+        # Without a choice: English, and Polish when its package is there.
+        langs=${SCREENSHOT_OCR_LANGS:-eng$([[ -r /usr/share/tessdata/pol.traineddata ]] && echo +pol || true)}
         area=$(slurp) || exit 0                       # Esc cancels
         # --psm 6: treat the area as one block of text (works well for the
         # short snippets people select).

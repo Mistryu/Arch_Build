@@ -69,6 +69,18 @@ hl.window_rule({
     size   = "monitor_w*0.6 monitor_h*0.7",
 })
 
+hl.window_rule({
+    -- The same dialog, opened by the screenshot editor (satty: "Add Image",
+    -- "Save Image As"). satty is fullscreen and ignores every key and click
+    -- while its dialog is open. One click beside the dialog put satty in front
+    -- of it: the dialog was hidden and nothing worked any more. So the dialog
+    -- keeps the focus until it is closed (Cancel, or SUPER+W).
+    name  = "satty-dialog-in-front",
+    match = { class = "^xdg-desktop-portal-gtk$", title = "^(Add Image|Save Image As)$" },
+
+    stay_focused = true,
+})
+
 -- ---------------------------------------------------------------------------
 --  Notifications under fullscreen (part of modules/notifications)
 -- ---------------------------------------------------------------------------

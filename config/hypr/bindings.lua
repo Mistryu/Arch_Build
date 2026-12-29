@@ -298,6 +298,7 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 -- (F12 no longer reaches apps; the browser's developer tools also open with
 -- CTRL+SHIFT+I.)
 bind("SUPER + SHIFT + S", "Screenshot: area (HP's F12 key)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
+bind("SUPER + SHIFT + O", "Read text from an area (OCR, copy)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot ocr"))
 for _, key in ipairs({ "PRINT", "F12" }) do
     bind(key, "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
     bind("SHIFT + " .. key, "Screenshot: whole screen (copy)",             hl.dsp.exec_cmd("$HOME/.local/bin/screenshot screen"))

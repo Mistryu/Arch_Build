@@ -175,8 +175,9 @@ cliphist                # (decided) clipboard history, picked in a Quickshell ap
 grim                    # takes the screenshots (PRINT keys)
 slurp                   # lets you drag a screen area (for grim)
 satty                   # [user] [CHOICE] screenshot editor: arrows, text, blur, crop
-tesseract               # OCR engine: CTRL+SHIFT+PRINT reads text from a screen area, locally
+tesseract               # OCR engine: SUPER+SHIFT+O reads text from a screen area, locally
 tesseract-data-eng      # OCR language data, English (more: tesseract-data-<code>, see modules/screenshot)
+tesseract-data-pol      # OCR language data, Polish
 
 
 # --- Files, disks, monitors, devices -----------------------------------------
