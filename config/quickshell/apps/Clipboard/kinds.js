@@ -12,6 +12,20 @@ const HINTS = [/[;{]\s*\}?\s*$/, /\b(?:function|def|class|fn|func|struct|interfa
     /\b(?:const|let|var|local|readonly property)\s+[\w ]+\s*[=:]/, /^(?:import|from|using|package|require)\b\s*[\w<"'{(*.]/, /=>|->|::|===|!==|&&|\|\|/,
     /<\/[a-z][\w-]*>/i, /\b(?:return|elif|endif|esac|fi)\b[^.]*[;)}]/, /\$\(|\$\{|"\$\w/, /\bselect\b.+\bfrom\b/i, /\w\([^)]*\)\s*[;{]/]
 
+// Looks like a password or a key: one "word" with at least three of small,
+// capital, digit and sign, or a known start. Only a guess, so it is hidden, not
+// removed. A password made of plain words is not noticed.
+const KEYS = /^(?:gh[pousr]_|github_pat_|glpat-|sk-|xox[abprs]-|AKIA|eyJ[\w-]+\.)\S+$|^-----BEGIN [A-Z ]*PRIVATE KEY/
+function secret(text) {
+    const t = text.trim()
+    if (KEYS.test(t)) return true
+    if (/\s/.test(t) || t.length < 8 || t.length > 128) return false
+    if (/^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(t)) return false                      // mail address
+    if (/^[\w.-]+\.[a-z][a-z0-9]{0,4}$/i.test(t)) return false                     // file name, web address
+    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t)) return false      // UUID
+    return [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(c => c.test(t)).length > 2
+}
+
 // "#rgb", "#rrggbbaa", "rgb(1, 2, 3)", "hsl(120 50% 50% / 0.5)" as { r, g, b, a }, 0..1.
 function colour(text) {
     const t = text.trim().toLowerCase()
@@ -53,6 +67,11 @@ function describe(row) {
         const p = t.replace(/^file:\/\//, "").replace(/\/$/, "")
         const at = p.lastIndexOf("/")
         return as("path", "File", t.endsWith("/") ? "󰉋" : "󰈔", p.slice(at + 1) || p, p.slice(0, at) || "/")
+    }
+    if (secret(t)) {
+        as("secret", "Hidden", "󰌾", "••••••••••••", "Looks like a password")
+        r.find = "hidden password"                    // typing must not find out what is in it
+        return r
     }
     if (SURE.some(h => h.test(t)) || HINTS.filter(h => h.test(t)).length > 1) return as("code", "Code", "󰅩", t, "")
     return as("text", "Text", "󰈙", t, "")

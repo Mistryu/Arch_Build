@@ -226,6 +226,7 @@ what is stored and for how long is in `modules/clipboard/README.md`.
 | Enter, click, tap | copy it back; the window closes when Ctrl+V is ready |
 | Delete, the x | remove it (Ctrl+d deletes a typed letter) |
 | Alt+P, the pin | pin / unpin: pins survive the limit and "clear all", until logout (or a crash of `cliphist.service`) |
+| Alt+S, click on the preview | show / hide what looks like a password (dots until then, and again when another entry is chosen) |
 | Alt+Delete, "Clear all" | asks first: y / n, or ← → (h l) and Enter |
 
 | File | What |

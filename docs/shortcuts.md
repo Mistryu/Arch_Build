@@ -140,6 +140,7 @@ New windows open to the right / below (`force_split = 2`).
 | Enter or a click | copy it back, then Ctrl+V (**Ctrl+Shift+V** in kitty) |
 | Delete | remove the entry (Ctrl+d deletes a typed letter) |
 | Alt+P | pin / unpin: stays at the top until logout |
+| Alt+S | show / hide an entry that looks like a password |
 | Alt+Delete | clear all except pins; asks first (y / n) |
 | Shift+↓ ↑ or Ctrl+Shift+j / k | scroll the preview |
 | Esc | close |

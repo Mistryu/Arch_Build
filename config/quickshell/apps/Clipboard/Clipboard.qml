@@ -3,6 +3,7 @@
 // on a narrow screen). Enter copies it back, then paste with Ctrl+V.
 // Keys: ↓ ↑ or Ctrl+j / k, Delete = remove, Alt+P = pin, Alt+Delete = clear
 // all (asks first, pinned entries stay), Shift+↓ ↑ scrolls the preview, Esc.
+// What looks like a password is hidden (kinds.js); Alt+S shows the chosen one.
 //
 // cliphist keeps the history (modules/clipboard); clipboard-data reads and
 // changes it. Contents are only in memory here while the window is open, and
@@ -41,7 +42,7 @@ Scope {
         else home()
     }
     // Nothing of the contents stays in memory.
-    function hide() { open = false; loaded = false; asking = false; text = ""; note = ""; entries = []; most = 0; details = ({}); files = ({}); wanted = []; early = [] }
+    function hide() { open = false; shown = false; loaded = false; asking = false; text = ""; note = ""; entries = []; most = 0; details = ({}); files = ({}); wanted = []; early = [] }
 
     // ---- What is shown ----
     readonly property var rows: {
@@ -135,7 +136,8 @@ Scope {
     property var details: ({})
     readonly property var detail: current ? details[current.key] ?? null : null
     readonly property string currentKey: current ? current.key : ""
-    onCurrentKeyChanged: if (currentKey) soon.restart()
+    onCurrentKeyChanged: { shown = false; if (currentKey) soon.restart() }
+    property bool shown: false                    // a hidden entry, until another one is chosen
     Timer { id: soon; interval: 30; onTriggered: root.look() }
     function look() {
         if (!open || !current || current.image || details[current.key] || reader.running) return
@@ -233,6 +235,7 @@ Scope {
         case "delete": remove(current); break
         case "pin":   pin(current); break
         case "clear": ask(); break
+        case "show":  if (current && current.kind === "secret") shown = !shown; break
         case "esc":   hide(); break
         default: return false
         }
@@ -259,7 +262,7 @@ Scope {
         function status(): string {
             return JSON.stringify({ open: root.open, loaded: root.loaded, entries: root.entries.length, pinned: root.entries.length - root.unpinned,
                 rows: root.rows.length, index: root.index, key: root.currentKey, kinds: root.rows.map(r => r.kind), asking: root.asking, yes: root.yes,
-                note: root.note, detail: root.detail !== null, pictures: Object.keys(root.files).length, busy: worker.running || root.queue.length > 0 })
+                note: root.note, shown: root.shown, detail: root.detail !== null, pictures: Object.keys(root.files).length, busy: worker.running || root.queue.length > 0 })
         }
     }
 
@@ -360,6 +363,7 @@ Scope {
                             case Qt.Key_K: if (ctrl) k = shift ? "scrollup" : "up"; break
                             case Qt.Key_N: if (ctrl) k = "down"; break
                             case Qt.Key_P: if (ctrl) k = "up"; else if (alt) k = "pin"; break
+                            case Qt.Key_S: if (alt) k = "show"; break
                             case Qt.Key_G: if (ctrl) k = shift ? "last" : "first"; break
                             case Qt.Key_Home: if (ctrl) k = "first"; break
                             case Qt.Key_End: if (ctrl) k = "last"; break
@@ -384,7 +388,7 @@ Scope {
                             if (!k) return
                             e.accepted = true
                             // Held down, only moving repeats: one press removes one entry.
-                            if (e.isAutoRepeat && ["enter", "delete", "clear", "pin", "esc"].includes(k)) return
+                            if (e.isAutoRepeat && ["enter", "delete", "clear", "pin", "show", "esc"].includes(k)) return
                             root.handle(k)
                         }
                     }
@@ -535,6 +539,7 @@ Scope {
                             : root.asking ? "h l move    Enter choose    y / n    Esc back"
                             : !root.entries.length ? "Esc close"
                             : TouchMode.keysOff ? "Tap an entry to copy it"
+                            : root.current && root.current.kind === "secret" ? "Enter copy    Alt+S " + (root.shown ? "hide" : "show") + "    Del delete    Alt+P pin"
                             : card.beside ? "Enter copy    Del delete    Alt+P pin    Alt+Del clear all    ↓ ↑ Ctrl+j k move"
                             : "Enter copy    Del delete    Alt+P pin    Alt+Del clear all"
                         textFormat: Text.PlainText

@@ -12,6 +12,7 @@ Item {
     readonly property var detail: app.detail
     readonly property string kind: entry ? entry.kind : ""
     readonly property string file: entry ? app.files[entry.key] ?? "" : ""
+    readonly property bool hidden: kind === "secret" && !app.shown
     clip: true
 
     Text {
@@ -58,6 +59,15 @@ Item {
             color: Theme.darkForeground
             font.family: Theme.font; font.pixelSize: 12
         }
+        Text {
+            anchors.centerIn: parent
+            width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+            visible: preview.hidden
+            text: "󰌾\n\nLooks like a password\n" + (TouchMode.keysOff ? "Tap" : "Alt+S or click") + " to show it"
+            color: Theme.darkForeground
+            font.family: Theme.font; font.pixelSize: 12
+        }
+        MouseArea { anchors.fill: parent; visible: preview.hidden; cursorShape: Qt.PointingHandCursor; onClicked: preview.app.handle("show") }
         Swatch {
             id: swatch
             visible: preview.kind === "colour"
@@ -67,7 +77,7 @@ Item {
         Flickable {
             id: scroller
             anchors { fill: parent; topMargin: swatch.visible ? swatch.height + 12 : 0 }
-            visible: !!preview.entry && preview.kind !== "image" && preview.kind !== "binary"
+            visible: !!preview.entry && !preview.hidden && preview.kind !== "image" && preview.kind !== "binary"
             contentHeight: words.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -76,7 +86,7 @@ Item {
                 width: parent.width
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 // Until it has been read: the start, from the list.
-                text: preview.detail ? (preview.detail.text ?? "") + (preview.detail.cut ? "\n…" : "") : preview.entry ? preview.entry.text : ""
+                text: preview.hidden ? "" : preview.detail ? (preview.detail.text ?? "") + (preview.detail.cut ? "\n…" : "") : preview.entry ? preview.entry.text : ""
                 textFormat: Text.PlainText
                 color: Theme.foreground
                 font.family: Theme.font; font.pixelSize: 12

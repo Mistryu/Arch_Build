@@ -23,7 +23,10 @@ Key: **SUPER+CTRL+V** (`config/hypr/bindings.lua`).
   (`CLIPBOARD_STATE=sensitive`) are never stored (tested). The "clear"
   signal after a password manager's timeout did *not* reach cliphist under
   Hyprland (tested), so don't count on it. Unmarked passwords stay until 15
-  newer copies push them out, or the next login.
+  newer copies push them out, or the next login. Browser add-ons (Bitwarden)
+  can't mark them. So the picker hides what looks like a password behind dots
+  (`secret` in `kinds.js`; Alt+S shows it). A guess: plain words are missed,
+  and the rofi list hides nothing.
 - **Picker:** type to search, Enter = copy back (then Ctrl+V, Ctrl+Shift+V
   in kitty), Delete = remove entry (list stays open), Alt+P = pin / unpin,
   Alt+Delete = clear all (asks No/Yes; pins stay). All keys and how it works:
