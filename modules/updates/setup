@@ -10,7 +10,9 @@
 #   3. snapper's timers: hourly snapshots + cleanup
 #   4. keep /.snapshots out of the locate index (else every file is listed
 #      once per snapshot)
-# snap-pac needs nothing: it uses the "root" config on every pacman run.
+#   5. the same for /home, when it is its own subvolume: more hourly / daily
+#      ones, against files deleted by mistake; ~/Games is left out
+# snap-pac uses the "root" config by itself; "home" is switched on in its file.
 set -euo pipefail
 
 # ---- 0. pacman options ----------------------------------------------------------
@@ -78,6 +80,34 @@ sudo snapper -c root set-config \
     TIMELINE_LIMIT_HOURLY=5 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=0 \
     TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_QUARTERLY=0 TIMELINE_LIMIT_YEARLY=0
 echo "updates: keeps the last 10 updates, 5 hourly and 7 daily snapshots"
+
+# ---- /home ----
+# Only when it is its own subvolume; else the snapshots of / contain it already.
+# They belong to root and are read-only: nothing running as you, no program and
+# no `rm -rf` in your home, can delete them.
+if [[ $(findmnt -no TARGET,FSTYPE /home | xargs) == "/home btrfs" ]]; then
+    if [[ ! -f /etc/snapper/configs/home ]]; then
+        sudo snapper -c home create-config /home
+        echo "updates: snapper config 'home' created (snapshots in /home/.snapshots)"
+    fi
+    sudo snapper -c home set-config \
+        NUMBER_CLEANUP=yes NUMBER_LIMIT=20 NUMBER_LIMIT_IMPORTANT=10 \
+        TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes \
+        TIMELINE_LIMIT_HOURLY=24 TIMELINE_LIMIT_DAILY=14 TIMELINE_LIMIT_WEEKLY=4 \
+        TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_QUARTERLY=0 TIMELINE_LIMIT_YEARLY=0
+    echo "updates: /home keeps 24 hourly, 14 daily, 4 weekly snapshots and the last 10 updates"
+    # snap-pac: also before and after every pacman run.
+    if ! grep -q '^\[home\]' /etc/snap-pac.ini; then
+        printf '\n[home]\nsnapshot = True\n' | sudo tee -a /etc/snap-pac.ini >/dev/null
+        echo "updates: snap-pac also takes /home"
+    fi
+    # A subvolume of its own is not part of a snapshot. For what is large and can
+    # be downloaded again (Steam: Settings > Storage > add ~/Games). Not as root.
+    if [[ $EUID -ne 0 && ! -e $HOME/Games ]]; then
+        btrfs subvolume create "$HOME/Games" >/dev/null
+        echo "updates: ~/Games created, left out of the snapshots"
+    fi
+fi
 
 # Output is hidden, but a failure must say so (set -e would stop silently).
 sudo systemctl enable --now snapper-timeline.timer snapper-cleanup.timer >/dev/null 2>&1 \

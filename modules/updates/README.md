@@ -31,12 +31,20 @@ paru (`paru/paru.conf`): best search match at the bottom, sudo kept alive
 during builds, PKGBUILD review in yazi (quit with `q`, then paru asks to go on).
 
 ## Snapshots (snapper + snap-pac)
-**Status: not tested yet.** In the VM `setup` skips snapper (no rollback
-there, saves disk space; `extras/vm-tweaks.md`). First real test on the
-laptop: `docs/real-machine-tests.md`.
+Runs on the laptop since 2026-12-22; going back is still to be tested
+(`docs/real-machine-tests.md`). In a VM `setup` skips snapper.
 
 Btrfs snapshots are instant and only use space for what changed later.
-Kept: the last 10 updates (pre + post), 5 hourly, 7 daily; snapper deletes older ones by itself.
+snapper deletes older ones by itself.
+
+| Config | What | Kept | Where |
+|---|---|---|---|
+| `root` | the system `/` | the last 10 updates (pre + post), 5 hourly, 7 daily | `/.snapshots` |
+| `home` | `/home`, when it is its own subvolume | the last 10 updates, 24 hourly, 14 daily, 4 weekly | `/home/.snapshots` |
+
+`~/Games` is a subvolume of its own and therefore in no snapshot: for what is
+large and can be downloaded again. More such folders: `btrfs subvolume create ~/Name`
+(a new, empty one). **Snapshots are no backup:** they are on the same disk.
 
 | Want to | Command |
 |---|---|
@@ -44,6 +52,7 @@ Kept: the last 10 updates (pre + post), 5 hourly, 7 daily; snapper deletes older
 | What did update 41..42 change | `sudo snapper -c root status 41..42` |
 | Undo it | `sudo snapper -c root undochange 41..42` (then reboot) |
 | One file back | btrfs-assistant → Browse, or copy from `/.snapshots/41/snapshot/...` |
+| One of your own files back | `sudo cp -a /home/.snapshots/<number>/snapshot/<you>/<file> ~/` |
 
 Only root can use snapshots (no `ALLOW_USERS`): restoring files of `/` is a root action.
 
