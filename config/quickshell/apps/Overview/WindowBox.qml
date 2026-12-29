@@ -1,7 +1,8 @@
 // One window in a workspace miniature: a box of the window's real place and
 // size (scaled), with the app's icon and, when there is room, its title.
 // Click: go to the window. Drag: move it to the workspace it is dropped on.
-// With `overview.previews` the live picture of the window covers the icon.
+// With `overview.previews` a picture of the window covers the box, and the
+// icon moves into its corner.
 import QtQuick
 import Quickshell
 import qs
@@ -33,19 +34,9 @@ Rectangle {
     border.width: chosen ? 2 : 1
     border.color: chosen ? Theme.accent : (isFocused ? Theme.accent2 : Theme.border)
 
-    Image {
-        id: iconImage
-        readonly property real side: Math.max(10, Math.min(48, box.width * 0.5, box.height * 0.5))
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: title.visible ? -8 : 0
-        width: side; height: side
-        sourceSize: Qt.size(96, 96)
-        source: box.icon
-        asynchronous: true
-    }
     Text {
         id: title
-        visible: box.height >= 64 && box.width >= 70
+        visible: !box.pictured && box.height >= 64 && box.width >= 70
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 5 }
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
@@ -55,14 +46,31 @@ Rectangle {
         font.family: Theme.font; font.pixelSize: 10
     }
 
-    // Live picture (off by default, see Overview.qml). Only exists while the
-    // overview is open, so nothing is captured when it is closed.
+    // Only exists while the overview is open, so nothing is captured when it is closed.
+    readonly property bool pictured: picture.item !== null && picture.item.hasContent
     Loader {
+        id: picture
         anchors.fill: parent
-        anchors.margins: 1
+        anchors.margins: box.border.width
         active: box.overview.open && box.overview.previews
         source: "WindowPreview.qml"
         onLoaded: item.address = Qt.binding(() => box.win.address)
+    }
+    Rectangle {                              // so the icon can be seen on any picture
+        visible: box.pictured
+        anchors { fill: iconImage; margins: -4 }
+        color: Theme.background; opacity: 0.85
+    }
+    Image {
+        id: iconImage
+        readonly property real side: box.pictured ? Math.min(22, box.width * 0.3, box.height * 0.3)
+                                                  : Math.max(10, Math.min(48, box.width * 0.5, box.height * 0.5))
+        x: box.pictured ? 8 : (box.width - side) / 2
+        y: box.pictured ? box.height - side - 8 : (box.height - side) / 2 - (title.visible ? 8 : 0)
+        width: side; height: side
+        sourceSize: Qt.size(96, 96)
+        source: box.icon
+        asynchronous: true
     }
 
     MouseArea {

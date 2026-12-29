@@ -1,6 +1,7 @@
-// Workspace overview: every workspace as a small copy of the screen, with
-// its windows where they really are (app icon + title in a box of the right
-// size and place). Idea from pocket-dots / end-4 (own code).
+// Workspace overview: every workspace in use as a small copy of the screen,
+// with live pictures of its windows where they really are, as big as there is
+// room; the empty workspaces as a row of numbers below. Idea from pocket-dots /
+// end-4 (own code).
 // Open / close: `qs ipc call overview toggle` (SUPER+E).
 // Keys: h j k l (arrows) workspace, Tab / Shift+Tab window on it, Enter go
 // there, H J K L (Shift) move the window to the next workspace that way,
@@ -9,9 +10,8 @@
 // another workspace to move it, click outside to close.
 //
 // Data: `hyprctl -j` (clients, workspaces, monitors), read when it opens and
-// every 1.5 s while it is open; nothing runs while it is closed.
-// Live pictures of the windows (WindowPreview.qml, screen capture) are OFF
-// by default: see `previews` below.
+// every 1.5 s while it is open; nothing runs, and no window is pictured,
+// while it is closed.
 // Fallback without Quickshell: SUPER+TAB / SUPER+1..0, the bar's workspaces.
 import QtQuick
 import Quickshell
@@ -22,16 +22,14 @@ import qs.common
 Scope {
     id: ov
 
-    // Live window pictures instead of icons. Off: capturing the screen hangs
-    // the virtual GPU of the VM this was built in, so it could not be tested
-    // there. Try it on real hardware with `qs ipc call overview previews on`
-    // (until Quickshell restarts; docs/real-machine-tests.md), then set true.
-    property bool previews: false
+    // Pictures of the windows (WindowPreview.qml); off = only icons and titles.
+    // `qs ipc call overview previews off` until Quickshell restarts.
+    property bool previews: true
 
     property bool open: false
-    readonly property int columns: 5
     property var monitors: []
-    property var cells: []          // [{ key, id, name, special, label, windows: [client] }]
+    property var cells: []          // [{ key, id, name, special, label, windows: [client] }], the empty ones last
+    property int inUse: 0           // so many of them have windows, or are on screen
     property int cur: 0             // selected workspace (index into cells)
     property int win: -1            // selected window on it (-1: the workspace itself)
     property string activeKey: ""   // key of the workspace shown on screen
@@ -69,8 +67,11 @@ Scope {
     function take(d) {
         const keepCell = cell ? cell.key : "", keepWin = selected ? selected.address : ""
         // Hyprland gives the panel's own size: a screen turned upright is as
-        // wide as it was high.
-        for (const m of d.monitors) if (m.transform % 2) [m.width, m.height] = [m.height, m.width]
+        // wide as it was high, and windows are measured in scaled pixels.
+        for (const m of d.monitors) {
+            if (m.transform % 2) [m.width, m.height] = [m.height, m.width]
+            m.width /= m.scale || 1; m.height /= m.scale || 1
+        }
         monitors = d.monitors
         const mon = d.monitors.find(m => m.focused) ?? d.monitors[0]
         const special = mon && mon.specialWorkspace && mon.specialWorkspace.name ? mon.specialWorkspace.name : ""
@@ -95,12 +96,15 @@ Scope {
             const target = byKey[key] ?? add(key, ws.id, ws.name, isSpecial)
             target.windows.push(c)
         }
-        cells = out
+        const used = c => c.windows.length > 0 || c.key === activeKey
+        const sorted = out.filter(used).concat(out.filter(c => !used(c)))
+        cells = sorted
+        inUse = sorted.filter(used).length
         // Keep the selection on the same workspace / window if they are still there.
-        const ci = out.findIndex(c => c.key === keepCell)
+        const ci = sorted.findIndex(c => c.key === keepCell)
         if (ci >= 0) cur = ci
-        cur = Math.max(0, Math.min(cur, out.length - 1))
-        win = keepWin !== "" ? out[cur].windows.findIndex(w => w.address === keepWin) : -1
+        cur = Math.max(0, Math.min(cur, sorted.length - 1))
+        win = keepWin !== "" ? sorted[cur].windows.findIndex(w => w.address === keepWin) : -1
     }
 
     // ---- Actions (Hyprland takes Lua; only checked values go into it) ---------------
@@ -137,12 +141,17 @@ Scope {
     function activate() { if (selected) goWindow(selected); else goWorkspace(cell) }
 
     // ---- Keys -----------------------------------------------------------------
-    // The cell `dx` columns / `dy` rows away, or -1 at the edge.
+    // The nearest cell that way (dx, dy: one of them is 1 or -1), or -1 at the edge.
     function neighbour(dx, dy) {
-        const col = cur % columns + dx, row = Math.floor(cur / columns) + dy
-        if (col < 0 || col >= columns || row < 0) return -1
-        const i = row * columns + col
-        return i < cells.length ? i : -1
+        const from = stage.places[cur]
+        let best = -1, least = Infinity
+        stage.places.forEach((p, i) => {
+            const x = p.x + p.w / 2 - from.x - from.w / 2, y = p.y + p.h / 2 - from.y - from.h / 2
+            const ahead = dx * x + dy * y, aside = Math.abs(dx ? y : x)
+            if (i === cur || ahead < 5 || (dx && aside > Math.max(p.h, from.h) / 2)) return
+            if (ahead + 2 * aside < least) { least = ahead + 2 * aside; best = i }
+        })
+        return best
     }
     function step(dx, dy) { const i = neighbour(dx, dy); if (i >= 0) { cur = i; win = -1 } }
     // Shift + direction: take the selected window (or the workspace's first) along.
@@ -155,6 +164,7 @@ Scope {
             const next = cells.map(c => Object.assign({}, c, { windows: c.windows.filter(x => x.address !== w.address) }))
             next[i].windows = next[i].windows.concat([w])
             cells = next
+            inUse = Math.max(inUse, i + 1)          // an empty one: shown big from now on
             cur = i
             win = next[i].windows.length - 1
         }
@@ -182,7 +192,7 @@ Scope {
         case "r": reader.running = true; break
         case "esc": case "q": hide(); break
         default:
-            if (/^[0-9]$/.test(key)) { goWorkspace(cells[(Number(key) + 9) % 10]); break }
+            if (/^[0-9]$/.test(key)) { goWorkspace(cells.find(c => c.key === (key === "0" ? "10" : key))); break }
             return false
         }
         return true
@@ -208,13 +218,7 @@ Scope {
     property var drag: null         // { win, x, y } in window coordinates while dragging
     property int dropCell: -1       // the workspace under the pointer
     function cellAt(x, y) {
-        for (let i = 0; i < grid.children.length; i++) {
-            const item = grid.children[i]
-            if (item.cellIndex === undefined) continue
-            const p = item.mapFromItem(null, x, y)
-            if (p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height) return item.cellIndex
-        }
-        return -1
+        return stage.places.findIndex(p => x >= p.x && y >= p.y && x < p.x + p.w && y < p.y + p.h)
     }
     function dragTo(w, x, y) { drag = { win: w, x: x, y: y }; dropCell = cellAt(x, y) }
     function drop() {
@@ -243,9 +247,9 @@ Scope {
         function at(x: int, y: int): string { const i = ov.cellAt(x, y); return i < 0 ? "-" : ov.cells[i].label }
         // Where workspace `label`'s miniature is, and its windows' boxes (x y w h, on screen).
         function layout(label: string): string {
-            for (let i = 0; i < grid.children.length; i++) {
-                const item = grid.children[i]
-                if (item.cellIndex === undefined || ov.cells[item.cellIndex].label !== label) continue
+            for (let i = 0; i < cards.count; i++) {
+                const item = cards.itemAt(i)
+                if (!item || ov.cells[i].label !== label) continue
                 const p = item.mapToItem(null, 0, 0)
                 return Math.round(p.x) + " " + Math.round(p.y) + " " + Math.round(item.width) + " " + Math.round(item.height)
                      + item.boxes().map(b => " | " + b).join("")
@@ -261,56 +265,57 @@ Scope {
         onDismissed: ov.hide()
         onKey: event => event.accepted = ov.handle(ov.keyName(event))
 
-        readonly property real sideW: 300
-        readonly property real gap: 14
-        readonly property real gridW: Math.min(width * 0.92, 1800) - sideW - 24
-        readonly property real cellW: Math.floor((gridW - (ov.columns - 1) * gap) / ov.columns)
-        readonly property real cellH: Math.round(cellW * ov.monitor.height / ov.monitor.width)
+        // Darker than the other cards' background: pictures on top of windows need it.
+        Rectangle { anchors.fill: parent; z: -1; color: Theme.darkerBackground; opacity: 0.8 }
 
-        Item {
-            id: board
-            anchors.centerIn: parent
-            width: stage.gridW + 24 + stage.sideW
-            height: Math.max(grid.height, 300) + 44
-
-            Text {
-                text: "Workspaces"
-                color: Theme.foreground
-                font.family: Theme.font; font.pixelSize: 20; font.bold: true
+        // Where every cell is: those in use in the grid that makes them biggest,
+        // the empty ones in one row below.
+        readonly property real head: 28              // room for a cell's title, above its picture
+        readonly property var places: {
+            const n = Math.max(1, ov.inUse), rest = ov.cells.length - n, out = []
+            const ratio = ov.monitor.height / ov.monitor.width, gap = 24, small = rest > 0 ? 58 : 0
+            const roomW = width - 80, roomH = height - 100 - small - 28
+            let cols = 1, w = 0
+            for (let c = 1; c <= n; c++) {
+                const rows = Math.ceil(n / c)
+                const fits = Math.min(820, (roomW - (c - 1) * gap) / c, ((roomH - (rows - 1) * gap) / rows - head) / ratio)
+                if (fits > w) { w = fits; cols = c }
             }
-            Text {
-                anchors.right: parent.right; y: 6
-                visible: implicitWidth < parent.width - 180      // no room upright: keys only
-                text: "h j k l  workspace    Tab  window    Enter  go    Shift+h j k l  move window    Esc  close"
-                color: Theme.darkForeground
-                font.family: Theme.font; font.pixelSize: 13
+            w = Math.floor(w)
+            const h = Math.round(w * ratio) + head, rows = Math.ceil(n / cols)
+            const top = Math.max(40, (height - 40 - rows * h - (rows - 1) * gap - small - 28) / 2)
+            for (let i = 0; i < n; i++) {
+                const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols)
+                out.push({ x: Math.round((width - inRow * w - (inRow - 1) * gap) / 2 + (i % cols) * (w + gap)), y: Math.round(top + row * (h + gap)), w: w, h: h })
             }
+            const sw = Math.min(84, (roomW - (rest - 1) * 10) / Math.max(1, rest)), y = Math.round(top + rows * h + (rows - 1) * gap + 28)
+            for (let i = 0; i < rest; i++)
+                out.push({ x: Math.round((width - rest * sw - (rest - 1) * 10) / 2 + i * (sw + 10)), y: y, w: Math.floor(sw), h: small })
+            return out
+        }
 
-            Grid {
-                id: grid
-                y: 44
-                columns: ov.columns
-                spacing: stage.gap
-                Repeater {
-                    model: ov.cells
-                    WorkspaceCell {
-                        required property var modelData
-                        required property int index
-                        overview: ov
-                        cellIndex: index
-                        ws: modelData
-                        width: stage.cellW; height: stage.cellH
-                    }
-                }
-            }
-
-            // The windows of the selected workspace, as a list (Tab moves through it).
-            WindowList {
-                x: stage.gridW + 24; y: 44
-                width: stage.sideW
-                height: parent.height - 44
+        Repeater {
+            id: cards
+            model: ov.cells
+            WorkspaceCell {
+                required property var modelData
+                required property int index
+                readonly property var place: stage.places[index] ?? { x: 0, y: 0, w: 1, h: 1 }
                 overview: ov
+                cellIndex: index
+                ws: modelData
+                small: index >= ov.inUse
+                head: small ? 0 : stage.head
+                x: place.x; y: place.y; width: place.w; height: place.h
             }
+        }
+
+        Text {
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
+            visible: !TouchMode.keysOff && implicitWidth < parent.width - 40
+            text: "h j k l workspace    Tab window    Enter go    Shift+h j k l move window    1-0 go to    Esc close"
+            color: Theme.darkForeground
+            font.family: Theme.font; font.pixelSize: 11
         }
 
         // What is being dragged, under the pointer.

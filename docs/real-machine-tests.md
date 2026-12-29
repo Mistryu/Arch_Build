@@ -625,12 +625,7 @@ LOOK of every page needs one pass by eye):
       IPC): click a window, click an empty workspace, drag a window onto
       another workspace and onto the scratchpad; the box under the pointer
       and the highlighted target follow the drag.
-- [ ] **Overview: live window pictures.** Never run in the VM (screen capture
-      hangs its virtual GPU). Open the overview, then
-      `qs ipc call overview previews on`: every box shows its window, live;
-      watch CPU / GPU (`btop`) and `qs log`. Closing the overview must stop
-      the capturing. If it works well: `previews: true` in `Overview.qml`.
-      If not: leave it off (icons).
+- [x] Overview: window pictures work on the laptop (2026-12-29).
 - [ ] Overview with two monitors: windows of the second screen sit in the
       right place in their miniature; a rotated or scaled screen too.
 - [ ] Overview with real apps (browser, Flatpak apps): the right icon, not

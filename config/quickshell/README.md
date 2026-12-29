@@ -249,28 +249,24 @@ checking `type TEXT`, `press KEY`, `status` (kinds and numbers, no contents).
 
 ## Workspace overview
 
-`apps/Overview/` (SUPER+E): workspaces 1-10 (and the scratchpad / drop-down
-when they hold windows) as small copies of the screen, each window a box in
-its real place and size with the app's icon and title; on the right the
-selected workspace's windows as a list. Keys and mouse: `docs/shortcuts.md`
-("Overview"). Moving = `hl.dsp.window.move` with the window's address, so it
-works for windows that are not focused.
+`apps/Overview/` (SUPER+E): every workspace in use as a small copy of the
+screen, with pictures of its windows in their real places, as big as there is
+room; the empty workspaces are a row of numbers below. Keys and mouse:
+`docs/shortcuts.md` ("Overview"). Moving = `hl.dsp.window.move` with the
+window's address, so it works for windows that are not focused.
 
 | File | What |
 |---|---|
-| `Overview.qml` | data (`hyprctl -j`), selection, keys, drag, actions, IPC, the window |
-| `WorkspaceCell.qml` | one workspace miniature |
-| `WindowBox.qml` | one window in it: icon, title, click / drag |
-| `WindowList.qml` | the side list (fades at its edges) |
-| `WindowPreview.qml` | live picture of a window (off, see below) |
+| `Overview.qml` | data (`hyprctl -j`), places, selection, keys, drag, actions, IPC, the window |
+| `WorkspaceCell.qml` | one workspace: number, title, miniature |
+| `WindowBox.qml` | one window in it: picture, icon, title, click / drag |
+| `WindowPreview.qml` | the picture of a window (Quickshell's `ScreencopyView`) |
 
-Cost: nothing while closed; while open it reads `hyprctl` every 1.5 s.
-**Live window pictures** (Quickshell's `ScreencopyView`) are written but
-**off**: screen capture hangs the virtual GPU of the VM this was built in,
-so they were never run. On real hardware: `qs ipc call overview previews on`
-(lasts until Quickshell restarts), then `previews: true` in `Overview.qml`
-if it works (`docs/real-machine-tests.md`). With it off, `WindowPreview.qml`
-is not even loaded.
+Cost: nothing while closed; while open it reads `hyprctl` every 1.5 s and
+takes a new picture of every window once a second. Pictures off (icons and
+titles only): `qs ipc call overview previews off`, or `previews: false` in
+`Overview.qml` to keep it. They hung the virtual GPU of the VM this was first
+built in; on the laptop they work.
 
 IPC: `overview` (`toggle`, `open`, `close`, `status`, `press <key>`,
 `at <x> <y>` = the workspace at a screen point, `layout <workspace>` = where
@@ -420,7 +416,7 @@ item and is one key away. `system-data` leaves out what a machine lacks
 
 | Page | Shows |
 |---|---|
-| CPU | total load, one moving bar per core (P = fast, E = efficient), last minute, temperature, clock, fan, load, top programs |
+| CPU | total load, every core with its last minute (P = fast, E = efficient), last minute, temperature, clock, fan, load, top programs |
 | Memory | used / cache / free, last minute, swap, memory shortage, top programs |
 | Network | connection, receiving / sending now and in the last minute, response time, lost packets, addresses, speed test |
 | Battery | charge, time left, watts in or out, charge and power history (24 hours / 7 days), health, cycles |
