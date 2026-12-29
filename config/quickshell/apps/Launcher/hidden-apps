@@ -23,6 +23,10 @@ nwg-displays
 nwg-look
 
 # Parts of other programs
+cmake-gui
+jconsole-java25-openjdk
+jshell-java25-openjdk
+xdvi
 libreoffice-base
 libreoffice-math
 lstopo

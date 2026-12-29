@@ -33,7 +33,7 @@ Scope {
     property bool secret: false                   // showing the hidden apps
     property string notice: ""                    // what Alt+H just did
 
-    function show(t) { inside = null; secret = false; notice = ""; text = t || ""; index = 0; open = true; readWindows.running = true; readActions.running = true; readHidden.running = true }
+    function show(t) { inside = null; secret = false; notice = ""; text = t || ""; index = 0; open = true; readWindows.running = true; readActions.running = true; readHidden.running = true; findIcons() }
     function hide() { open = false; inside = null; text = "" }
     onTextChanged: { index = 0; inside = null }
 
@@ -76,6 +76,25 @@ Scope {
     }
     Timer { id: noticeEnd; interval: 4000; onTriggered: root.notice = "" }
     function showSecret(on) { secret = on; inside = null; index = 0; notice = "" }
+
+    // ---- Icons of apps installed since Quickshell started ----
+    property var iconFiles: ({})                  // name -> file
+    function findIcons() {
+        const names = allApps.map(a => a.icon).filter(i => i && !i.includes("/") && !(i in iconFiles) && !Quickshell.iconPath(i, true))
+        if (names.length > 0 && !readIcons.running) { readIcons.command = [bin + "launcher", "icon-files"].concat(names); readIcons.running = true }
+    }
+    onAllAppsChanged: if (open) findIcons()
+    Process {
+        id: readIcons
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const f = Object.assign({}, root.iconFiles)
+                for (const l of text.split("\n")) { const at = l.indexOf("|"); if (at > 0) f[l.slice(0, at)] = "file://" + l.slice(at + 1) }
+                root.iconFiles = f
+            }
+        }
+    }
+    function iconOf(name) { return Quickshell.iconPath(name || "application-x-executable", true) || iconFiles[name] || "" }
 
     property var windows: []
     Process {
@@ -219,7 +238,7 @@ Scope {
         function status(): string {
             return JSON.stringify({ open: root.open, mode: root.mode, rows: root.rows.length, index: root.index, apps: root.apps.length, secret: root.secret,
                 hidden: root.allApps.filter(a => root.isHidden(a.id)).map(a => a.id),
-                windows: root.windows.length, actions: root.actions.length, noIcon: root.apps.filter(a => !Quickshell.iconPath(a.icon, true)).map(a => a.id) })
+                windows: root.windows.length, actions: root.actions.length, noIcon: root.apps.filter(a => !root.iconOf(a.icon)).map(a => a.id) })
         }
     }
 
@@ -350,7 +369,7 @@ Scope {
                                 id: pic
                                 x: 22; width: 30; height: 30
                                 anchors.verticalCenter: parent.verticalCenter
-                                readonly property string path: row.r.glyph ? "" : Quickshell.iconPath(row.r.icon || "application-x-executable", true)
+                                readonly property string path: row.r.glyph ? "" : root.iconOf(row.r.icon)
                                                                                  || Quickshell.iconPath("application-x-executable", true)
                                 Image {
                                     anchors.fill: parent

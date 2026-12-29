@@ -7,7 +7,7 @@
 #   launcher windows [t]   window switcher, all workspaces (SUPER+CTRL+W)
 #   launcher clipboard [t] clipboard history (same as SUPER+CTRL+V)
 #   launcher actions [t]   system actions: lock, settings, themes, ...
-#   launcher list-actions | do LABEL | hidden | run CMD...   internal
+#   launcher list-actions | do LABEL | hidden | icon-files NAME... | run CMD...   internal
 #
 # The launcher is a Quickshell app (config/quickshell/apps/Launcher). When
 # Quickshell does not answer, the same menus open in rofi. There, a prefix
@@ -182,6 +182,22 @@ hidden() {
     done | sed 's|/|-|g; s|\.desktop$||' | sort -u
 }
 
+# --- Icons of apps installed just now ---------------------------------------
+# Quickshell reads the list of icons when it starts, so it does not know those
+# of an app installed later. Prints "name|file" for each one found on the disk.
+icon_files() {
+    local name dir size ext dirs file
+    IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for name in "$@"; do
+        [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || continue
+        for dir in "${dirs[@]}"; do
+            for file in "$dir"/icons/hicolor/{scalable,256x256,128x128,512x512,64x64,48x48,32x32}/apps/"$name".{svg,png} "$dir/pixmaps/$name".{svg,png}; do
+                [[ -f $file ]] && { printf '%s|%s\n' "$name" "$file"; continue 3; }
+            done
+        done
+    done
+}
+
 case "${1:-}" in
     "")        panel toggle || apps ;;
     run)       shift; run "$@" ;;
@@ -193,5 +209,6 @@ case "${1:-}" in
     list-actions) list_actions ;;
     do)        do_action "${2:-}" ;;
     hidden)    hidden ;;
+    icon-files) shift; icon_files "$@" ;;
     *)         sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac
