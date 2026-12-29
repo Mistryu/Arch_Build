@@ -22,6 +22,7 @@ import os
 import re
 import select
 import signal
+import socket
 import ssl
 import subprocess
 import sys
@@ -463,7 +464,13 @@ class SpeedTest:
     HEADERS = {"User-Agent": "speedtest-script/1.0"}
 
     def __init__(self):
-        self.count, self.lock, self.stop, self.errors = 0, threading.Lock(), threading.Event(), []
+        self.lock, self.errors = threading.Lock(), []
+        self.new_part()
+
+    def new_part(self):
+        """Every part has its own counter and stop sign. Shared ones let the
+        download's connections go on during the upload and count as upload."""
+        self.count, self.stop = [0], threading.Event()
 
     def connect(self):
         return http.client.HTTPSConnection(SPEED_HOST, timeout=8, context=ssl.create_default_context())
@@ -471,53 +478,59 @@ class SpeedTest:
     def say(self, **kw):
         print(json.dumps(kw), flush=True)
 
-    def add(self, n):
+    def add(self, count, n):
         with self.lock:
-            self.count += n
+            count[0] += n
 
     def latency(self):
-        c, times = self.connect(), []
-        for i in range(11):
+        """Opening a connection takes one trip there and back, like a ping.
+        (A whole request also has the server's own working time in it.)"""
+        times, error = [], None
+        for _ in range(11):
             t = time.perf_counter()
-            c.request("GET", "/__down?bytes=0", headers=self.HEADERS)
-            r = c.getresponse()
-            r.read()
-            if r.status != 200:
-                raise OSError(f"the test server answered {r.status}")
-            if i:                                   # the first one also opens the connection
+            try:
+                socket.create_connection((SPEED_HOST, 443), timeout=3).close()
                 times.append(1000 * (time.perf_counter() - t))
-        c.close()
-        times.sort()
+            except OSError as e:                    # one lost packet is no reason to give up
+                error = e
+                if not times:
+                    break
+        times = sorted(times[1:])                   # the first one also looks up the name
+        if len(times) < 3:
+            raise error or OSError("no connection")
         return round(times[len(times) // 2], 1), round(times[-2] - times[0], 1)
 
-    def body(self):
+    def body(self, count, stop):
         block, left = bytes(65536), self.UP
-        while left > 0 and not self.stop.is_set():
+        while left > 0 and not stop.is_set():
             yield block[:left]
-            self.add(min(left, len(block)))
+            self.add(count, min(left, len(block)))
             left -= len(block)
 
-    def worker(self, way):
-        while not self.stop.is_set():
+    def worker(self, way, count, stop):
+        while not stop.is_set():
             try:
                 c = self.connect()
-                while not self.stop.is_set():
+                while not stop.is_set():
                     if way == "down":
                         c.request("GET", f"/__down?bytes={self.DOWN}", headers=self.HEADERS)
                     else:
-                        c.request("POST", "/__up", body=self.body(),
+                        c.request("POST", "/__up", body=self.body(count, stop),
                                   headers={**self.HEADERS, "Content-Length": str(self.UP)})
                     r = c.getresponse()
+                    if r.status == 429:
+                        raise OSError("too many tests in a short time, try again later")
                     if r.status != 200:
                         raise OSError(f"the test server answered {r.status}")
-                    while not self.stop.is_set():
+                    while not stop.is_set():
                         data = r.read(262144)
                         if not data:
                             break
                         if way == "down":
-                            self.add(len(data))
+                            self.add(count, len(data))
+                c.close()
             except (OSError, http.client.HTTPException) as e:
-                if self.stop.is_set():
+                if stop.is_set():
                     return
                 self.errors.append(str(e))
                 if len(self.errors) > 3 * self.STREAMS:
@@ -525,23 +538,24 @@ class SpeedTest:
                 time.sleep(0.3)
 
     def measure(self, way):
-        self.count, self.errors = 0, []
-        self.stop.clear()
+        self.errors = []
+        self.new_part()
+        count = self.count
         for _ in range(self.STREAMS):
-            threading.Thread(target=self.worker, args=(way,), daemon=True).start()
+            threading.Thread(target=self.worker, args=(way, count, self.stop), daemon=True).start()
         start = time.perf_counter()
         base, marks, speed = None, deque(maxlen=6), 0
         while (now := time.perf_counter() - start) < self.SECONDS:
             time.sleep(0.2)
-            now, count = time.perf_counter() - start, self.count
-            marks.append((now, count))
+            now, seen = time.perf_counter() - start, count[0]
+            marks.append((now, seen))
             if base is None and now >= self.WARMUP:
-                base = (now, count)
-            live = 8e-6 * (count - marks[0][1]) / (now - marks[0][0]) if len(marks) > 1 else 0
+                base = (now, seen)
+            live = 8e-6 * (seen - marks[0][1]) / (now - marks[0][0]) if len(marks) > 1 else 0
             self.say(phase=way, mbps=round(live, 1), progress=round(min(1, now / self.SECONDS), 2))
             if base and now > base[0]:
-                speed = 8e-6 * (count - base[1]) / (now - base[0])
-        total = self.count
+                speed = 8e-6 * (seen - base[1]) / (now - base[0])
+        total = count[0]
         self.stop.set()
         if not total:
             raise OSError(self.errors[0] if self.errors else "no data came through")
