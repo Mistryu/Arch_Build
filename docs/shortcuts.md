@@ -127,7 +127,9 @@ New windows open to the right / below (`force_split = 2`).
 |---|---|
 | ↓ / ↑, Ctrl+j / Ctrl+k, Page Down / Up | Move |
 | Enter (click) | Open; on a sum: copy the result |
-| Tab (right click) | What else the app can do (private window, ...), Tab / Esc back |
+| Tab (right click, long press) | What else the app can do (private window, ..., hide it), Tab / Esc back |
+| Ctrl+H | Show the hidden apps; again or Esc: back |
+| Alt+H | Hide the chosen app; among the hidden ones: bring it back |
 | Esc | Close |
 
 ### Clipboard history (SUPER+CTRL+V, inside the window)

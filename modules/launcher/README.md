@@ -41,6 +41,12 @@ What you use most comes first (counted in `~/.local/state/launcher/used.json`).
 Ctrl+j / k or the arrows move, Enter opens, **Tab** (or a right click) shows
 what else an app can do, such as a private window; Esc closes.
 
+**Hidden apps:** helpers and tools you never start from here (Ark, the Qt tools,
+...) don't show up. **Ctrl+H** shows only those, **Alt+H** hides the chosen app or
+brings it back. They stay installed and still open your files. The first choice is
+`config/quickshell/apps/Launcher/hidden-apps`; your own changes are kept in
+`~/.config/arch-build/launcher.json`. The rofi fallback shows all apps.
+
 ## How it works
 
 - **Which apps:** every desktop file, as in any menu, without those meant only

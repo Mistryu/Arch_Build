@@ -1,0 +1,35 @@
+# Apps the launcher hides from the start: helpers, developer tools and what
+# opens by itself with a file. One desktop file name per line, without .desktop.
+# Ctrl+H in the launcher shows them; Alt+H hides an app or brings it back. What
+# you change there is kept in ~/.config/arch-build/launcher.json and wins.
+
+# Open with a file
+org.kde.ark
+mpv
+
+# Qt's developer tools
+assistant
+designer
+linguist
+qdbusviewer
+qt6ct
+qv4l2
+qvidcap
+
+# The desktop has its own page or panel for it
+blueman-manager
+nm-connection-editor
+nwg-displays
+nwg-look
+
+# Parts of other programs
+libreoffice-base
+libreoffice-math
+lstopo
+org.gnome.seahorse.Application
+org.kde.konsole
+rofi
+rofi-theme-selector
+uuctl
+xgps
+xgpsspeed

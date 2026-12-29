@@ -4,7 +4,9 @@
 //   = or a sum   calculator, result while typing; Enter copies it
 //   @  open windows    >  actions    #  clipboard history (its own menu)
 // Keys: ↓ ↑ or Ctrl+j / k, Enter, Tab = what else the app can do (new private
-// window, ...), Esc. The mouse and a finger work too.
+// window, ...), Esc. The mouse and a finger work too (long press = Tab).
+// Apps you never start from here are hidden: Ctrl+H shows only those, Alt+H
+// hides the chosen app or brings it back.
 //
 // Apps are started by their desktop file through `uwsm app`, so terminal apps
 // get their terminal and everything runs in its own systemd scope. The list
@@ -27,21 +29,54 @@ Scope {
     property var inside: null                     // the app whose own actions are shown (Tab)
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
 
-    function show(t) { inside = null; text = t || ""; index = 0; open = true; readWindows.running = true; readActions.running = true; readHidden.running = true }
+    property int insideFrom: 0                    // the row Tab was pressed on
+    property bool secret: false                   // showing the hidden apps
+    property string notice: ""                    // what Alt+H just did
+
+    function show(t) { inside = null; secret = false; notice = ""; text = t || ""; index = 0; open = true; readWindows.running = true; readActions.running = true; readHidden.running = true }
     function hide() { open = false; inside = null; text = "" }
     onTextChanged: { index = 0; inside = null }
 
     // ---- What there is to find ----
-    readonly property var apps: DesktopEntries.applications.values.filter(e => !e.noDisplay && !hidden.includes(e.id)).map(e => ({
+    readonly property var allApps: DesktopEntries.applications.values.filter(e => !e.noDisplay && !foreign.includes(e.id)).map(e => ({
         kind: "app", id: e.id, name: e.name, generic: e.genericName, keywords: Array.from(e.keywords ?? []),
         sub: e.genericName || e.comment, icon: e.icon, entry: e
     }))
-    property var hidden: []                       // meant for KDE, GNOME, ... only
+    readonly property var apps: allApps.filter(a => isHidden(a.id) === secret)
+    property var foreign: []                      // meant for KDE, GNOME, ... only
     Process {
         id: readHidden
         command: [root.bin + "launcher", "hidden"]
-        stdout: StdioCollector { onStreamFinished: root.hidden = text.split("\n").filter(l => l) }
+        stdout: StdioCollector { onStreamFinished: root.foreign = text.split("\n").filter(l => l) }
     }
+
+    // ---- Hidden apps: the list beside this file, then your own changes ----
+    property var hiddenAtFirst: []
+    property var choice: ({})                     // id -> true (hidden) / false (shown)
+    function isHidden(id) { return choice[id] ?? hiddenAtFirst.includes(id) }
+    FileView {
+        path: Qt.resolvedUrl("hidden-apps")
+        onLoaded: root.hiddenAtFirst = text().split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"))
+    }
+    FileView {
+        id: choiceFile
+        path: Quickshell.env("HOME") + "/.config/arch-build/launcher.json"
+        printErrors: false                        // none yet
+        atomicWrites: true
+        onLoaded: { try { root.choice = JSON.parse(text()).hidden ?? {} } catch (e) { root.choice = {} } }
+    }
+    function toggleHidden(r) {
+        if (!r || r.kind !== "app") return
+        const c = Object.assign({}, choice), now = !isHidden(r.id)
+        if (now === hiddenAtFirst.includes(r.id)) delete c[r.id]; else c[r.id] = now
+        choice = c
+        choiceFile.setText(JSON.stringify({ hidden: c }, null, 2) + "\n")
+        notice = r.name + (now ? " is hidden now" : " is back in the normal list")
+        noticeEnd.restart()
+    }
+    Timer { id: noticeEnd; interval: 4000; onTriggered: root.notice = "" }
+    function showSecret(on) { secret = on; inside = null; index = 0; notice = "" }
+
     property var windows: []
     Process {
         id: readWindows
@@ -80,7 +115,7 @@ Scope {
     // ---- Used how often (only names of apps, kept on this computer) ----
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/launcher"
     property var used: ({})
-    Component.onCompleted: { Quickshell.execDetached(["mkdir", "-p", stateDir]); readHidden.running = true }
+    Component.onCompleted: { Quickshell.execDetached(["mkdir", "-p", stateDir, Quickshell.env("HOME") + "/.config/arch-build"]); readHidden.running = true }
     FileView {
         id: usedFile
         path: root.stateDir + "/used.json"
@@ -110,6 +145,7 @@ Scope {
         const q = query
         switch (mode) {
         case "inside": return Array.from(inside.entry.actions).map(a => ({ kind: "extra", id: a.id, name: a.name, sub: inside.name, icon: a.icon || inside.icon }))
+            .concat([{ kind: "hide", id: inside.id, name: secret ? "Show in the normal list again" : "Hide from this list", sub: secret ? "" : "Still there with Ctrl+H", glyph: secret ? "󰈈" : "󰈉" }])
         case "sum": return sumRow()
         case "windows": return q ? best(windows, q) : windows
         case "actions": return q ? best(actions, q) : actions
@@ -119,6 +155,7 @@ Scope {
             const now = Date.now() / 1000
             return apps.slice().sort((a, b) => Match.habit(used[b.id], now) - Match.habit(used[a.id], now) || a.name.localeCompare(b.name))
         }
+        if (secret) return best(apps, q)
         if (q.length < 2) return sumRow().concat(best(apps, q))
         // Actions among the apps by how well they fit; open windows below.
         const extra = actions.filter(a => Match.app(q, a) > 50 && !apps.some(b => b.name === a.name))
@@ -131,8 +168,12 @@ Scope {
     }
     onRowsChanged: if (index >= rows.length) index = Math.max(0, rows.length - 1)
 
+    // Nothing found, but a hidden app would fit.
+    readonly property int fitsHidden: open && !secret && mode === "apps" && query && rows.length === 0 ? best(allApps.filter(a => isHidden(a.id)), query).length : 0
+
     function start(r) {
         if (!r) return
+        if (r.kind === "hide") { const app = inside; back(); toggleHidden(app); return }
         const extraOf = inside
         const words = query, typed = sumText
         hide()
@@ -145,7 +186,8 @@ Scope {
         case "clipboard": Quickshell.execDetached([bin + "clipboard-menu", "filter", words]); break
         }
     }
-    function extras(r) { return r && r.kind === "app" && r.entry.actions.length > 0 }
+    function extras(r) { return r && r.kind === "app" }
+    function back() { inside = null; index = Math.max(0, Math.min(insideFrom, rows.length - 1)) }
     function move(by) { index = Math.max(0, Math.min(rows.length - 1, index + by)) }
     // True when the key was used here; everything else is typed.
     function handle(key) {
@@ -155,8 +197,10 @@ Scope {
         case "pagedown": move(8); break
         case "pageup":   move(-8); break
         case "enter": start(rows[index]); break
-        case "tab":   if (inside) { inside = null; index = 0 } else if (extras(rows[index])) { inside = rows[index]; index = 0 } break
-        case "esc":   if (inside) { inside = null; index = 0 } else hide(); break
+        case "tab":   if (inside) back(); else if (extras(rows[index])) { insideFrom = index; inside = rows[index]; index = 0 } break
+        case "esc":   if (inside) back(); else if (secret) showSecret(false); else hide(); break
+        case "secret": showSecret(!secret); break
+        case "hide":  if (!inside) toggleHidden(rows[index]); break
         default: return false
         }
         return true
@@ -173,7 +217,8 @@ Scope {
         function press(key: string): void { root.handle(key) }
         function list(): string { return JSON.stringify(root.rows.map(r => [r.kind, r.id, r.name])) }
         function status(): string {
-            return JSON.stringify({ open: root.open, mode: root.mode, rows: root.rows.length, index: root.index, apps: root.apps.length,
+            return JSON.stringify({ open: root.open, mode: root.mode, rows: root.rows.length, index: root.index, apps: root.apps.length, secret: root.secret,
+                hidden: root.allApps.filter(a => root.isHidden(a.id)).map(a => a.id),
                 windows: root.windows.length, actions: root.actions.length, noIcon: root.apps.filter(a => !Quickshell.iconPath(a.icon, true)).map(a => a.id) })
         }
     }
@@ -217,7 +262,7 @@ Scope {
                     Text {
                         id: glyph
                         x: 20; anchors.verticalCenter: parent.verticalCenter
-                        text: ({ sum: "󰃬", windows: "󰖯", actions: "󱐋", clipboard: "󰅌" })[root.mode] ?? "󰍉"
+                        text: ({ sum: "󰃬", windows: "󰖯", actions: "󱐋", clipboard: "󰅌" })[root.mode] ?? (root.secret ? "󰈉" : "󰍉")
                         color: Theme.accent
                         font.family: Theme.font; font.pixelSize: 20
                     }
@@ -233,7 +278,7 @@ Scope {
                     Text {
                         visible: input.text === "" && !root.inside
                         anchors { left: input.left; verticalCenter: parent.verticalCenter }
-                        text: "Search apps"
+                        text: root.secret ? "Search hidden apps" : "Search apps"
                         color: Theme.muted
                         font.family: Theme.font; font.pixelSize: 17
                     }
@@ -252,13 +297,16 @@ Scope {
                         onTextEdited: root.text = text
                         Connections { target: root; function onTextChanged() { if (input.text !== root.text) input.text = root.text } }
                         Keys.onPressed: e => {
-                            const ctrl = e.modifiers & Qt.ControlModifier
+                            const ctrl = e.modifiers & Qt.ControlModifier, alt = e.modifiers & Qt.AltModifier
                             let k = ""
                             switch (e.key) {
                             case Qt.Key_Down: k = "down"; break
                             case Qt.Key_Up: k = "up"; break
                             case Qt.Key_J: case Qt.Key_N: if (ctrl) k = "down"; break
                             case Qt.Key_K: case Qt.Key_P: if (ctrl) k = "up"; break
+                            case Qt.Key_H:
+                                if (ctrl || alt) { e.accepted = true; if (!e.isAutoRepeat) root.handle(ctrl ? "secret" : "hide") }
+                                return
                             case Qt.Key_PageDown: k = "pagedown"; break
                             case Qt.Key_PageUp: k = "pageup"; break
                             case Qt.Key_Return: case Qt.Key_Enter: k = "enter"; break
@@ -362,6 +410,8 @@ Scope {
                                     root.index = row.index
                                     root.handle(m.button === Qt.RightButton ? "tab" : "enter")
                                 }
+                                // A finger has no right button.
+                                onPressAndHold: { root.index = row.index; if (root.extras(row.r)) root.handle("tab") }
                             }
                         }
                     }
@@ -369,7 +419,9 @@ Scope {
                     Text {
                         anchors.centerIn: parent
                         visible: root.rows.length === 0
-                        text: root.mode === "sum" ? (root.query ? qalc.problem || "…" : "Type a sum: 15% of 80, 5 km in miles, sqrt(2)") : "Nothing found"
+                        text: root.mode === "sum" ? (root.query ? qalc.problem || "…" : "Type a sum: 15% of 80, 5 km in miles, sqrt(2)")
+                            : root.fitsHidden ? (root.fitsHidden === 1 ? "A hidden app fits" : root.fitsHidden + " hidden apps fit") + (TouchMode.keysOff ? "" : ":  Ctrl+H")
+                            : root.secret && !root.query ? "No hidden apps" : "Nothing found"
                         color: Theme.muted
                         font.family: Theme.font; font.pixelSize: 13
                     }
@@ -382,11 +434,23 @@ Scope {
                     width: parent.width - 2; height: 32
                     Rectangle { width: parent.width; height: 1; color: Theme.border }
                     Text {
-                        anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: 20; right: eye.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
-                        text: root.inside ? "Enter open    Esc back" : "= calculate    @ windows    > actions    # clipboard    ↓ ↑ Ctrl+j k move"
-                        color: Theme.darkForeground
+                        text: root.notice || (root.inside ? "Enter choose    Esc back"
+                            : root.secret ? "Enter open    Alt+H bring back    Esc back"
+                            : "= calculate    @ windows    > actions    # clipboard    Alt+H hide")
+                        textFormat: Text.PlainText
+                        color: root.notice ? Theme.accent : Theme.darkForeground
                         font.family: Theme.font; font.pixelSize: 11
+                    }
+                    Text {
+                        id: eye
+                        anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                        text: (root.secret ? "Normal apps" : "Hidden apps") + (TouchMode.keysOff ? "" : "  Ctrl+H")
+                        color: eyeHover.hovered ? Theme.accent : Theme.darkForeground
+                        font.family: Theme.font; font.pixelSize: 11
+                        HoverHandler { id: eyeHover; cursorShape: Qt.PointingHandCursor }
+                        MouseArea { anchors { fill: parent; margins: -10 } onClicked: root.handle("secret") }
                     }
                 }
             }
