@@ -12,6 +12,7 @@
 #                      forecast card (config/quickshell/apps/Weather)
 #   weather window     open / close that card (the bar's left click)
 #   weather where      the place in use, how it was found, how exact it is
+#   weather here TOWN  remember this town for the network in use (no TOWN: forget it)
 #
 # Without Quickshell the click does nothing; hovering the bar item still shows
 # the whole forecast in the tooltip (that is the fallback).
@@ -41,6 +42,8 @@ rain_threshold=30
 location_file="$HOME/.config/weather/location"
 cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/weather"
 place_file="$cache_dir/place.json"
+# Towns told with `weather here`: {"<network id>": place}. Not in the repo.
+towns_file="${XDG_STATE_HOME:-$HOME/.local/state}/weather/towns.json"
 
 # -s quiet, -f fail on HTTP errors (so "|| ..." works), -G send the -d data
 # in the URL, --max-time so a dead connection can't hang the bar.
@@ -54,12 +57,22 @@ fetch() { curl -sfG --max-time 10 --proto '=https' "$@"; }
 # rough guess from the IP address (source "ip").
 detect_max_age=$((6 * 3600))   # seconds before the same network is asked again
 
+# The connection in use, by its NetworkManager id: another one = we moved.
+this_network() {
+    nmcli -t -f UUID,TYPE connection show --active 2>/dev/null \
+        | awk -F: '$2 ~ /wireless|ethernet/ { print $1; exit }'
+}
+
 detect_place() {
     local network now cached="" request answer place
     now=$(date +%s)
-    # The connection in use, by its NetworkManager id: another one = we moved.
-    network=$(nmcli -t -f UUID,TYPE connection show --active 2>/dev/null \
-        | awk -F: '$2 ~ /wireless|ethernet/ { print $1; exit }')
+    network=$(this_network)
+
+    # The town told for this network beats every guess.
+    if [[ -n $network && -r $towns_file ]] && place=$(jq -ce --arg n "$network" '.[$n] // empty' "$towns_file" 2>/dev/null); then
+        printf '%s\n' "$place"
+        return 0
+    fi
 
     if [[ -r $place_file ]]; then
         cached=$(jq -ce 'select(.query == "auto" and .lat and .lon)' "$place_file" 2>/dev/null) || cached=""
@@ -127,6 +140,44 @@ find_place() {
     printf '%s\n' "$place"
 }
 
+# A town's name -> its place.
+look_up() {
+    local answer
+    # --data-urlencode makes spaces and letters like "ü" safe for a URL.
+    answer=$(fetch "https://geocoding-api.open-meteo.com/v1/search" \
+        --data-urlencode "name=$1" -d count=1 -d language=en -d format=json) || {
+        echo "Weather unavailable (no connection?)"
+        return 1
+    }
+    # "// empty": no result -> jq prints nothing, and -e turns that into
+    # a failure.
+    jq -ce --arg q "$1" '.results[0] // empty
+        | {query: $q, name: ([.name, .admin1, .country] | map(select(. != null)) | join(", ")),
+           city: .name, lat: .latitude, lon: .longitude}' <<<"$answer" 2>/dev/null || {
+        echo "Location not found. Check the name (a city, or \"latitude,longitude\" in ~/.config/weather/location)"
+        return 1
+    }
+}
+
+# `weather here <town>`: remember it for the network in use; without a town: forget it.
+here() {
+    local network place old
+    network=$(this_network)
+    [[ -n $network ]] || { echo "Not connected to a network: nothing to remember it for."; return 1; }
+    old=$(jq -ce 'objects' "$towns_file" 2>/dev/null) || old='{}'
+    mkdir -p "${towns_file%/*}"
+    if [[ -z $1 ]]; then
+        jq --arg n "$network" 'del(.[$n])' <<<"$old" >"$towns_file.new" && mv "$towns_file.new" "$towns_file"
+        echo "Forgotten. This network is detected again."
+    else
+        place=$(look_up "$1") || { echo "$place"; return 1; }
+        jq --arg n "$network" --argjson p "$place" '.[$n] = ($p + {query: "auto", source: "you"})' <<<"$old" \
+            >"$towns_file.new" && mv "$towns_file.new" "$towns_file"
+        echo "On this network: $(jq -r .name <<<"$place"). Wrong one? Add the region: weather here \"<town>, <region>\""
+    fi
+    qs ipc call weather refresh >/dev/null 2>&1 || pkill -RTMIN+13 waybar || true
+}
+
 locate() {
     local query="" answer place
     [[ -r $location_file ]] && query=$(head -n1 "$location_file")
@@ -151,20 +202,7 @@ locate() {
         place=$(jq -cn --arg q "$query" --arg lat "${BASH_REMATCH[1]}" --arg lon "${BASH_REMATCH[3]}" \
             '{query: $q, name: "\($lat), \($lon)", lat: ($lat | tonumber), lon: ($lon | tonumber)}')
     else
-        # --data-urlencode makes spaces and letters like "ü" safe for a URL.
-        answer=$(fetch "https://geocoding-api.open-meteo.com/v1/search" \
-            --data-urlencode "name=$query" -d count=1 -d language=en -d format=json) || {
-            echo "Weather unavailable (no connection?)"
-            return 1
-        }
-        # "// empty": no result -> jq prints nothing, and -e turns that into
-        # a failure.
-        place=$(jq -ce --arg q "$query" '.results[0] // empty
-            | {query: $q, name: ([.name, .country] | map(select(. != null)) | join(", ")),
-               city: .name, lat: .latitude, lon: .longitude}' <<<"$answer" 2>/dev/null) || {
-            echo "Location not found. Check ~/.config/weather/location (a city or \"latitude,longitude\")"
-            return 1
-        }
+        place=$(look_up "$query") || { echo "$place"; return 1; }
     fi
 
     mkdir -p "$cache_dir" && printf '%s\n' "$place" >"$place_file"
@@ -346,8 +384,12 @@ case ${1:-} in
         place=$(find_place) || { echo "$place"; exit 1; }
         jq -r '"\(.city // .name): \(.lat), \(.lon)",
             if .source == "wifi" then "found by Wi-Fi, within about \(.accuracy) m"
+            elif .source == "you" then "told with `weather here` for this network"
             elif .source == "ip" then "rough guess from the IP address, within about \(.accuracy / 1000 | round) km (the Wi-Fi networks here are not in BeaconDB)"
             else "from ~/.config/weather/location" end' <<<"$place"
+        ;;
+    here)
+        here "${*:2}"
         ;;
     data)
         if data=$(get_weather); then
@@ -367,7 +409,7 @@ case ${1:-} in
         fi
         ;;
     *)
-        echo "Usage: weather [data | window | where]" >&2
+        echo "Usage: weather [data | window | where | here [town]]" >&2
         exit 1
         ;;
 esac

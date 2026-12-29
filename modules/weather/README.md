@@ -15,6 +15,7 @@ tooltip with now, the next 12 hours, 7 days. Click: the forecast card.
     echo "Berlin" > ~/.config/weather/location
     echo auto > ~/.config/weather/location       # or: detect it
     weather where                   # which place is used, and how exact
+    weather here "Berlin"           # with auto: the town of the network in use (no name = forget it)
     qs ipc call weather refresh     # update the bar now (Waybar: pkill -RTMIN+13 waybar)
 
 - A city name, or coordinates as `latitude,longitude` (`52.52,13.41`) when
@@ -26,7 +27,9 @@ tooltip with now, the next 12 hours, 7 days. Click: the forecast card.
   package (`nmcli`, `curl`, `jq`). It asks on another network, or after 6
   hours. If it knows none of your networks, it answers with a rough guess from
   your IP address, which can be the wrong city: check with `weather where`,
-  and write the city yourself if it is off. Offline: the last known place.
+  and tell it the town once with `weather here`: it is remembered for this
+  network (`~/.local/state/weather/towns.json`), other networks are still
+  detected. Offline: the last known place.
   Not GeoClue: another service, and other apps could ask it too.
 - The city is turned into coordinates once (Open-Meteo's geocoding API) and
   remembered in `~/.cache/weather/place.json` (outside the repo, readable by
