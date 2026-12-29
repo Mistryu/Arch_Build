@@ -25,7 +25,8 @@ Nothing changes before you answer "Update now?". `sysup check` never needs root.
 ## pacman and paru options
 `setup` switches on in `/etc/pacman.conf`: **Color** (paru's PKGBUILD diffs
 are coloured too), **ILoveCandy** (Pac-Man progress bar), **VerbosePkgLists**
-(old / new version table). Kept: `ParallelDownloads = 5`, `CheckSpace`,
+(old / new version table), and raises `ParallelDownloads` from 5 to 8 (helps
+with many small packages; another number of yours stays). Kept: `CheckSpace`,
 `DownloadUser = alpm` (downloads as an unprivileged, sandboxed user).
 paru (`paru/paru.conf`): best search match at the bottom, sudo kept alive
 during builds, PKGBUILD review in yazi (quit with `q`, then paru asks to go on).

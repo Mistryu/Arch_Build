@@ -4,7 +4,7 @@
 #
 #   0. pacman options in /etc/pacman.conf: Color (paru's PKGBUILD diffs get
 #      colours too), ILoveCandy (Pac-Man progress bar), VerbosePkgLists
-#      (table of old / new versions before "Proceed?")
+#      (table of old / new versions before "Proceed?"), 8 downloads at once
 #   1. snapper config "root" for /  (creates the /.snapshots subvolume)
 #   2. how many snapshots to keep (cleanup runs daily by itself)
 #   3. snapper's timers: hourly snapshots + cleanup
@@ -23,6 +23,8 @@ conf=/etc/pacman.conf
 grep -q '^#Color$' "$conf"           && sudo sed -i 's/^#Color$/Color/' "$conf"
 grep -q '^#VerbosePkgLists$' "$conf" && sudo sed -i 's/^#VerbosePkgLists$/VerbosePkgLists/' "$conf"
 grep -q '^ILoveCandy$' "$conf"       || sudo sed -i '/^Color$/a ILoveCandy' "$conf"
+# Arch ships 5. Only that is changed: a number you chose yourself stays.
+grep -Eq '^#?ParallelDownloads = 5$' "$conf" && sudo sed -i -E 's/^#?ParallelDownloads = 5$/ParallelDownloads = 8/' "$conf"
 echo "updates: pacman options: $(grep -E '^(Color|ILoveCandy|VerbosePkgLists|ParallelDownloads)' "$conf" | tr '\n' ' ')"
 
 # ---- Snapshots ----------------------------------------------------------------------
