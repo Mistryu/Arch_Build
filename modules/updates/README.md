@@ -40,11 +40,11 @@ snapper deletes older ones by itself.
 | Config | What | Kept | Where |
 |---|---|---|---|
 | `root` | the system `/` | the last 10 updates (pre + post), 5 hourly, 7 daily | `/.snapshots` |
-| `home` | `/home`, when it is its own subvolume | the last 10 updates, 24 hourly, 14 daily, 4 weekly | `/home/.snapshots` |
+| `home` | `/home`, when it is its own subvolume | the last 5 updates, 10 hourly, 7 daily, 4 weekly | `/home/.snapshots` |
 
-`~/Games` is a subvolume of its own and therefore in no snapshot: for what is
-large and can be downloaded again. More such folders: `btrfs subvolume create ~/Name`
-(a new, empty one). **Snapshots are no backup:** they are on the same disk.
+A folder that is a subvolume of its own is in no snapshot: for what is large and
+can be downloaded again, such as games (`btrfs subvolume create ~/Name`, a new,
+empty one). **Snapshots are no backup:** they are on the same disk.
 
 | Want to | Command |
 |---|---|

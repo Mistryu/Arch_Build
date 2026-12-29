@@ -10,8 +10,8 @@
 #   3. snapper's timers: hourly snapshots + cleanup
 #   4. keep /.snapshots out of the locate index (else every file is listed
 #      once per snapshot)
-#   5. the same for /home, when it is its own subvolume: more hourly / daily
-#      ones, against files deleted by mistake; ~/Games is left out
+#   5. the same for /home, when it is its own subvolume: against files deleted
+#      or broken by mistake
 # snap-pac uses the "root" config by itself; "home" is switched on in its file.
 set -euo pipefail
 
@@ -91,21 +91,15 @@ if [[ $(findmnt -no TARGET,FSTYPE /home | xargs) == "/home btrfs" ]]; then
         echo "updates: snapper config 'home' created (snapshots in /home/.snapshots)"
     fi
     sudo snapper -c home set-config \
-        NUMBER_CLEANUP=yes NUMBER_LIMIT=20 NUMBER_LIMIT_IMPORTANT=10 \
+        NUMBER_CLEANUP=yes NUMBER_LIMIT=10 NUMBER_LIMIT_IMPORTANT=4 \
         TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes \
-        TIMELINE_LIMIT_HOURLY=24 TIMELINE_LIMIT_DAILY=14 TIMELINE_LIMIT_WEEKLY=4 \
+        TIMELINE_LIMIT_HOURLY=10 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=4 \
         TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_QUARTERLY=0 TIMELINE_LIMIT_YEARLY=0
-    echo "updates: /home keeps 24 hourly, 14 daily, 4 weekly snapshots and the last 10 updates"
+    echo "updates: /home keeps 10 hourly, 7 daily, 4 weekly snapshots and the last 5 updates"
     # snap-pac: also before and after every pacman run.
     if ! grep -q '^\[home\]' /etc/snap-pac.ini; then
         printf '\n[home]\nsnapshot = True\n' | sudo tee -a /etc/snap-pac.ini >/dev/null
         echo "updates: snap-pac also takes /home"
-    fi
-    # A subvolume of its own is not part of a snapshot. For what is large and can
-    # be downloaded again (Steam: Settings > Storage > add ~/Games). Not as root.
-    if [[ $EUID -ne 0 && ! -e $HOME/Games ]]; then
-        btrfs subvolume create "$HOME/Games" >/dev/null
-        echo "updates: ~/Games created, left out of the snapshots"
     fi
 fi
 
