@@ -10,6 +10,9 @@ mounted by itself.
 | Phone, camera | name | **Show files** (without a choice it only charges) |
 | Keyboard, mouse, headset, webcam ... | what it is | none; a keyboard comes with a warning: a harmful stick can pretend to be one |
 
+A Linux install stick has its files on a partition: that one is listed and
+opened. It is always read only, so there is no separate button for that.
+
 After opening a disk, its notification offers **Eject**. Pulling it out while
 it is still open gives a warning.
 

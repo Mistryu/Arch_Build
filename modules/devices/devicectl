@@ -117,7 +117,13 @@ def storage(fields=FIELDS):
     def visit(node, disk):
         kids = node.get("children") or []
         kind = node.get("fstype")
-        if kind and kind not in ("swap", "LVM2_member", "linux_raid_member") and node.get("parttype") != ESP:
+        if any(k.get("type") == "part" for k in kids):          # a Linux install stick looks like a filesystem as a whole,
+            before = len(out)                                   # but udisks opens only the partitions on it
+            for k in kids:
+                visit(k, disk)
+            if len(out) > before:
+                return
+        if kind and kind not in ("swap", "LVM2_member", "linux_raid_member") and node.get("parttype") not in (ESP, "0xef"):
             locked = kind == "crypto_LUKS"
             inner = kids[0] if locked and kids else None        # unlocked: the filesystem inside
             show = inner or node
@@ -566,6 +572,8 @@ def actions_for(d):
         return [("eject", "Eject")]
     if d["mount"]:
         return [("open", "Show files"), ("eject", "Eject")]
+    if d["type"] in ("iso9660", "udf"):                         # a disc image: always read only
+        return [("open", "Open"), ("eject", "Eject")]
     return [("open", "Open"), ("view", "Read only"), ("eject", "Eject")]
 
 
