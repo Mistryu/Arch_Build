@@ -33,12 +33,15 @@ Scope {
 
     // The entries, left to right. `can`: possible with the screens connected now.
     readonly property var entries: [
-        { id: "internal", icon: "󰌢", text: "Laptop only" },
-        { id: "extend",   icon: "󰌢 󰍹", text: "Extend" },
-        { id: "mirror",   icon: "󰌢=󰍹", text: "Mirror" },
-        { id: "external", icon: "󰍹", text: "External only" },
-        { id: "settings", icon: "󰒓", text: "Display settings" },
+        { id: "internal", icon: ["󰌢"], text: "Laptop only" },
+        { id: "extend",   icon: ["󰌢", "󰍹"], text: "Extend" },
+        { id: "mirror",   icon: ["󰌢", "=", "󰍹"], text: "Mirror" },
+        { id: "external", icon: ["󰍹"], text: "External only" },
+        { id: "settings", icon: ["󰒓"], text: "Display settings" },
     ]
+    readonly property int tile: TouchMode.on ? 152 : 142
+    readonly property string screenNames: (info.screens || []).map(s => (s.internal ? "Laptop" : s.name) + (s.on ? "" : " (off)")).join("  +  ")
+        + ((info.screens || []).length < 2 ? "  ·  no second screen" : "")
     function can(id) { return id === "settings" || (info.choices || []).indexOf(id) >= 0 }
 
     function show() { message = ""; failed = false; load(true) }
@@ -194,87 +197,130 @@ Scope {
             // A click elsewhere closes (but never leaves a trial unanswered: it goes back).
             MouseArea { anchors.fill: parent; onClicked: { if (pm.confirmLeft > 0) pm.revert(); else pm.hide() } }
 
+            // The same look as the power menu: header, tiles, hints.
             Rectangle {
+                id: card
                 anchors.centerIn: parent
-                width: body.width + 48
-                height: body.height + 44
+                width: tiles.width + 50
+                height: head.height + body.height + foot.height + 2
                 color: Theme.background
-                border.width: 1; border.color: Theme.border
+                border.width: 1; border.color: Theme.accent
                 focus: true
                 Keys.onPressed: e => e.accepted = pm.handle(pm.keyName(e))
 
                 MouseArea { anchors.fill: parent }       // clicks inside don't close
-                Rectangle {                              // accent line on top, like the other cards
-                    anchors { left: parent.left; right: parent.right; top: parent.top }
-                    height: 3; color: Theme.accent
+
+                Item {
+                    id: head
+                    x: 1; y: 1
+                    width: parent.width - 2; height: 50
+                    Text {
+                        id: glyph
+                        x: 24; anchors.verticalCenter: parent.verticalCenter
+                        text: "󰍹"
+                        color: Theme.accent
+                        font.family: Theme.font; font.pixelSize: 20
+                    }
+                    Text {
+                        id: title
+                        anchors { left: glyph.right; leftMargin: 16; verticalCenter: parent.verticalCenter }
+                        text: pm.confirmLeft > 0 ? "Keep this layout?" : "Screens"
+                        color: Theme.foreground
+                        font.family: Theme.font; font.pixelSize: 17
+                    }
+                    Text {
+                        anchors { left: title.right; leftMargin: 24; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        text: pm.screenNames
+                        textFormat: Text.PlainText
+                        color: Theme.darkForeground
+                        font.family: Theme.font; font.pixelSize: 12
+                    }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
                 }
 
                 Column {
                     id: body
-                    x: 24; y: 24
+                    x: 25; y: head.y + head.height
+                    topPadding: 24; bottomPadding: 24
                     spacing: 16
 
-                    Text {
-                        text: pm.confirmLeft > 0 ? "Keep this layout?" : "Screens"
-                        color: Theme.foreground
-                        font.family: Theme.font; font.pixelSize: 18; font.bold: true
-                    }
-
-                    Row {
+                    Grid {
+                        id: tiles
+                        // One row where it fits.
+                        columns: Math.max(1, Math.min(pm.entries.length, Math.floor((card.parent.width - 74 + spacing) / (pm.tile + spacing))))
                         spacing: 10
                         opacity: pm.confirmLeft > 0 ? 0.4 : 1
                         Repeater {
                             model: pm.entries
                             Rectangle {
-                                id: card
+                                id: button
                                 required property var modelData
                                 required property int index
                                 readonly property bool sel: index === pm.index
                                 readonly property bool usable: pm.can(modelData.id)
-                                width: 138; height: 112
+                                readonly property bool now: modelData.id === pm.info.current
+                                width: pm.tile; height: 128
                                 opacity: usable ? 1 : 0.4
-                                color: sel ? Theme.selection : (hover.hovered && usable ? Theme.lighterBackground : Theme.darkerBackground)
-                                border.width: sel ? 2 : 1
-                                border.color: sel ? Theme.accent : Theme.border
-                                Column {
-                                    anchors.centerIn: parent
-                                    spacing: 8
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: card.modelData.icon
-                                        color: card.modelData.id === pm.info.current ? Theme.accent : Theme.foreground
-                                        font.family: Theme.font; font.pixelSize: 34
-                                    }
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: card.modelData.text
-                                        color: Theme.foreground
-                                        font.family: Theme.font; font.pixelSize: 12
-                                    }
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: card.modelData.id === pm.info.current ? "now" : String(card.index + 1)
-                                        color: card.modelData.id === pm.info.current ? Theme.accent : Theme.muted
-                                        font.family: Theme.font; font.pixelSize: 10
+                                color: sel ? Theme.selection : hover.hovered && usable ? Theme.lighterBackground : Theme.darkerBackground
+                                border.width: 1; border.color: sel ? Theme.accent : Theme.border
+                                Rectangle { width: parent.width; height: 3; color: Theme.accent; visible: button.sel }
+                                // The signs side by side by what is really drawn: they are
+                                // wider than the font says, so typed as one text they overlap.
+                                Row {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    y: 24; height: 40
+                                    spacing: 7
+                                    Repeater {
+                                        model: button.modelData.icon
+                                        Item {
+                                            id: part
+                                            required property string modelData
+                                            readonly property bool link: modelData === "="
+                                            width: ink.tightBoundingRect.width; height: 40
+                                            TextMetrics { id: ink; font: sign.font; text: part.modelData }
+                                            Text {
+                                                id: sign
+                                                x: -ink.tightBoundingRect.x
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: part.modelData
+                                                color: button.sel ? Theme.accent : Theme.foreground
+                                                font.family: Theme.font; font.pixelSize: part.link ? 20 : 36
+                                            }
+                                        }
                                     }
                                 }
-                                HoverHandler { id: hover }
-                                MouseArea { anchors.fill: parent; onClicked: pm.choose(card.index) }
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    y: 76
+                                    text: button.modelData.text
+                                    color: Theme.foreground
+                                    font.family: Theme.font; font.pixelSize: 13
+                                }
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    y: 100
+                                    visible: button.now || !TouchMode.keysOff
+                                    text: button.now ? "now" : String(button.index + 1)
+                                    color: button.now ? Theme.accent : Theme.darkForeground
+                                    font.family: Theme.font; font.pixelSize: 11
+                                }
+                                HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                                MouseArea { anchors.fill: parent; onClicked: pm.choose(button.index) }
                             }
                         }
                     }
 
-                    // The connected screens, or the question while a layout is tried.
+                    // The question while a layout is tried, or what went wrong.
                     Text {
-                        width: 5 * 138 + 4 * 10
+                        visible: text !== ""
+                        width: tiles.width
                         wrapMode: Text.Wrap
-                        text: pm.confirmLeft > 0
-                              ? "Going back to the previous layout in " + pm.confirmLeft + " s.     y / Enter keep     n / Esc go back"
-                              : pm.message !== "" ? pm.message
-                              : (pm.info.screens || []).map(s => s.name + (s.internal ? " (this screen)" : "") + (s.on ? "" : ", off")).join("   ·   ")
-                                + ((pm.info.screens || []).length < 2 ? "   ·   no second screen connected" : "")
-                        color: pm.confirmLeft > 0 ? Theme.yellow : (pm.failed && pm.message !== "" ? Theme.red : Theme.muted)
-                        font.family: Theme.font; font.pixelSize: 12
+                        text: pm.confirmLeft > 0 ? "Going back to the previous layout in " + pm.confirmLeft + " s." : pm.message
+                        textFormat: Text.PlainText
+                        color: pm.confirmLeft > 0 ? Theme.yellow : pm.failed ? Theme.red : Theme.darkForeground
+                        font.family: Theme.font; font.pixelSize: 13
                     }
                     Row {
                         visible: pm.confirmLeft > 0
@@ -283,25 +329,35 @@ Scope {
                             model: [{ text: "Keep", key: "y" }, { text: "Go back", key: "n" }]
                             Rectangle {
                                 required property var modelData
-                                width: 110; height: 30
-                                color: bh.hovered ? Theme.selection : Theme.lighterBackground
+                                width: (tiles.width - 10) / 2; height: TouchMode.on ? 56 : 44
+                                color: bh.hovered ? Theme.selection : Theme.darkerBackground
                                 border.width: 1; border.color: modelData.key === "y" ? Theme.accent : Theme.border
                                 Text {
                                     anchors.centerIn: parent
                                     text: parent.modelData.text
                                     color: Theme.foreground
-                                    font.family: Theme.font; font.pixelSize: 12
+                                    font.family: Theme.font; font.pixelSize: 14
                                 }
-                                HoverHandler { id: bh }
+                                HoverHandler { id: bh; cursorShape: Qt.PointingHandCursor }
                                 MouseArea { anchors.fill: parent; onClicked: pm.handle(parent.modelData.key) }
                             }
                         }
                     }
+                }
+
+                Item {
+                    id: foot
+                    x: 1; y: body.y + body.height
+                    width: parent.width - 2; height: 32
+                    Rectangle { width: parent.width; height: 1; color: Theme.border }
                     Text {
-                        visible: pm.confirmLeft === 0
-                        text: "← → choose     1-5 pick     Enter apply     Esc close"
+                        anchors { left: parent.left; leftMargin: 24; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
+                        elide: Text.ElideRight
+                        text: pm.confirmLeft > 0 ? (TouchMode.keysOff ? "Tap outside to go back" : "y Enter keep    n Esc go back")
+                            : TouchMode.keysOff ? "Tap outside to close"
+                            : "h l move    1-5 choose    Enter apply    Esc close"
                         color: Theme.darkForeground
-                        font.family: Theme.font; font.pixelSize: 12
+                        font.family: Theme.font; font.pixelSize: 11
                     }
                 }
             }
