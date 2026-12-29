@@ -36,7 +36,7 @@ hl.config({
         touchpad = {
             natural_scroll       = false, -- classic scroll direction
             tap_to_click         = true,  -- 1/2/3-finger tap = left/right/middle click
-            disable_while_typing = true,  -- libinput pauses the touchpad briefly after a key press
+            disable_while_typing = true,  -- libinput pauses the touchpad briefly after a key press (more: modules/touchpad)
         },
     },
 })
