@@ -87,6 +87,7 @@ Scope {
     property var d: null                          // the last reading
     property real now: 0                          // its time
     property var cpuPast: []                      // the last minute as [time, value]
+    property var coresPast: []                    // the same for every core
     property var memPast: []
     property var downPast: []
     property var upPast: []
@@ -105,6 +106,7 @@ Scope {
                 sys.now = r.t
                 sys.hasBattery = r.has_battery
                 sys.cpuPast = sys.remember(sys.cpuPast, r.cpu.total)
+                sys.coresPast = r.cpu.cores.map((v, i) => sys.remember(sys.coresPast[i] ?? [], v))
                 sys.memPast = sys.remember(sys.memPast, 100 * r.mem.used / Math.max(1, r.mem.total))
                 sys.downPast = sys.remember(sys.downPast, r.net.down)
                 sys.upPast = sys.remember(sys.upPast, r.net.up)

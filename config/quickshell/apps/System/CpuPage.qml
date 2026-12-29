@@ -1,4 +1,4 @@
-// CPU: total load, every core as a moving bar, the last minute, top programs.
+// CPU: total load, every core with its last minute, the last minute, top programs.
 import QtQuick
 import qs
 
@@ -10,7 +10,9 @@ Column {
     // The page's own details come only while it is shown.
     property var info: ({})
     onCChanged: if (c && c.model !== undefined) info = c
-    readonly property bool hybrid: (info.fast ?? []).length > 0
+    readonly property bool hybrid: (info.fast ?? []).length > 0 && info.fast.length + info.eco.length === cores.length
+    readonly property int count: cores.length      // only a change of this makes new tiles
+    readonly property var order: hybrid ? info.fast.concat(info.eco) : Array.from({ length: count }, (_, i) => i)
     readonly property string keys: "j k choose   x end (X force)   b btop"
     spacing: 14
     function handle(key) { return programs.handle(key) }
@@ -22,49 +24,27 @@ Column {
         line2: page.info.uptime !== undefined ? "running for " + page.sys.span(page.info.uptime) : ""
     }
 
-    // One bar per core; fast (P) and efficient (E) cores are named below.
-    Item {
+    // Every core as a small tile with its last minute: the fast (P) ones first,
+    // then the efficient (E) ones, four in a row (more when there are many).
+    Column {
         width: parent.width
-        height: page.cores.length > 16 ? 70 : 88
-        Row {
-            id: bars
-            readonly property real gap: page.cores.length > 16 ? 3 : 8
-            width: parent.width; height: parent.height - 18
-            spacing: gap
+        spacing: 6
+        Heading { text: "Cores"; note: page.hybrid ? "P performance  ·  E efficient" : "" }
+        Grid {
+            id: grid
+            columns: page.cores.length <= 16 ? 4 : 8
+            spacing: 8
             Repeater {
-                model: page.cores.length
-                Rectangle {
-                    id: core
+                model: page.order
+                CoreTile {
+                    required property int modelData
                     required property int index
-                    readonly property real load: page.cores[index] ?? 0
-                    width: (bars.width - bars.gap * (page.cores.length - 1)) / Math.max(1, page.cores.length)
-                    height: bars.height
-                    color: Theme.lighterBackground
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: Math.max(2, parent.height * Math.min(1, core.load / 100))
-                        // Slightly longer than a second: the bars never stop moving between readings.
-                        Behavior on height { SmoothedAnimation { duration: 1100; velocity: -1 } }
-                        color: core.load >= 90 ? Theme.red : core.load >= 70 ? Theme.orange : Theme.accent
-                        Behavior on color { ColorAnimation { duration: 400 } }
-                    }
-                    Text {
-                        visible: core.width >= 28
-                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 4 }
-                        text: Math.round(core.load)
-                        color: core.load > 78 ? Theme.background : Theme.darkForeground
-                        font.family: Theme.font; font.pixelSize: 11
-                    }
-                    Text {
-                        visible: core.width >= 18
-                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 4 }
-                        text: !page.hybrid ? core.index + 1
-                            : page.info.fast.includes(core.index) ? "P" + (page.info.fast.indexOf(core.index) + 1)
-                            : "E" + (page.info.eco.indexOf(core.index) + 1)
-                        color: Theme.muted
-                        font.family: Theme.font; font.pixelSize: 10
-                    }
+                    sys: page.sys
+                    core: modelData
+                    load: page.cores[modelData] ?? 0
+                    name: !page.hybrid ? String(index + 1)
+                        : index < page.info.fast.length ? "P" + (index + 1) : "E" + (index + 1 - page.info.fast.length)
+                    width: (page.width - grid.spacing * (grid.columns - 1)) / grid.columns
                 }
             }
         }

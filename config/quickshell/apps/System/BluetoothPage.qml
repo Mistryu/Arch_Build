@@ -27,8 +27,8 @@ Column {
     property bool bad: false
 
     readonly property string keys: ask ? "y yes   n no"
-        : !on ? "w Bluetooth on   a more"
-        : "Enter connect  d disconnect  x forget  s " + (searching ? "stop" : "search") + "  w off  a more"
+        : !on ? "w Bluetooth on   a Blueman"
+        : "Enter connect  d disconnect  x forget  s " + (searching ? "stop" : "search") + "  w off  a Blueman"
 
     function say(text, isBad) { note = text; bad = !!isBad }
     function busy(d) { return d.pairing || d.state === BluetoothDeviceState.Connecting || d.state === BluetoothDeviceState.Disconnecting }
