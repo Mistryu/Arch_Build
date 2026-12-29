@@ -12,7 +12,9 @@ Column {
     onCChanged: if (c && c.model !== undefined) info = c
     readonly property bool hybrid: (info.fast ?? []).length > 0 && info.fast.length + info.eco.length === cores.length
     readonly property int count: cores.length      // only a change of this makes new tiles
-    readonly property var order: hybrid ? info.fast.concat(info.eco) : Array.from({ length: count }, (_, i) => i)
+    readonly property var groups: hybrid
+        ? [{ name: "Performance cores", letter: "P", ids: info.fast }, { name: "Efficient cores", letter: "E", ids: info.eco }]
+        : [{ name: "Cores", letter: "", ids: Array.from({ length: count }, (_, i) => i) }]
     readonly property string keys: "j k choose   x end (X force)   b btop"
     spacing: 14
     function handle(key) { return programs.handle(key) }
@@ -24,27 +26,37 @@ Column {
         line2: page.info.uptime !== undefined ? "running for " + page.sys.span(page.info.uptime) : ""
     }
 
-    // Every core as a small tile with its last minute: the fast (P) ones first,
-    // then the efficient (E) ones, four in a row (more when there are many).
-    Column {
+    // Every core as a small tile with its last minute: the fast (P) ones on the
+    // left, the efficient (E) ones on the right. One kind of cores: all together.
+    Row {
         width: parent.width
-        spacing: 6
-        Heading { text: "Cores"; note: page.hybrid ? "P performance  ·  E efficient" : "" }
-        Grid {
-            id: grid
-            columns: page.cores.length <= 16 ? 4 : 8
-            spacing: 8
-            Repeater {
-                model: page.order
-                CoreTile {
-                    required property int modelData
-                    required property int index
-                    sys: page.sys
-                    core: modelData
-                    load: page.cores[modelData] ?? 0
-                    name: !page.hybrid ? String(index + 1)
-                        : index < page.info.fast.length ? "P" + (index + 1) : "E" + (index + 1 - page.info.fast.length)
-                    width: (page.width - grid.spacing * (grid.columns - 1)) / grid.columns
+        spacing: 24
+        Repeater {
+            model: page.groups
+            Column {
+                id: group
+                required property var modelData
+                readonly property var ids: modelData.ids
+                // Two in a row each side; more when there are many.
+                readonly property int columns: Math.max(1, Math.min(8 / page.groups.length, Math.ceil(ids.length / (ids.length > 8 ? 4 : 2))))
+                width: (page.width - 24 * (page.groups.length - 1)) / page.groups.length
+                spacing: 6
+                Heading { text: group.modelData.name }
+                Grid {
+                    columns: group.columns
+                    spacing: 8
+                    Repeater {
+                        model: group.ids
+                        CoreTile {
+                            required property int modelData
+                            required property int index
+                            sys: page.sys
+                            core: modelData
+                            load: page.cores[modelData] ?? 0
+                            name: group.modelData.letter + (index + 1)
+                            width: (group.width - 8 * (group.columns - 1)) / group.columns
+                        }
+                    }
                 }
             }
         }
