@@ -62,7 +62,7 @@ QtObject {
         summary = T.line(n.summary, 300)
         body = T.body(n.body, 4000)
         link = T.link(n.body)
-        code = T.code(body)
+        code = T.code(body, summary)
         urgency = n.urgency === NotificationUrgency.Critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1
         timeout = n.expireTimeout
         kept = !n.transient

@@ -238,7 +238,7 @@ def hotplug(event, name, saved):
     try:
         known = set(KNOWN.read_text().split())
     except OSError:
-        known = names - {name} if event == "added" else names | {name}
+        known = names                              # first call after login: these were there already
     KNOWN.write_text(" ".join(sorted(names)))
     if event == "removed":
         if mons and all(m.get("disabled") for m in mons):
@@ -257,7 +257,7 @@ def hotplug(event, name, saved):
         mons = screens()
     workspaces_back(name)
     m = next((m for m in mons if m["name"] == name), None)
-    if m is None or name in known:
+    if m is None or name in known or m is internal(mons):       # never news: the laptop's own screen
         return
     if m.get("disabled"):
         notify(f"{describe(m)} connected", "Switched off by a saved setting. SUPER+SHIFT+P: choose how to use it.")

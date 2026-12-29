@@ -279,7 +279,7 @@ Singleton {
         if (items.some(i => i.app === x.app && i.summary === x.summary && i.body === x.body && Date.now() - i.time < 15000)) return
         const it = make(null)
         it.app = x.app; it.entry = x.entry; it.summary = x.summary; it.body = x.body; it.time = x.time
-        it.urgency = x.urgency === 2 ? 2 : 1; it.code = T.code(x.body)
+        it.urgency = x.urgency === 2 ? 2 : 1; it.code = T.code(x.body, x.summary)
         items = [it].concat(items)
         arrive(it, true)
     }

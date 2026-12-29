@@ -166,7 +166,8 @@ Hotplug: `config/hypr/monitors.lua` listens to Hyprland's `monitor.added` /
 (the name is checked on both sides; the monitor's own description is only
 ever shown, escaped). It
 
-- shows a notification (plugged in: size and the menu's key; unplugged);
+- shows a notification (plugged in: size and the menu's key; unplugged), but
+  not for the laptop's own screen or for screens that are there at login;
 - moves the workspaces that were on a screen back to it when it returns
   (the Lua side notes their numbers in `$XDG_RUNTIME_DIR/hypr-workspaces-<output>`
   at the moment they are taken off; only Hyprland knows them then);

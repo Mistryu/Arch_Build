@@ -30,8 +30,11 @@ function body(s, most) {
     return cut(decode(t).replace(/\r\n?/g, "\n").replace(ODD, "").replace(/\n[ \t]*(?:\n[ \t]*)+/g, "\n\n").trim(), most)
 }
 // A login code in the text ("123 456", "123-456", 4 to 8 digits), without its dash or
-// space; "" = none. The same rule as swaync's.
-function code(text) {
+// space; "" = none. Only when title or text also speak of a code: a number alone is
+// often a size, a year or a price (swaync offers those too).
+const CODEWORD = /c[oó]d|kod|\bpin\b|\botp\b|passw|passc|has[łl]o|verif|weryf|2fa|one[- ]time|token/i
+function code(text, title) {
+    if (!CODEWORD.test(String(title ?? "") + " " + text)) return ""
     const m = /(?:^| )(\d{3}[- ]\d{3}|\d{4,8})(?= |$|\.|,)/m.exec(text)
     return m ? m[1].replace(/\D/g, "") : ""
 }
