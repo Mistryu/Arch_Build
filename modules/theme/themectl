@@ -49,10 +49,12 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
 kde_dir="$state/xdg"
 
 # Cursor, interface font, text size: the same for every app, whatever the
-# theme (decided 2026-11-09: Breeze_Light 25, JetBrains Mono 10). Hyprland's
+# theme (Breeze_Light 25; Noto Sans 10 for menus, tabs and buttons, JetBrains
+# Mono only for code, 2026-12-30). Hyprland's
 # own cursor is set in config/uwsm/env. `themectl look` applies these.
 cursor=Breeze_Light cursor_size=25
-font_family="JetBrainsMono Nerd Font" font_size=10
+font_family="Noto Sans" font_size=10
+mono_family="JetBrainsMono Nerd Font"             # code and terminals, as in kitty
 text_scale=1.0
 # "From wallpaper" theme: dark or light colours, and which of the image's
 # main colours to build on (0 = the most dominant, up to 3).
@@ -229,27 +231,29 @@ apply_desktop() {
 # Qt stores a font as "family,size,..." (QFont format); qt6ct needs it quoted
 # because of the commas.
 apply_look() {
-    local qfont="$font_family,$font_size,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" key qc
+    local style="$font_size,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" key qc
+    local qfont="$font_family,$style" qmono="$mono_family,$style"
     if command -v gsettings >/dev/null && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
         gsettings set org.gnome.desktop.interface cursor-theme "$cursor"
         gsettings set org.gnome.desktop.interface cursor-size  "$cursor_size"
         gsettings set org.gnome.desktop.interface font-name           "$font_family $font_size"
         gsettings set org.gnome.desktop.interface document-font-name  "$font_family $font_size"
-        gsettings set org.gnome.desktop.interface monospace-font-name "$font_family $font_size"
+        gsettings set org.gnome.desktop.interface monospace-font-name "$mono_family $font_size"
         gsettings set org.gnome.desktop.interface text-scaling-factor "$text_scale"
     fi
     if command -v kwriteconfig6 >/dev/null; then
         mkdir -p "$kde_dir"
         kwriteconfig6 --file "$kde_dir/kcminputrc" --group Mouse --key cursorTheme "$cursor"
         kwriteconfig6 --file "$kde_dir/kcminputrc" --group Mouse --key cursorSize  "$cursor_size"
-        for key in font fixed menuFont toolBarFont; do
+        for key in font menuFont toolBarFont; do
             kwriteconfig6 --file "$kde_dir/kdeglobals" --group General --key "$key" "$qfont"
         done
+        kwriteconfig6 --file "$kde_dir/kdeglobals" --group General --key fixed "$qmono"
         kwriteconfig6 --file "$kde_dir/kdeglobals" --group WM --key activeFont "$qfont"
         qc="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
         mkdir -p "${qc%/*}"
         kwriteconfig6 --file "$qc" --group Fonts --key general "\"$qfont\""
-        kwriteconfig6 --file "$qc" --group Fonts --key fixed   "\"$qfont\""
+        kwriteconfig6 --file "$qc" --group Fonts --key fixed   "\"$qmono\""
     fi
     mkdir -p "$HOME/.icons/default"
     printf '[Icon Theme]\nInherits=%s\n' "$cursor" > "$HOME/.icons/default/index.theme"

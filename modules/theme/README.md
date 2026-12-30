@@ -100,7 +100,8 @@ theme gets a scheme generated from its palette (mini.base16).
 
 ## Cursor, fonts, text size: `themectl look`
 
-Cursor theme and size, the interface font and GTK's text scaling are applied
+Cursor theme and size, the interface font (Noto Sans; code keeps JetBrains
+Mono, `mono_family`) and GTK's text scaling are applied
 by `themectl look` (GTK: gsettings; KDE / Qt: kcminputrc, kdeglobals, qt6ct;
 Hyprland: `hyprctl setcursor`). The defaults are at the top of `themectl`;
 the settings app's choices (`~/.config/arch-build/overrides/look.env`,

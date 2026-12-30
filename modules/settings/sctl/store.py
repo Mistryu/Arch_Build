@@ -87,7 +87,7 @@ KEYS = {
     # --- look (modules/theme: themectl look / reload)
     "look.cursor_theme": spec("str", "Breeze_Light", pattern=NAME),
     "look.cursor_size":  spec("int", 25, 16, 96),
-    "look.font_family":  spec("str", "JetBrainsMono Nerd Font", pattern=NAME),
+    "look.font_family":  spec("str", "Noto Sans", pattern=NAME),
     "look.font_size":    spec("int", 10, 6, 24),
     "look.icons_dark":   spec("str", "breeze-dark", pattern=NAME),
     "look.icons_light":  spec("str", "breeze", pattern=NAME),
