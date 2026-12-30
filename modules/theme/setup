@@ -13,11 +13,12 @@ else
 fi
 
 # Apps whose CSS can only @import a file next to it (GTK CSS: no ~ or
-# variables): a link "theme.css" in their config folder points at the
-# generated file. The links are machine-specific, so .gitignore lists them.
+# variables), or that read one fixed file (hyprtoolkit): a link in their
+# config folder points at the generated file. The links are machine-specific, so .gitignore lists them.
 links=(
     "config/waybar/theme.css|waybar.css"
     "modules/notifications/swaync/theme.css|swaync.css"
+    "config/hypr/hyprtoolkit.conf|hyprtoolkit.conf"
 )
 for entry in "${links[@]}"; do
     link="$repo/${entry%%|*}" target="$state/current/${entry#*|}"
