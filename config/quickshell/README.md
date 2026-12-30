@@ -299,6 +299,9 @@ fallback work, and how to go back: `modules/notifications/README.md`.
   that shows its host (http / https only) and opens only when pressed.
   Pictures are only shown as copies that `notes-data` has checked and written:
   drawing pixels whose size is a lie crashes Quickshell 0.3.
+- **Web apps with their own look:** WhatsApp in Brave shows as "WhatsApp" in
+  green with its logo, without Brave's name and the site's address; a click
+  goes to its own window. Another web app: one line in `SITES` in `text.js`.
 - Do not disturb is saved in swaync's own setting, so both agree on it.
 
 | File | What |

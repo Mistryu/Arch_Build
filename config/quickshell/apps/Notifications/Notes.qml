@@ -325,12 +325,13 @@ Singleton {
 
     // ---- What you can do with one -------------------------------------------
     WindowFinder { id: finder }
+    // (A web app's window has the browser's process: looked for by its class only.)
     // Its main action, and the window of its app. done(true) = something happened.
     function open(it, done) {
         const cb = done || (() => {})
         if (swaync) { mirror.open(it, cb); return }
         const acted = it.main && it.src !== null
-        finder.find([it.entry, it.app], it.pid, "", found => { if (found && !acted) close(it); cb(found || acted) })
+        finder.find([it.webapp ? it.webapp.id : it.entry, it.app], it.site ? 0 : it.pid, "", found => { if (found && !acted) close(it); cb(found || acted) })
         if (acted) act(it, "default")
     }
     function act(it, id) { it.invoke(id) }      // the sender decides whether it stays ("resident")
@@ -350,7 +351,7 @@ Singleton {
         if (b.kind === "link") { openLink(it); return true }
         // To its app: Quickshell gives the sender no activation token, so the app
         // can't come forward itself. Not for one that stays (a player's "next").
-        if (!it.resident) finder.find([it.entry, it.app], it.pid, "", () => {})
+        if (!it.resident) finder.find([it.webapp ? it.webapp.id : it.entry, it.app], it.site ? 0 : it.pid, "", () => {})
         act(it, b.id)
         return true
     }

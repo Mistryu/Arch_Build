@@ -18,15 +18,17 @@ Rectangle {
     property bool dismissable: true              // a × is there
     readonly property bool cut: words.truncated || title.truncated
     readonly property var buttons: Notes.buttons(it)
+    readonly property color tone: it.critical ? Theme.red : it.site ? it.site.color : Theme.accent
     signal opened()
     signal dismissed()
     signal pressed(var button)
     signal rightClicked()
 
     height: Math.max(column.height, art.visible ? art.height : 0) + 22
-    color: selected ? Theme.selection : hover.hovered ? Theme.lighterBackground : Theme.background
+    readonly property color plain: selected ? Theme.selection : hover.hovered ? Theme.lighterBackground : Theme.background
+    color: it.site ? Qt.tint(plain, Qt.alpha(tone, 0.10)) : plain
     border.width: 1
-    border.color: it.critical ? Theme.red : Theme.border
+    border.color: it.critical ? Theme.red : it.site ? Qt.alpha(tone, 0.55) : Theme.border
 
     HoverHandler { id: hover }
     TapHandler {
@@ -40,7 +42,7 @@ Rectangle {
         onTapped: card.rightClicked()
     }
 
-    Rectangle { width: 3; height: parent.height; color: card.it.critical ? Theme.red : Theme.accent; visible: card.it.critical || card.selected || !card.numbers }
+    Rectangle { width: 3; height: parent.height; color: card.tone; visible: card.it.critical || card.it.site || card.selected || !card.numbers }
 
     Item {
         id: art
@@ -48,7 +50,9 @@ Rectangle {
         readonly property bool photo: picture.status === Image.Ready
         // The icon: its own (name or file), the app's, or one by name in image-path.
         readonly property string themed: {
-            const e = card.it.entry ? DesktopEntries.byId(card.it.entry) : null
+            const e = card.it.webapp ?? (card.it.entry ? DesktopEntries.byId(card.it.entry) : null)
+            // A web app's launcher entry names its logo as a file (Brave made it).
+            if (card.it.site && e && e.icon.startsWith("/")) return "file://" + e.icon
             for (const n of [card.it.icon, card.it.rawName, e ? e.icon : "", card.it.app.toLowerCase()]) {
                 const p = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,150}$/.test(n) ? Quickshell.iconPath(n, true) : ""
                 if (p) return p
@@ -71,7 +75,7 @@ Rectangle {
             id: icon
             anchors.fill: parent
             visible: !art.photo && status === Image.Ready
-            source: card.it.iconFile ? "file://" + card.it.iconFile : art.themed
+            source: card.it.iconFile && !card.it.site ? "file://" + card.it.iconFile : art.themed
             sourceSize: Qt.size(64, 64)
             fillMode: Image.PreserveAspectFit
             asynchronous: true
@@ -80,8 +84,16 @@ Rectangle {
             anchors.centerIn: parent
             visible: !art.photo && icon.source.toString() === ""
             text: card.it.critical ? "󰀦" : "󰂚"
-            color: card.it.critical ? Theme.red : Theme.accent
+            color: card.tone
             font.family: Theme.font; font.pixelSize: 22
+        }
+        Image {                                  // the logo on the sender's picture
+            anchors { right: parent.right; bottom: parent.bottom; margins: -5 }
+            width: 20; height: 20
+            visible: card.it.site !== null && art.photo
+            source: visible ? art.themed : ""
+            sourceSize: Qt.size(40, 40)
+            asynchronous: true
         }
     }
 
@@ -97,7 +109,7 @@ Rectangle {
                 elide: Text.ElideRight
                 text: (card.showApp && card.it.app ? card.it.app + "  ·  " : "") + T.ago(card.it.time, card.now)
                 textFormat: Text.PlainText
-                color: Theme.darkForeground
+                color: card.it.site ? card.tone : Theme.darkForeground
                 font.family: Theme.font; font.pixelSize: 11
             }
         }

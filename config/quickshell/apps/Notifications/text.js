@@ -46,6 +46,24 @@ function link(raw) {
     const h = /^https?:\/\/([a-z0-9.-]+(?::\d{1,5})?)(?:[\/?#][!-~]*)?$/i.exec(url)     // no user@, no spaces, plain ASCII
     return h && url.length <= 2000 ? { url: url, host: h[1].toLowerCase() } : null
 }
+// Web apps that get a look of their own (Note.qml). Brave sends their
+// notifications as "Brave", with the site's address as the first line of the
+// text; Brave writes that line itself, so a page can't pretend to be another.
+// `id`: the web app's id, part of its launcher entry (= window class).
+const SITES = {
+    "web.whatsapp.com": { name: "WhatsApp", color: "#25d366", id: "hnpfjngllnobngcgfapefoaidbinmjnm" }
+}
+// { site, body } with the address taken out of the text, or null.
+function site(raw, app, entry) {
+    if (!/^(brave|chromium|google[- ]chrome)/i.test(app) && !/^(brave|chromium|google-chrome)/i.test(entry)) return null
+    const s = String(raw ?? "").slice(0, 16000)
+    const m = /^\s*(?:<a\s+href="https:\/\/([a-z0-9.-]+)\/?[^"<>]*">[^<]*<\/a>|([a-z0-9.-]+)[ \t]*(?=\n|$))\s*/i.exec(s)
+    const host = m ? (m[1] ?? m[2]).toLowerCase() : ""
+    if (Object.prototype.hasOwnProperty.call(SITES, host)) return { site: SITES[host], body: s.slice(m[0].length) }
+    // Installed as an app, Brave may name the app itself and leave the address out.
+    for (const h in SITES) if (entry.includes(SITES[h].id)) return { site: SITES[h], body: s }
+    return null
+}
 function ago(t, now) {
     const m = Math.floor((now - t) / 60000)
     return m < 1 ? "now" : m < 60 ? m + " min ago"

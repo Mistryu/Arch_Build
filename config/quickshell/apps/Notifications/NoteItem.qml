@@ -2,6 +2,7 @@
 // to date when the sender changes it. `src` is Quickshell's own object; it is
 // null for one that only the fallback saw (Notes.adopt).
 import QtQuick
+import Quickshell
 import Quickshell.Services.Notifications
 import "text.js" as T
 
@@ -18,6 +19,10 @@ QtObject {
 
     property string app
     property string entry
+    property var site: null                      // a web app with its own look (text.js SITES)
+    // Its launcher entry (logo, window class). Not looked up only once: just
+    // after login the list of apps is still being read.
+    readonly property var webapp: site ? DesktopEntries.applications.values.find(e => e.id.includes(site.id)) ?? null : null
     property bool resident: false                // stays after a button was pressed
     property string icon                         // a theme name or a file
     property string summary
@@ -60,8 +65,13 @@ QtObject {
         app = T.line(n.appName, 80)
         entry = T.line(n.desktopEntry, 200)
         summary = T.line(n.summary, 300)
-        body = T.body(n.body, 4000)
-        link = T.link(n.body)
+        const web = T.site(n.body, app, entry)
+        site = web ? web.site : null
+        if (web) {                               // WhatsApp, not "Brave · web.whatsapp.com"
+            app = web.site.name
+        }
+        body = T.body(web ? web.body : n.body, 4000)
+        link = web ? null : T.link(n.body)
         code = T.code(body, summary)
         urgency = n.urgency === NotificationUrgency.Critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1
         timeout = n.expireTimeout
@@ -77,6 +87,7 @@ QtObject {
         for (let i = 0; i < n.actions.length && i < 12; i++) {
             const a = n.actions[i]
             if (a.identifier === "default") first = true
+            else if (site && a.identifier === "settings") continue      // Brave's own settings
             else if (all.length < 6) all.push({ id: a.identifier, text: T.line(a.text, 40) || "Open" })
         }
         main = first; actions = all
