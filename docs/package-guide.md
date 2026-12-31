@@ -114,7 +114,7 @@ Bluetooth from the terminal (the GUI is blueman).
 
 ## hyprpicker
 Picks a colour from anywhere on the screen and copies its code.
-- SUPER+PRINT: pick a colour (click), its hex code is in the clipboard
+- SUPER+CTRL+PRINT: pick a colour (click), its hex code is in the clipboard
 
 ## kitty
 The terminal.

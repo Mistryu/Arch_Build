@@ -6,7 +6,7 @@
 #   screenshot crop copy|save|edit X Y W H   what the area picker calls after
 #   screenshot screen   whole focused monitor -> clipboard            (SHIFT+PRINT)
 #   screenshot window   click a window -> clipboard                   (CTRL+PRINT)
-#   screenshot ocr      drag an area, read its text -> clipboard      (SUPER+CTRL+PRINT)
+#   screenshot ocr      drag an area, read its text -> clipboard      (SUPER+PRINT)
 #
 # Nothing is saved by default. The last shot is kept in RAM only
 # ($XDG_RUNTIME_DIR, gone at logout) so the notification's "Edit" button can
@@ -57,9 +57,13 @@ case "${1:-}" in
         # Freeze the focused monitor, then choose the area in Quickshell's
         # picker (apps/Screenshot), which calls `crop` below. Without
         # Quickshell: satty's crop tool. -l 1: quick, the file is only in RAM.
+        # Pressed again while the picker is open (or about to open): nothing, else
+        # the new picture would show the darkened picker itself.
+        exec 9> "$tmp/lock"; flock -n 9 || exit 0
+        [[ $(timeout 2 qs ipc call screenshot isOpen 2>/dev/null) == true ]] && exit 0
         grim -l 1 -o "$monitor" "$tmp/screen.png"
         if [[ $(timeout 2 qs ipc call screenshot pick "$tmp/screen.png" "$monitor" 2>/dev/null) != ok ]]; then
-            satty --filename "$tmp/screen.png" --fullscreen --initial-tool crop
+            satty --filename "$tmp/screen.png" --fullscreen --initial-tool crop 9>&-
         fi ;;
     crop)
         what=${2:-} x=${3:-} y=${4:-} w=${5:-} h=${6:-}

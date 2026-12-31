@@ -645,7 +645,7 @@ LOOK of every page needs one pass by eye):
 
 ## Launcher and screen tools (modules/launcher, modules/screenshot)
 
-- [ ] **OCR** (SUPER+CTRL+PRINT): drag over a paragraph in a browser and in a
+- [ ] **OCR** (SUPER+PRINT): drag over a paragraph in a browser and in a
       terminal; the clipboard holds the text, the notification a preview.
       Check quality at 1x and on a scaled screen; try `SCREENSHOT_OCR_LANGS=eng+pol`.
 - [ ] **Launcher prefixes:** SUPER+SPACE, type `=2+2` Enter: the calculator opens

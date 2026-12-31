@@ -32,7 +32,7 @@ modifiers work with it too (SUPER+F12 ...). Hold Fn for a real F12.
 | PRINT | `screenshot region` | The screen freezes: drag a frame, pull its eight **dots** to resize it, drag inside to move it (like KDE Spectacle). Enter or double click = copy, Ctrl+S = save, E = annotate in satty, Esc = cancel. Enter without a frame: the whole screen. |
 | SHIFT+PRINT | `screenshot screen` | The whole focused monitor. Copied; notification with **Edit**. |
 | CTRL+PRINT | `screenshot window` | Click a window. Copied; notification with **Edit**. |
-| SUPER+SHIFT+O or SUPER+CTRL+PRINT | `screenshot ocr` | Drag an area: the text in it is read (OCR) and copied; the notification shows a preview. |
+| SUPER+SHIFT+O or SUPER+PRINT | `screenshot ocr` | Drag an area: the text in it is read (OCR) and copied; the notification shows a preview. |
 
 ### OCR (`screenshot ocr`)
 

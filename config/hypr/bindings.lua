@@ -299,13 +299,13 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 -- CTRL+SHIFT+I.)
 local shot, picker = "$HOME/.local/bin/screenshot ", "pkill hyprpicker || hyprpicker -a"
 bind("SUPER + SHIFT + O", "Read text from an area (OCR, copy)", hl.dsp.exec_cmd(shot .. "ocr"))
--- The keys are Omarchy's; F12 stands in for Print on laptops without one.
+-- The keys are Omarchy's, with colour picker and OCR swapped; F12 stands in for Print on laptops without one.
 for _, key in ipairs({ "PRINT", "F12" }) do
     bind(key, "Screenshot: area", hl.dsp.exec_cmd(shot .. "region"))
     bind("SHIFT + " .. key, "Screenshot: whole screen (copy)",           hl.dsp.exec_cmd(shot .. "screen"))
     bind("CTRL + " .. key, "Screenshot: click a window (copy)",         hl.dsp.exec_cmd(shot .. "window"))
-    bind("SUPER + " .. key, "Colour picker (copies the colour)",         hl.dsp.exec_cmd(picker))
-    bind("SUPER + CTRL + " .. key, "Read text from an area (OCR, copy)", hl.dsp.exec_cmd(shot .. "ocr"))
+    bind("SUPER + " .. key, "Read text from an area (OCR, copy)",       hl.dsp.exec_cmd(shot .. "ocr"))
+    bind("SUPER + CTRL + " .. key, "Colour picker (copies the colour)", hl.dsp.exec_cmd(picker))
 end
 -- HP's F12 key (screenshot symbol) types SUPER+SHIFT+S, the Windows screenshot
 -- shortcut; only with Fn it is a real F12. The keyboard "presses" the three at
@@ -329,13 +329,13 @@ hl.on("input.keyboard.key", function(code, ms, down)
 end)
 bind("SUPER + SHIFT + S", "Send window to scratchpad (HP's F12 key: screenshot)", function()
     if by_key.super and by_key.shift then hl.exec_cmd(shot .. "region")       -- F12
-    elseif by_key.shift then hl.exec_cmd(picker)                              -- SUPER + F12
+    elseif by_key.shift then hl.exec_cmd(shot .. "ocr")                       -- SUPER + F12
     elseif by_key.super then hl.exec_cmd(shot .. "screen")                    -- SHIFT + F12
     else hl.dispatch(hl.dsp.window.move({ workspace = "special:scratchpad", follow = false })) end
 end)
 bind("SUPER + CTRL + SHIFT + S", "HP's F12 key with CTRL or SUPER + CTRL (screenshots)", function()
     if by_key.super and by_key.shift then hl.exec_cmd(shot .. "window")       -- CTRL + F12
-    elseif by_key.shift then hl.exec_cmd(shot .. "ocr") end                   -- SUPER + CTRL + F12
+    elseif by_key.shift then hl.exec_cmd(picker) end                          -- SUPER + CTRL + F12
 end)
 
 

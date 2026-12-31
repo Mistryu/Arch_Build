@@ -26,6 +26,7 @@ Scope {
             root.open = true
             return "ok"
         }
+        function isOpen(): bool { return root.open }
         function cancel(): void { root.open = false }
     }
 

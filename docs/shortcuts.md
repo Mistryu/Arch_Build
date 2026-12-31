@@ -99,7 +99,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+CTRL+SHIFT+SPACE | Theme menu (same keys as the wallpaper picker) |
 | SUPER+/ | Cheat sheet: this page (h l page, j k scroll, / search all pages, Esc close); last tab: installed packages (Tab list, / search, Enter dependencies) |
 | SUPER+CTRL+ALT+N | Night light on / off |
-| SUPER+F12 or SUPER+PRINT | Colour picker (copies the colour) |
+| SUPER+CTRL+F12 or SUPER+CTRL+PRINT | Colour picker (copies the colour) |
 
 ### Notifications
 | Keys | Action |
@@ -326,7 +326,7 @@ key down (while folded this needs a system setting: modules/touch/README.md).
 | SHIFT+F12 or SHIFT+PRINT | Whole screen (copied) |
 | CTRL+F12 or CTRL+PRINT | Click a window (copied) |
 | SUPER+SHIFT+O | Drag an area: read its text (OCR) and copy it |
-| SUPER+CTRL+F12 or SUPER+CTRL+PRINT | The same |
+| SUPER+F12 or SUPER+PRINT | The same |
 | SUPER+CTRL+SHIFT+S | What HP's F12 key sends with CTRL held; nothing when typed by hand |
 | in satty: Enter / Ctrl+S / Esc | Copy / save / cancel |
 | in satty: o, then click | Add a picture (its window stays in front until you choose, or cancel with Esc) |
