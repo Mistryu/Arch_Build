@@ -2,14 +2,15 @@
 # screenshot: copy screenshots to the clipboard; annotate/save with satty.
 # Part of the "screenshot" module (see README.md next to this file).
 #
-#   screenshot region   freeze the screen, crop in satty (adjustable)  (PRINT)
+#   screenshot region   freeze the screen, choose an area (adjustable) (PRINT)
+#   screenshot crop copy|save|edit X Y W H   what the area picker calls after
 #   screenshot screen   whole focused monitor -> clipboard            (SHIFT+PRINT)
 #   screenshot window   click a window -> clipboard                   (CTRL+PRINT)
 #   screenshot ocr      drag an area, read its text -> clipboard      (CTRL+SHIFT+PRINT)
 #
 # Nothing is saved by default. The last shot is kept in RAM only
 # ($XDG_RUNTIME_DIR, gone at logout) so the notification's "Edit" button can
-# open it in satty. Saving: Ctrl+S in satty -> ~/Pictures/Screenshots/.
+# open it in satty. Saving: Ctrl+S (area picker, satty) -> ~/Pictures/Screenshots/.
 set -euo pipefail
 
 tmp="$XDG_RUNTIME_DIR/screenshot"
@@ -53,10 +54,26 @@ monitor=$(hyprctl -j monitors | jq -r '.[] | select(.focused) | .name')
 
 case "${1:-}" in
     region)
-        # Freeze the focused monitor, then crop in satty: drag a frame, move it
-        # or pull its handles, Enter = copy, Ctrl+S = save, Esc = cancel.
-        grim -o "$monitor" "$last"
-        satty --filename "$last" --fullscreen --initial-tool crop ;;
+        # Freeze the focused monitor, then choose the area in Quickshell's
+        # picker (apps/Screenshot), which calls `crop` below. Without
+        # Quickshell: satty's crop tool. -l 1: quick, the file is only in RAM.
+        grim -l 1 -o "$monitor" "$tmp/screen.png"
+        if [[ $(timeout 2 qs ipc call screenshot pick "$tmp/screen.png" "$monitor" 2>/dev/null) != ok ]]; then
+            satty --filename "$tmp/screen.png" --fullscreen --initial-tool crop
+        fi ;;
+    crop)
+        what=${2:-} x=${3:-} y=${4:-} w=${5:-} h=${6:-}
+        [[ $what =~ ^(copy|save|edit)$ && "$x $y $w $h" =~ ^[0-9]+\ [0-9]+\ [1-9][0-9]*\ [1-9][0-9]*$ ]] \
+            || { echo "Usage: screenshot crop copy|save|edit X Y W H" >&2; exit 1; }
+        ffmpeg -nostdin -v error -y -i "$tmp/screen.png" -vf "crop=$w:$h:$x:$y:exact=1" -frames:v 1 -update 1 "$last"
+        case $what in
+            copy) copy_and_notify ;;
+            edit) satty --filename "$last" ;;
+            save)
+                to="$pics/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png"
+                cp -n -- "$last" "$to"
+                notify-send -a Screenshot -i "$to" "Screenshot saved" "${to/#$HOME/\~}" ;;
+        esac ;;
     screen)
         grim -o "$monitor" "$last"
         copy_and_notify ;;

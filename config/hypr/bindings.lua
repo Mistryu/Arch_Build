@@ -199,9 +199,8 @@ bind("SUPER + E",            "Overview (all workspaces)", hl.dsp.exec_cmd("qs ip
 
 -- Scratchpad: a hidden workspace that slides over the current one.
 bind("SUPER + S",       "Toggle scratchpad",          hl.dsp.workspace.toggle_special("scratchpad"))
--- The window goes there hidden. Not SUPER+SHIFT+S: that is what the F12 key of
--- HP laptops sends (see Screenshots).
-bind("SUPER + ALT + S", "Send window to scratchpad", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+-- SUPER+SHIFT+S sends the window there (hidden): see Screenshots, the F12 key
+-- of HP laptops sends the same keys.
 -- Drop-down terminal: a kitty that slides down from the top and keeps
 -- running between uses (rules in windows.lua). grave = the key left of 1.
 bind("SUPER + grave", "Drop-down terminal", hl.dsp.workspace.toggle_special("dropdown"))
@@ -296,11 +295,33 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 
 -- Screenshots (modules/screenshot): copied to the clipboard, not saved;
 -- save from satty with Ctrl+S.
--- Laptops without a Print key: HP's F12 key (screenshot symbol) sends
--- SUPER+SHIFT+S, the Windows screenshot shortcut; with Fn it sends a real F12.
 -- (F12 no longer reaches apps; the browser's developer tools also open with
 -- CTRL+SHIFT+I.)
-bind("SUPER + SHIFT + S", "Screenshot: area (HP's F12 key)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
+bind("SUPER + SHIFT + A", "Screenshot: area", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
+-- Laptops without a Print key: HP's F12 key (screenshot symbol) types
+-- SUPER+SHIFT+S, the Windows screenshot shortcut; with Fn it is a real F12.
+-- The keyboard "presses" all three at once, fingers need longer: that tells
+-- F12 (screenshot) from SUPER+SHIFT+S typed by hand (scratchpad). Only the
+-- times of these three keys are looked at, nothing is kept or written.
+local F12_MS = 25                                   -- first to last key, at most
+local held_since, s_gap = {}, math.huge
+local chord = { [133] = true, [134] = true, [50] = true, [62] = true }   -- Super, Shift (left, right)
+hl.on("input.keyboard.key", function(code, ms, down)
+    if chord[code] then
+        held_since[code] = down and (held_since[code] or ms) or nil
+    elseif code == 39 and down then                 -- S
+        local first = ms
+        for _, t in pairs(held_since) do first = math.min(first, t) end
+        s_gap = ms - first
+    end
+end)
+bind("SUPER + SHIFT + S", "Send window to scratchpad (HP's F12 key: screenshot)", function()
+    if s_gap <= F12_MS then
+        hl.exec_cmd("$HOME/.local/bin/screenshot region")
+    else
+        hl.dispatch(hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+    end
+end)
 bind("SUPER + SHIFT + O", "Read text from an area (OCR, copy)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot ocr"))
 for _, key in ipairs({ "PRINT", "F12" }) do
     bind(key, "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))

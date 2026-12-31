@@ -247,7 +247,7 @@ ark                     # [user] KDE's archive tool: Dolphin's Compress / Extrac
 dolphin-plugins         # KDE's extra Dolphin entries (git status, mount ISO, ...)
 baobab                  # [user] Disk Usage Analyzer: what fills the disk, as a ring chart (chosen over filelight)
 adw-gtk-theme           # GTK 3 apps look like GTK 4 ones and take the theme colours (modules/theme)
-ffmpeg                  # video tools: a frame of a login video for its colours (modules/login); also used by mpv
+ffmpeg                  # cuts area screenshots; video tools: a frame of a login video for its colours (modules/login); also used by mpv
 qt6-multimedia-ffmpeg   # video playback inside Qt / QML: the login screen's video background (modules/login)
 
 # --- Updates and snapshots (modules/updates) ---------------------------------

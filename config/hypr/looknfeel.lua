@@ -135,6 +135,8 @@ hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 3,  bezier 
 -- the notifications themselves comes later (theming phase 4).
 hl.layer_rule({ name = "swaync-centre-slide", match = { namespace = "^swaync-control-center$" },     animation = "slide right" })
 hl.layer_rule({ name = "swaync-popup-slide",  match = { namespace = "^swaync-notification-window$" }, animation = "slide right" })
+-- The frozen screen of an area screenshot must appear at once, in place.
+hl.layer_rule({ name = "screenshot-no-animation", match = { namespace = "^screenshot-area$" }, no_anim = true })
 -- The volume / brightness popup slides and fades by itself (apps/Osd).
 hl.layer_rule({ name = "osd-own-animation", match = { namespace = "^quickshell-osd$" }, no_anim = true })
 

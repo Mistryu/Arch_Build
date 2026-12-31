@@ -23,6 +23,7 @@ import qs.apps.Calculator
 import qs.apps.Devices
 import qs.apps.Vpn
 import qs.apps.Notifications
+import qs.apps.Screenshot
 
 ShellRoot {
     Launcher {}       // apps, windows, actions, calculator (SUPER+SPACE)
@@ -44,6 +45,7 @@ ShellRoot {
     Devices {}        // USB sticks, disks, SD cards, phones: open, eject, unlock (SUPER+CTRL+D)
     Vpn { id: vpnApp }         // Windscribe and Tailscale (the bar's shield, SUPER+SHIFT+V, modules/vpn)
     Overview {}       // every workspace with its windows (SUPER+E)
+    Screenshot {}     // choose the area of a screenshot (F12 key, SUPER+SHIFT+A, modules/screenshot)
     Osd {}            // popup at the right edge: volume, mic, output, brightness (modules/media-keys)
     // The bar, when chosen instead of Waybar (`settingsctl bar quickshell`);
     // otherwise it does nothing. Hovering its weather, clock, network, CPU,

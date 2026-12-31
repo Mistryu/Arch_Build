@@ -22,6 +22,7 @@ stay on the proven tools or fall back to them: Waybar, rofi, swaync, hyprlock.
 | System panel (`apps/System/`) | SUPER+CTRL+M, or click network, Bluetooth, CPU, RAM or battery in the bar (`qs ipc call system toggle <page>`) | btop (the CPU / RAM click without Quickshell, right click, SUPER+SHIFT+T) |
 | Workspace overview (`apps/Overview/`) | SUPER+E (`qs ipc call overview toggle`) | SUPER+TAB, SUPER+1..0, the bar's workspaces, the window switcher (SUPER+CTRL+W) |
 | Volume / brightness popup (`apps/Osd/`) | the volume, mute, microphone, brightness and keyboard light keys (`media`, which calls `qs ipc call -- osd show ...`) | a notification with a bar, as before (modules/media-keys) |
+| Area screenshot (`apps/Screenshot/`) | F12 key, SUPER+SHIFT+A, PRINT (`screenshot region`, which calls `qs ipc call screenshot pick`) | satty's crop tool (modules/screenshot) |
 | Power menu (`apps/PowerMenu/`) | SUPER+ESCAPE, the quick panel's power button (`power-menu`, which calls `qs ipc call powermenu toggle`) | the same menu in rofi (`modules/power-menu/power-menu`) |
 | Devices (`apps/Devices/`) | SUPER+CTRL+D (`devicectl menu`, which calls `qs ipc call devices toggle`) | the same choices in rofi, same key; `devicectl` in a terminal (modules/devices) |
 | VPN: Windscribe and Tailscale (`apps/Vpn/`) | the shield in the bar, SUPER+SHIFT+V, "VPN" in the launcher (`qs ipc call vpn toggle`) | the Windscribe app; `windscribe-cli` and `tailscale` in a terminal (modules/vpn) |

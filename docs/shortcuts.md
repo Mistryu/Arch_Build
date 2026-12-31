@@ -67,7 +67,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+E | Overview: every workspace with its windows |
 | SUPER+scroll | Next / previous workspace |
 | SUPER+S | Show / hide the scratchpad |
-| SUPER+ALT+S | Send window to the scratchpad (SUPER+S shows it again) |
+| SUPER+SHIFT+S | Send window to the scratchpad (SUPER+S shows it again) |
 | SUPER+` | Drop-down terminal (slides from the top, keeps running) |
 
 ### Groups (tabbed windows in one tile)
@@ -319,7 +319,10 @@ key down (while folded this needs a system setting: modules/touch/README.md).
 ### Screenshots
 | Keys | Action |
 |---|---|
-| F12 key, SUPER+SHIFT+S or PRINT | Area: drag, then move / resize the frame in satty |
+| F12 key, SUPER+SHIFT+A or PRINT | Area: drag a frame, pull its dots to resize, drag inside to move |
+| in the frame: Enter / double click | Copy (without a frame: the whole screen) |
+| in the frame: Ctrl+S / E / Esc | Save / annotate in satty / cancel |
+| in the frame: arrows or h j k l | Move it (+Shift: one pixel at a time; +Alt: resize it) |
 | Fn+SHIFT+F12 or SHIFT+PRINT | Whole screen (copied) |
 | Fn+CTRL+F12 or CTRL+PRINT | Click a window (copied) |
 | SUPER+SHIFT+O | Drag an area: read its text (OCR) and copy it |
@@ -327,7 +330,8 @@ key down (while folded this needs a system setting: modules/touch/README.md).
 | in satty: Enter / Ctrl+S / Esc | Copy / save / cancel |
 | in satty: o, then click | Add a picture (its window stays in front until you choose, or cancel with Esc) |
 
-The HP laptop's F12 key sends SUPER+SHIFT+S; Fn makes it a real F12.
+The HP laptop's F12 key types SUPER+SHIFT+S by itself, all at once: that speed is
+how it is told from the same keys pressed by hand (scratchpad). Fn makes it a real F12.
 
 ### Hardware keys (Fn + F-row; also on the lock screen)
 | Keys | Action |

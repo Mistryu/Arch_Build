@@ -15,19 +15,21 @@ Links are made by `install-config.sh`; keys are in `config/hypr/bindings.lua`.
 ## Packages
 
 `grim` (takes the shot), `slurp` (pick an area), `satty` (annotate),
-`wl-clipboard` (copy), `libnotify` (notification), `jq`, `tesseract` +
+`wl-clipboard` (copy), `ffmpeg` (cut the area), `libnotify` (notification), `jq`, `tesseract` +
 `tesseract-data-eng`, `tesseract-data-pol` (OCR); all in
 `packages.txt` (`@stage base`).
 
 ## Keys and flow
 
-Laptops without a PRINT key: F12 works like PRINT everywhere below. On HP
-laptops the F12 key alone sends SUPER+SHIFT+S (bound to the area screenshot);
-hold Fn for a real F12 and its combinations.
+Laptops without a PRINT key: SUPER+SHIFT+A, and F12 works like PRINT everywhere
+below. On HP laptops the F12 key alone types SUPER+SHIFT+S, all three keys at
+once; `config/hypr/bindings.lua` takes that speed (25 ms at most) for the F12
+key, and the same keys typed by hand send the window to the scratchpad. Hold Fn
+for a real F12 and its combinations.
 
 | Keys | Command | What happens |
 |---|---|---|
-| PRINT | `screenshot region` | The screen freezes and opens in satty with the **crop** tool: drag a frame, then **move it or pull its handles** (like KDE Spectacle). Enter = copy, Ctrl+S = save, Esc = cancel. |
+| PRINT, SUPER+SHIFT+A | `screenshot region` | The screen freezes: drag a frame, pull its eight **dots** to resize it, drag inside to move it (like KDE Spectacle). Enter or double click = copy, Ctrl+S = save, E = annotate in satty, Esc = cancel. Enter without a frame: the whole screen. |
 | SHIFT+PRINT | `screenshot screen` | The whole focused monitor. Copied; notification with **Edit**. |
 | CTRL+PRINT | `screenshot window` | Click a window. Copied; notification with **Edit**. |
 | SUPER+SHIFT+O or CTRL+SHIFT+PRINT | `screenshot ocr` | Drag an area: the text in it is read (OCR) and copied; the notification shows a preview. |
@@ -50,10 +52,13 @@ Best results: dark text on a light background (or the reverse), text not tiny.
 `$XDG_RUNTIME_DIR/screenshot/last.png` (RAM, only readable by you, gone at
 logout) so **Edit** can open it.
 
-Why satty for areas: slurp (the usual area picker) ends the moment you release
-the mouse; satty's crop frame stays adjustable.
+The area picker is a Quickshell app (`config/quickshell/apps/Screenshot/`): slurp
+ends the moment you release the mouse, and satty's crop tool starts a new frame
+instead of resizing. It only chooses; the script takes the picture before and
+cuts it after (`screenshot crop`, ffmpeg). Without Quickshell the script opens
+satty with its crop tool.
 
-**In satty:** draw (arrow tool first, crop tool for PRINT; toolbar for line, rectangle, text,
+**In satty:** draw (arrow tool first; toolbar for line, rectangle, text,
 numbered marker, highlighter, brush, blur, crop), then
 
 - **Enter**: copy to the clipboard and close
