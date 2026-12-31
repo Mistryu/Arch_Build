@@ -138,6 +138,24 @@ end
 
 
 -- ---------------------------------------------------------------------------
+--  Spotify plays hidden (modules/spotify)
+-- ---------------------------------------------------------------------------
+-- Its window opens on a special workspace nobody sees. Started by hand it
+-- comes to you at once; at login spotify-window keeps a flag file meanwhile.
+hl.window_rule({
+    name  = "spotify-hidden",
+    match = { class = "^[Ss]potify$" },
+    workspace = "special:spotify silent",
+})
+hl.on("window.open", function(w)
+    if not w or not (w.class or ""):match("^[Ss]potify$") then return end
+    local f = io.open((os.getenv("XDG_RUNTIME_DIR") or "") .. "/spotify-hidden")
+    if f then f:close() return end
+    hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/spotify-window open")
+end)
+
+
+-- ---------------------------------------------------------------------------
 --  Drop-down terminal (SUPER+grave)
 -- ---------------------------------------------------------------------------
 -- A special workspace that slides down from the top (the scratchpad's

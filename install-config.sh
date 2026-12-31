@@ -145,6 +145,9 @@ LINKS=(
     "modules/updates/paru|$HOME/.config/paru"
     "modules/updates/sysup-check.service|$HOME/.config/systemd/user/sysup-check.service"
     "modules/updates/sysup-check.timer|$HOME/.config/systemd/user/sysup-check.timer"
+    # spotify: plays hidden, its window comes when asked for
+    "modules/spotify/spotify-window|$HOME/.local/bin/spotify-window"
+    "modules/spotify/spotify-launcher.desktop|$HOME/.local/share/applications/spotify-launcher.desktop"
     # diagnose: read-only "what is missing / won't start" report
     "modules/diagnose/diagnose|$HOME/.local/bin/diagnose"
     # settings: the owner script of the settings app (choices are kept outside

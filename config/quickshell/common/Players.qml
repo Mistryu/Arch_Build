@@ -131,7 +131,10 @@ Singleton {
         return ToplevelManager.toplevels.values.find(w => /brave|firefox|chrom|vivaldi|librewolf/i.test(w.appId || "")) ?? null
     }
     function canShow(p) { return !!p && (windowOf(p) !== null || p.canRaise) }
+    // Spotify may play without a window to be seen (modules/spotify): there and away again.
+    function spotifyWindow(what) { Quickshell.execDetached(["uwsm", "app", "--", Quickshell.env("HOME") + "/.local/bin/spotify-window", what]) }
     function showWindow(p) {
+        if (isSpotify(p)) { spotifyWindow("toggle"); return }
         const w = windowOf(p)
         if (w) w.activate()
         else if (p && p.canRaise) p.raise()

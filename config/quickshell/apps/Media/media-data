@@ -6,6 +6,7 @@
   media-data art URL    prints the path of a checked local copy of a cover
   media-data login      asks Spotify for access: opens the browser once, waits
                         up to 3 minutes for the answer
+  media-data count      reads which playlists were played lately, for their order
   media-data logout     forgets the login on this computer
 
 Python's standard library only. What is kept where:
@@ -17,7 +18,7 @@ The login is PKCE: there is no client secret. Tokens are never printed and never
 put on a command line. Everything that comes from the web is only data here:
 sizes are limited, covers are checked to be pictures, nothing is run from it.
 """
-import base64, concurrent.futures, fcntl, hashlib, hmac, html, http.client, http.server, json, os, queue, re
+import base64, calendar, concurrent.futures, fcntl, hashlib, hmac, html, http.client, http.server, json, os, queue, re
 import secrets, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.parse, urllib.request
 
@@ -26,6 +27,7 @@ CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "a
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "arch-build/media")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "arch-build/media")
 TOKEN, LISTS = STATE + "/spotify-token.json", CACHE + "/playlists.json"
+PLAYED, STARTED = STATE + "/spotify-played.json", STATE + "/spotify-started.json"
 # "Too many requests, wait": one note for the API, one for the login server.
 WAIT, LOGIN_WAIT = STATE + "/spotify-wait", STATE + "/spotify-login-wait"
 ART = CACHE + "/art"
@@ -39,9 +41,11 @@ API = (TEST or "https://api.spotify.com") + "/v1"
 
 PORT = 3000                     # as registered; with PKCE any free port is accepted
 SCOPES = ("playlist-read-private user-read-playback-state user-modify-playback-state "
-          "user-library-read user-library-modify")
+          "user-library-read user-library-modify user-read-recently-played")
 MAX_COVER, MAX_ANSWER = 5 << 20, 8 << 20
 LOGIN_TIME = 180
+MOST_SONGS = 10000
+MOST_SENT = 500                 # songs in one "play these"
 LISTS_FRESH = 600               # seconds before the playlists are read again
 
 
@@ -341,6 +345,20 @@ closing = threading.Event()
 
 
 def do_playlists(c):
+    counts = played()
+    say({"played": counts})                              # first: the list appears in its order
+    read_lists(c)
+    try:
+        count_played()
+    except Problem as p:
+        if p.code not in ("scope", "refused", "missing"):
+            raise
+    # New numbers count from the next opening: rows must not move under the mouse.
+    if not counts:
+        say({"played": played()})
+
+
+def read_lists(c):
     kept = load(LISTS)
     if isinstance(kept.get("playlists"), list):
         say({"playlists": kept["playlists"]})
@@ -358,7 +376,7 @@ def do_playlists(c):
             n = p.get("items") if isinstance(p.get("items"), dict) else p.get("tracks") or {}
             found.append({"id": p["uri"].split(":")[2], "uri": p["uri"], "name": str(p.get("name") or "Without a name"),
                           "owner": str((p.get("owner") or {}).get("display_name") or ""),
-                          "count": n.get("total"), "image": picture(p.get("images"))})
+                          "count": n.get("total"), "snapshot": str(p.get("snapshot_id") or ""), "image": picture(p.get("images"))})
         offset += 50
         if not page.get("next") or not items:
             break
@@ -366,40 +384,175 @@ def do_playlists(c):
     say({"playlists": found})
 
 
-def read_songs(pid, keep=False):
-    """The first 100 songs of a playlist, or of Liked Songs ("liked")."""
-    songs, total = [], 0
-    for offset in (0, 50):
-        if closing.is_set() and not keep:
-            raise Closed
-        page = api("GET", "/me/tracks" if pid == "liked" else f"/playlists/{pid}/items", {"limit": 50, "offset": offset})
+# ---- Songs of a playlist, the newest first ----
+# Playlists grow at their end, so they are read from the end, page by page; Liked
+# Songs comes newest first already. Every page is a job of its own: a "play" or
+# "like" given meanwhile does not wait for the rest of a long list.
+
+def kept_songs(pid):
+    return CACHE + "/songs/" + pid + ".json"
+
+
+def snapshot(pid):
+    """Spotify's mark for the state of a playlist, and its length: from the last list."""
+    for p in load(LISTS).get("playlists") or []:
+        if p.get("id") == pid:
+            return p.get("snapshot") or "", p.get("count") or 0
+    return "", 0
+
+
+def songs_of(page):
+    return [s for s in (song(i.get("item") or i.get("track")) for i in page.get("items") or [] if isinstance(i, dict)) if s]
+
+
+def keep_songs(pid, mark, songs, total):
+    save(kept_songs(pid), json.dumps({"mark": mark, "total": total, "songs": songs}))
+    old = sorted(os.scandir(CACHE + "/songs"), key=lambda e: e.stat().st_mtime, reverse=True)[60:]
+    for e in old:
+        os.unlink(e.path)
+
+
+def liked_pages():
+    """Yields (songs, total, more). Only what is new is read when the rest is known."""
+    kept = load(kept_songs("liked"))
+    known, mark = kept.get("songs") or [], kept.get("mark")
+    songs, offset = [], 0
+    while True:
+        page = api("GET", "/me/tracks", {"limit": 50, "offset": offset})
+        part, total = songs_of(page), page.get("total") or 0
+        if offset == 0 and known and len(part) == len(page.get("items") or []):
+            new = next((n for n, s in enumerate(part) if s["uri"] == known[0]["uri"]), None)
+            if new is not None and total == mark + new and [s["uri"] for s in part[new:]] == [s["uri"] for s in known[:len(part) - new]]:
+                songs = part[:new] + known
+                keep_songs("liked", total, songs, total)
+                yield songs, total, False
+                return
+        songs += part
+        offset += 50
+        more = bool(page.get("next")) and offset < MOST_SONGS
+        if not more:
+            keep_songs("liked", total, songs, total)
+        yield part, total, more
+        if not more:
+            return
+
+
+def playlist_pages(pid):
+    mark, count = snapshot(pid)
+    kept = load(kept_songs(pid))
+    if mark and kept.get("mark") == mark:
+        yield kept["songs"], kept.get("total") or count, False
+        return
+    songs, end = [], count or 100
+    while True:
+        start = max(0, end - 100)
+        page = api("GET", f"/playlists/{pid}/items", {"limit": 100, "offset": start})
         total = page.get("total") or 0
-        songs += [s for s in (song(i.get("item") or i.get("track")) for i in page.get("items") or []
-                              if isinstance(i, dict)) if s]
-        if not page.get("next"):
-            break
-    return songs, total
+        if not songs and total != end:                   # longer or shorter than the list said
+            end = total
+            if total > 100 or total < start:
+                continue                                 # from its real end
+        part = songs_of({"items": (page.get("items") or [])[:end - start]})[::-1]
+        songs += part
+        more = start > 0 and len(songs) < MOST_SONGS
+        if not more and mark:
+            keep_songs(pid, mark, songs, total)
+        yield part, total, more
+        if not more:
+            return
+        end = start
+
+
+def song_pages(pid):
+    return liked_pages() if pid == "liked" else playlist_pages(pid)
+
+
+reading = [None]                                         # the pages being read now
 
 
 def do_songs(c):
     pid = "liked" if c["id"] == "liked" else uri("spotify:playlist:" + str(c["id"]), ("playlist",)).rpartition(":")[2]
-    if not pid:
-        return
+    if pid:
+        reading[0] = song_pages(pid)
+        do_more({"id": pid, "pages": reading[0], "from": 0})
+
+
+def do_more(c):
+    if c["pages"] is not reading[0]:
+        return                                           # another list was opened meanwhile
     try:
-        songs, total = read_songs(pid)
+        part, total, more = next(c["pages"])
     except Problem as p:
         if p.code in ("missing", "refused"):
             raise Problem("hidden", "Spotify does not show the songs of this playlist. It can still be started.") from None
         raise
-    say({"songs": songs, "id": pid, "total": total})
+    say({"songs": part, "id": c["id"], "total": total, "from": c["from"], "more": more})
+    if more:
+        jobs.put({**c, "do": "more", "from": c["from"] + len(part)})
+
+
+# ---- Which playlists are played most ----
+# Counted per day from Spotify's own history (its last 50 songs, on any device).
+# Lists sent as single songs have no playlist there: `started` remembers them.
+
+def played():
+    """How many songs were played of each playlist in the last half year."""
+    d = load(PLAYED).get("days")
+    total = {}
+    for day in (d if isinstance(d, dict) else {}).values():
+        for k, n in day.items():
+            total[k] = total.get(k, 0) + n
+    return total
+
+
+def add_played(marks, seen=None):
+    """marks: (day, playlist) pairs."""
+    d = load(PLAYED)
+    days = d.get("days") if isinstance(d.get("days"), dict) else {}
+    for day, k in marks:
+        days.setdefault(day, {})[k] = days.get(day, {}).get(k, 0) + 1
+    oldest = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 183 * 86400))
+    save(PLAYED, json.dumps({"seen": seen or d.get("seen", ""), "at": time.time() if seen is not None else d.get("at", 0),
+                             "days": {k: v for k, v in days.items() if k >= oldest}}))
+
+
+def list_of(context, song_uri, when=None):
+    """The playlist a song was played from."""
+    if context:
+        return "liked" if context.endswith(":collection") else uri(context)
+    for s in reversed(load(STARTED).get("lists") or []):
+        if (when is None or s["at"] <= when + 60) and song_uri in s["uris"]:
+            return s["context"]
+    return ""
+
+
+def can_count():
+    return "user-read-recently-played" in str(load(TOKEN).get("scope")).split()
+
+
+def count_played():
+    old = load(PLAYED)
+    if not can_count() or time.time() - old.get("at", 0) < LISTS_FRESH:
+        return
+    marks, seen = [], old.get("seen", "")
+    for i in api("GET", "/me/player/recently-played", {"limit": 50}).get("items") or []:
+        at = str(i.get("played_at") or "")
+        if not re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", at) or at <= old.get("seen", ""):
+            continue
+        seen = max(seen, at)
+        when = calendar.timegm(time.strptime(at[:19], "%Y-%m-%dT%H:%M:%S"))
+        k = list_of(str((i.get("context") or {}).get("uri") or ""), uri((i.get("track") or {}).get("uri")), when)
+        if k == "liked" or k.startswith("spotify:playlist:"):
+            marks.append((at[:10], k))
+    add_played(marks, seen)
 
 
 def do_player(c):
     p = api("GET", "/me/player")                         # empty when nothing plays anywhere
-    context = str((p.get("context") or {}).get("uri") or "")
+    now = uri((p.get("item") or {}).get("uri"))
+    context = list_of(str((p.get("context") or {}).get("uri") or ""), now) if now else ""
     say({"player": {"device": device(p.get("device")), "playing": bool(p.get("is_playing")),
-                    "context": "liked" if context.endswith(":collection") else uri(context),
-                    "uri": uri((p.get("item") or {}).get("uri"))}})
+                    "context": context, "uri": now}})
 
 
 def do_queue(c):
@@ -429,20 +582,32 @@ def do_like(c):
 
 
 def do_play(c):
-    """Start a playlist or an album (from one song: `at`), else a list of songs."""
+    """Start a playlist or an album (from one song: `at`), else a list of songs.
+    Spotify plays a playlist from its oldest song on. Shown is the newest first, so
+    without shuffle the songs are sent as a list, in the order shown."""
     context, at = uri(c.get("context"), ("playlist", "album")), uri(c.get("at"))
-    songs = [u for u in map(uri, c.get("uris") or []) if u][:100]
-    tries = []
-    # Liked Songs is no context for Spotify's API: its songs are sent as a list.
+    liked = c.get("context") == "liked"
+    songs = [u for u in map(uri, c.get("uris") or []) if u]
+    shuffle = c.get("shuffle")
+    if shuffle is None and (liked or context):
+        shuffle = api("GET", "/me/player").get("shuffle_state")
     # Not given up when the card closes: it was chosen.
-    if c.get("context") == "liked" and not songs:
-        songs = [t["uri"] for t in read_songs("liked", keep=True)[0] if t["uri"]]
-        if not songs:
-            raise Problem("missing", "There are no liked songs")
-    if context:
-        tries.append({"context_uri": context, **({"offset": {"uri": at}} if at else {})})
-    if songs:
-        tries.append({"uris": songs})
+    if not songs and (liked or context.startswith("spotify:playlist:") and not shuffle):
+        try:
+            songs = [t["uri"] for t in next(song_pages("liked" if liked else context.split(":")[2]))[0] if t["uri"]]
+        except Problem as p:
+            if liked or p.code not in ("missing", "refused"):
+                raise                                    # else: Spotify hides its songs, but starts it
+    if liked and not songs:
+        raise Problem("missing", "There are no liked songs")
+    if at in songs:                                      # from this one on; with shuffle the others may come too
+        i = songs.index(at)
+        songs = songs[i:] + (songs[:i] if shuffle else [])
+    whole = {"context_uri": context, **({"offset": {"uri": at}} if at else {})}
+    # How many songs Spotify takes at once is not written anywhere: fewer when it refuses.
+    lists = [{"uris": songs[:n], **({"offset": {"uri": at}} if at in songs else {})}
+             for n in (MOST_SENT, 100) if songs and (n == MOST_SENT or len(songs) > n)]
+    tries = ([whole] + lists if shuffle else lists + [whole]) if context else lists
     for i, body in enumerate(tries):
         try:
             play(body)
@@ -451,6 +616,13 @@ def do_play(c):
             # A song put into the queue by hand is not in the playlist.
             if i + 1 == len(tries) or p.code not in ("missing", "refused", "error"):
                 raise
+    if liked or context.startswith("spotify:playlist:"):
+        name = "liked" if liked else context
+        if "uris" in body:
+            kept = [s for s in load(STARTED).get("lists") or [] if s["context"] != name][-4:]
+            save(STARTED, json.dumps({"lists": kept + [{"context": name, "at": time.time(), "uris": body["uris"]}]}))
+        if not can_count():
+            add_played([(time.strftime("%Y-%m-%d", time.gmtime()), name)])
     say({"done": "play"})
 
 
@@ -482,7 +654,7 @@ def do_volume(c):
 
 
 COMMANDS = {"playlists": do_playlists, "songs": do_songs, "player": do_player, "queue": do_queue,
-            "devices": do_devices, "liked": do_liked, "like": do_like, "play": do_play,
+            "devices": do_devices, "more": do_more, "liked": do_liked, "like": do_like, "play": do_play,
             "transfer": do_transfer, "volume": do_volume}
 CHANGES = ("like", "play", "transfer", "volume")         # finished even when the card closes
 
@@ -502,11 +674,13 @@ def say(d):
 
 def say_login():
     t = load(TOKEN)
-    say({"login": "noid" if not client_id() else "ready" if t.get("refresh_token") else "again" if t.get("again") else "none"})
+    say({"counts": can_count(), "login": "noid" if not client_id() else "ready" if t.get("refresh_token") else "again" if t.get("again") else "none"})
+
+
+jobs = queue.Queue()
 
 
 def live():
-    jobs = queue.Queue()
     gate = threading.Lock()
     covers = concurrent.futures.ThreadPoolExecutor(4)
 
@@ -693,6 +867,11 @@ def main():
             print(p if isinstance(p, Problem) else "The login could not start", file=sys.stderr)
             return 1
         print("Spotify is connected")
+    elif args == ["count"]:
+        try:
+            count_played()
+        except Problem:
+            pass                                         # next time
     elif args == ["logout"]:
         if os.path.exists(TOKEN):
             os.unlink(TOKEN)

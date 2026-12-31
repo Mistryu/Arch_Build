@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Instead of the package's own entry: a Spotify that plays hidden comes forward.
+Type=Application
+Name=Spotify
+GenericName=Music Player
+Icon=spotify-launcher
+TryExec=spotify-launcher
+Exec=spotify-window open %U
+Terminal=false
+MimeType=x-scheme-handler/spotify;
+Categories=Audio;Music;Player;AudioVideo;
+StartupWMClass=Spotify

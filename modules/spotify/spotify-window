@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# spotify-window: Spotify plays without a window to be seen; this fetches it.
+#   spotify-window start        start Spotify hidden (at login); nothing when it runs
+#   spotify-window open [uri]   its window, here, in front; starts it when closed
+#   spotify-window hide         away again, the music goes on
+#   spotify-window toggle       open, or hide when it is the window in use
+# The hidden place is the special workspace "spotify". The rule that puts new
+# windows there, and shows those you opened yourself: config/hypr/windows.lua.
+set -u
+# Hyprland opens a program where it was started from, and that beats the rules.
+unset HL_INITIAL_WORKSPACE_TOKEN
+flag=${XDG_RUNTIME_DIR:?}/spotify-hidden      # while it exists: a new window stays hidden
+
+win() { hyprctl clients -j | jq -r 'first(.[]|select(.class|test("^spotify$";"i"))|"\(.address) \(.workspace.name)") // empty'; }
+here() { hyprctl activewindow -j | jq -r '.address // empty'; }
+move() { hyprctl dispatch "hl.dsp.window.move({ workspace = \"$2\", window = \"address:$1\", follow = false })" >/dev/null; }
+
+# KDE Plasma has no such place: simply the app.
+[[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || ${1:-} == start ]] || { shift; exec spotify-launcher "$@"; }
+
+read -r addr _ <<< "$(win)"
+case ${1:-} in
+    start)
+        [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -z $addr ]] || exit 0
+        nm-online -q -t 30                     # else it starts with "no internet"
+        : > "$flag"
+        trap 'rm -f -- "$XDG_RUNTIME_DIR/spotify-hidden"' EXIT
+        spotify-launcher >/dev/null 2>&1 &
+        for ((i = 0; i < 240; i++)); do        # an update is downloaded first
+            [[ -n $(win) ]] && { sleep 2; break; }
+            sleep 0.5
+        done ;;
+    open)
+        shift
+        if [[ -z $addr ]]; then
+            rm -f -- "$XDG_RUNTIME_DIR/spotify-hidden"      # still starting hidden? Not any more
+            exec spotify-launcher "$@"
+        fi
+        [[ $# -gt 0 ]] && spotify-launcher "$@" >/dev/null 2>&1 &
+        ws=$(hyprctl activeworkspace -j | jq -r .name)
+        move "$addr" "$ws"
+        hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null ;;
+    hide) [[ -z $addr ]] || move "$addr" special:spotify ;;
+    toggle)
+        if [[ -n $addr && $(here) == "$addr" ]]; then exec "$0" hide; else exec "$0" open; fi ;;
+    *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

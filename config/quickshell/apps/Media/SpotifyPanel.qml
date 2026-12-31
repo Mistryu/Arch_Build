@@ -1,6 +1,7 @@
 // The lists of the media card for Spotify: playlists (search, start one,
 // look inside), the queue, the devices. Without a login: how to connect.
 import QtQuick
+import Quickshell
 import qs
 import qs.common
 import "../System"
@@ -18,7 +19,8 @@ Item {
     signal typed()                              // ... and gives it back
     signal leave()                              // to the browser: the card must not cover it
 
-    readonly property string mode: !spotify.ready ? "connect" : spotify.view === "playlists" && spotify.songs ? "songs" : spotify.view
+    property bool asking: false                 // connected, but once more for a new permission
+    readonly property string mode: !spotify.ready || asking ? "connect" : spotify.view === "playlists" && spotify.songs ? "songs" : spotify.view
     readonly property var views: [
         { id: "playlists", icon: "󰲸", name: "Playlists" },
         { id: "queue", icon: "󰲹", name: "Queue" },
@@ -31,7 +33,10 @@ Item {
     readonly property string filter: field.text
     // Not a playlist for Spotify's API; media-data knows the word "liked".
     readonly property var likedSongs: ({ id: "liked", uri: "liked", name: "Liked Songs", owner: "", count: null, image: "" })
-    readonly property var source: mode === "playlists" ? (spotify.playlists ? [likedSongs].concat(spotify.playlists) : null) : mode === "queue" ? spotify.queue
+    // The most played first; those never played stay in Spotify's order.
+    readonly property var playlists: spotify.playlists ? [likedSongs].concat(spotify.playlists)
+        .map((p, i) => ({ p: p, i: i, n: spotify.played[p.uri] ?? 0 })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.p) : null
+    readonly property var source: mode === "playlists" ? playlists : mode === "queue" ? spotify.queue
                                 : mode === "devices" ? spotify.devices : mode === "songs" ? spotify.songs.songs : []
     readonly property var rows: {
         const words = (mode === "playlists" || mode === "songs") ? fold(filter).split(/\s+/).filter(w => w) : []
@@ -44,7 +49,7 @@ Item {
     readonly property var openList: mode === "songs" ? [likedSongs].concat(spotify.playlists ?? []).find(p => p.id === spotify.songs.id) ?? null : null
 
     function sub(r) {
-        if (r.uri === "liked") return "the last 100"
+        if (r.uri === "liked") return "newest first"
         if (mode === "playlists") return [r.count === null || r.count === undefined ? "" : r.count + (r.count === 1 ? " song" : " songs"), r.owner].filter(x => x).join("  ·  ")
         if (mode === "devices") return (r.here ? "this computer" : r.type) + (r.restricted ? "  ·  can't be controlled" : "")
         return r.artist || ""
@@ -65,16 +70,16 @@ Item {
         if (!r) return
         index = i
         if (mode === "playlists") spotify.play(r.uri)
-        else if (mode === "songs") spotify.play(contextOf(spotify.songs.id), r.uri, rows.slice(i).map(s => s.uri))
+        else if (mode === "songs") spotify.play(contextOf(spotify.songs.id), r.uri, source.map(s => s.uri))
         // The place in the playlist when there is one, else these songs in this order.
         else if (mode === "queue") spotify.play(spotify.player && spotify.player.context !== "liked" ? spotify.player.context : "", r.uri, rows.slice(i).map(s => s.uri))
         else if (mode === "devices" && !r.restricted && !r.active) spotify.transfer(r.id)
     }
-    // Liked Songs has no context: from one of its songs on, the list itself is sent.
-    function contextOf(id) { return id === "liked" ? "" : "spotify:playlist:" + id }
-    function start() { if (mode === "songs") spotify.play(spotify.songs.id === "liked" ? "liked" : contextOf(spotify.songs.id)) }
+    function contextOf(id) { return id === "liked" ? "liked" : "spotify:playlist:" + id }
+    function start() { if (mode === "songs") spotify.play(contextOf(spotify.songs.id), "", (source ?? []).map(s => s.uri)) }
     function look(i) { if (mode === "playlists" && rows[i]) { field.text = ""; spotify.open(rows[i]) } }
     function back() {                            // true = there was something to go back from
+        if (asking && !spotify.loggingIn) { asking = false; return true }
         if (confirm) { confirm = false; return true }
         if (mode === "songs") { spotify.songs = null; field.text = ""; return true }
         return false
@@ -85,6 +90,9 @@ Item {
         if (confirm) { confirm = false; spotify.startLogin() }
         else confirm = true
     }
+
+    function askMore() { if (spotify.ready && !spotify.counts) { asking = true; confirm = true } }
+    Connections { target: panel.spotify; function onConnected() { panel.asking = false } }
 
     function handle(key) {
         if (mode === "connect") {
@@ -105,6 +113,7 @@ Item {
         case "back": return back()
         case "1": case "2": case "3": show(views[key - 1].id); break
         case "/": if (mode !== "playlists" && mode !== "songs") show("playlists"); search(); break
+        case "c": askMore(); break
         case "u": spotify.refresh(); break
         default: return false
         }
@@ -132,7 +141,7 @@ Item {
                 text: panel.spotify.login === "noid"
                     ? "For playlists, the queue and liked songs this card needs your own Spotify app ID (free). How: config/quickshell/README.md, \"Media\"."
                     : panel.spotify.loggingIn ? "Spotify's page is open in your browser: allow the access there. This waits up to 3 minutes."
-                    : panel.confirm ? "Spotify's page opens in your browser. It asks for: your playlists, what plays and where, control of the playback, your liked songs (read and change). The login stays on this computer."
+                    : panel.confirm ? "Spotify's page opens in your browser. It asks for: your playlists, what plays and where, control of the playback, your liked songs (read and change), what you played lately (for the order of the playlists). The login stays on this computer."
                     : panel.spotify.login === "again" ? "The login to Spotify has ended (it lasts 6 months). Connect again for playlists, the queue and liked songs."
                     : "Connect Spotify to choose playlists here, see the queue, like songs and pick the device that plays."
                 color: Theme.darkForeground
@@ -149,7 +158,7 @@ Item {
                 ListButton {
                     visible: panel.confirm || panel.spotify.loggingIn
                     text: "Cancel"
-                    onUsed: { panel.confirm = false; panel.spotify.stopLogin() }
+                    onUsed: { panel.confirm = false; panel.asking = false; panel.spotify.stopLogin() }
                 }
             }
         }
@@ -227,7 +236,7 @@ Item {
                 width: parent.width - backButton.width - startButton.width - 16
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText; elide: Text.ElideRight
-                text: (panel.openList ? panel.openList.name : "") + (panel.mode === "songs" && panel.spotify.songs.total > 100 ? (panel.spotify.songs.id === "liked" ? "  ·  the last 100" : "  ·  the first 100 songs") : "")
+                text: (panel.openList ? panel.openList.name : "") + (panel.mode === "songs" && panel.spotify.songs.total ? "  ·  " + (panel.spotify.songs.more ? panel.source.length + " of " : "") + panel.spotify.songs.total + ", newest first" : "")
                 color: Theme.foreground
                 font.family: Theme.font; font.pixelSize: 12; font.bold: true
             }
@@ -238,13 +247,13 @@ Item {
         Item {
             width: parent.width
             visible: panel.mode !== "connect"
-            height: Math.max(60, (panel.fill ? panel.fill - head.height - foot.height - 16 - (said.visible ? said.height + 8 : 0) : panel.listHeight)
+            height: Math.max(60, (panel.fill ? panel.fill - head.height - foot.height - 16 - (said.visible ? said.height + 8 : 0) - (more.visible ? more.height + 8 : 0) : panel.listHeight)
                                  - (inside.visible ? inside.height + 8 : 0))
             ListView {
                 id: list
                 anchors.fill: parent
                 clip: true
-                model: panel.rows
+                model: ScriptModel { values: panel.rows }      // more songs arrive below: the place in the list stays
                 boundsBehavior: Flickable.StopAtBounds
                 delegate: SpotifyRow {
                     required property var modelData
@@ -287,6 +296,12 @@ Item {
             text: panel.spotify.note; textFormat: Text.PlainText; wrapMode: Text.Wrap
             color: Theme.yellow
             font.family: Theme.font; font.pixelSize: 11
+        }
+        ListButton {
+            id: more
+            visible: panel.mode === "playlists" && !panel.spotify.counts
+            text: "c  Order by what you play: allow it once"
+            onUsed: panel.askMore()
         }
         Text {
             id: foot

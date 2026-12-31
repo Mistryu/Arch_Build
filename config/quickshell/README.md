@@ -547,8 +547,18 @@ internet everything else works. To connect, once:
 Spotify ends a login after 6 months; the card then says "Connect Spotify again".
 Starting playlists needs Spotify Premium; without it the Spotify app is asked to
 open the playlist. **Liked Songs** comes first in the list; it is no playlist for
-Spotify's API, so the last 100 songs are read and sent as a list. Some playlists
+Spotify's API, so its songs are sent as a list. Some playlists
 (Spotify's own) can be started but not looked into: the card says so.
+
+**Order:** the playlists played most come first: songs of the last half year, counted
+from Spotify's history (all devices; it only holds the last 50 songs, so it is read
+when the card opens and after every 25 songs here). An older login lacks the
+permission: "allow it once" below the list (or c); until then only playlists started
+here count. Inside a playlist the **newest song is on top**, and without shuffle it
+also plays from there down: Spotify itself only goes from old to new, so the songs
+are sent as a list (at most 500). With shuffle the playlist itself is started. All
+songs are read, page by page from the end, and kept in `~/.cache/arch-build/media/songs`
+until the playlist changes.
 
 **Light and safe:** closed, nothing runs: the helper `media-data` lives only while
 the media tab is open. No polling of Spotify: it is asked when the card opens, when

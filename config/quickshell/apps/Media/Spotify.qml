@@ -20,7 +20,10 @@ Scope {
     property var playlists: null                // null = not read yet
     property var queue: null
     property var devices: null
-    property var songs: null                    // { id, songs, total } of one playlist
+    property var songs: null                    // { id, songs, total, more } of one playlist, the newest first
+    property var played: ({})                   // playlist -> songs played of it: the order of the list
+    property bool counts: true                  // the login may read what was played
+    property var shuffle: null                  // the player's; null = not known
     property var player: null                   // { device, playing, context, uri }
     property var liked: null                    // true / false; null = not known
     property string note: ""                    // a problem to show
@@ -82,14 +85,21 @@ Scope {
     function take(d) {
         if (d.got !== undefined) pending = pending.filter(c => c.n > d.got)
         else if (d.login !== undefined) {
+            const more = d.counts === true && !counts
+            counts = d.counts !== false
+            if (more && d.login === login) load()
             if (d.login === login) return
             login = d.login                          // "ready" reads the lists (onOnChanged)
             if (!ready) { playlists = queue = devices = songs = player = null; liked = null }
         }
+        else if (d.played) played = d.played
         else if (d.playlists) playlists = d.playlists
         else if (d.queue) queue = d.queue
         else if (d.devices) devices = d.devices
-        else if (d.songs) { if (songs && songs.id === d.id) songs = d }      // not when gone back or on to another
+        else if (d.songs) {
+            if (!songs || songs.id !== d.id) return
+            songs = d.from ? Object.assign({}, d, { songs: (songs.songs ?? []).concat(d.songs) }) : d
+        }      // not when gone back or on to another
         else if (d.player) { player = d.player; readAt = Date.now() }
         else if (d.liked !== undefined) { if (d.uri === track) liked = d.liked }
         else if (d.art !== undefined) { const c = Object.assign({}, covers); c[d.art] = d.path; covers = c; if (!d.path) delete asked[d.art] }
@@ -101,7 +111,8 @@ Scope {
         if (d.for === "play" && d.problem === "premium" && d.uri) { refused(d.uri); return }
         if (d.for === "like") send({ do: "liked", uri: track })      // show what is true
         if (d.for === "songs") {                     // said in the list itself, and only there
-            if (songs && songs.id === d.id) songs = { id: d.id, songs: [], total: 0, problem: d.text }
+            if (songs && songs.id === d.id && !(songs.songs ?? []).length) songs = { id: d.id, songs: [], total: 0, problem: d.text }
+            else if (songs && songs.id === d.id) { songs = Object.assign({}, songs, { more: false }); note = d.text; noteCode = d.problem }
             return
         }
         if (d.for === "queue" && !queue) queue = []
@@ -133,7 +144,14 @@ Scope {
         send({ do: "player" })
         if (track) send({ do: "liked", uri: track })
     }
-    onTrackChanged: { liked = null; if (on) soon.restart() }
+    onTrackChanged: {
+        liked = null
+        if (on) soon.restart()
+        // Spotify's history holds 50 songs: read it in time, also with the card closed.
+        if (track && ++heard >= 25) { heard = 0; counter.running = true }
+    }
+    property int heard: 0
+    Process { id: counter; command: [sp.script, "count"] }
     Timer {                                          // Spotify's servers know a new song a moment later
         id: soon
         interval: 900
@@ -151,7 +169,7 @@ Scope {
     function play(context, at, uris) {
         note = ""
         if (player && context) player = Object.assign({}, player, { context: context })     // shown at once
-        send({ do: "play", context: context, at: at || "", uris: uris || [] })
+        send({ do: "play", context: context, at: at || "", uris: uris || [], shuffle: shuffle })
     }
     function like(yes) {
         if (!track || !ready) return

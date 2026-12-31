@@ -309,6 +309,7 @@ Lists installed packages with known vulnerabilities (CVEs) and whether an update
 Starts Spotify. The first start downloads Spotify's own app into your home
 folder and checks its signature; later starts keep it up to date.
 - Open it from the launcher (SUPER+SPACE), then log in once
+- It can play without a window: `modules/spotify/README.md`
 
 ## telegram-desktop
 Telegram messenger.

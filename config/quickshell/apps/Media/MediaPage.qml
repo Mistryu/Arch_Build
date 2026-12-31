@@ -39,8 +39,10 @@ Item {
     readonly property bool busy: seek.dragging || loudness.dragging      // no closing now
     // Spotify was opened while its lists were shown: now it is a player like the others.
     onSpotifyRunsChanged: if (library && spotifyRuns) choose(Players.list.find(p => Players.isSpotify(p)))
-    readonly property string keys: (player ? "Space play  n p song  h l seek  - + volume  " : "") + (about ? "e lists" : "o window") + "  Tab calendar"
+    readonly property string keys: (player ? "Space play  n p song  h l seek  " + (about ? "" : "- + volume  ") : "") + (about ? "e lists" : "") + "  o window  Tab calendar"
     Binding { target: page.spotify; property: "wanted"; value: page.about }
+
+    Binding { target: page.spotify; property: "shuffle"; value: page.isSpotify && page.canShuffle ? page.player.shuffle : null }
 
     implicitHeight: body.height
 
@@ -102,7 +104,7 @@ Item {
     }
     function openSpotify() {
         host.hide()
-        Quickshell.execDetached(["uwsm", "app", "--", "spotify-launcher.desktop"])
+        Players.spotifyWindow("open")
     }
     readonly property bool hasSpotifyApp: DesktopEntries.applications.values.some(e => e.id === "spotify-launcher")
 

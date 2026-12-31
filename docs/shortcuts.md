@@ -181,15 +181,15 @@ New windows open to the right / below (`force_split = 2`).
 | s / r | Shuffle, repeat (all, one, off) |
 | f | Spotify: like / unlike the song |
 | a | Another app, when several play |
-| o | Show the app's window |
+| o | Show the app's window. Spotify: also hides it again, the music goes on |
 | e | Spotify: open / close the lists beside the player (also the Playlists button) |
 | 1 / 2 / 3 | Spotify: open playlists, queue, devices |
 | j / k (↓ ↑), g / G | Spotify, with open lists: choose, first / last |
 | Enter | Spotify: start the chosen playlist or song, play on that device (nothing is chosen at first) |
-| P | Spotify: start the whole playlist you look into |
+| P | Spotify: start the whole playlist you look into, the newest song first |
 | i, Backspace | Spotify: the songs of the playlist; back, then close the lists |
 | / | Spotify: search the playlists (Enter plays, ↓ ↑ choose, Esc back to the keys) |
-| u, c | Spotify: read again (also the open playlist), connect |
+| u, c | Spotify: read again (also the open playlist); connect, or allow the order by what you play |
 | Tab | The other tab (Media / Calendar) |
 | Esc / q / click outside | Close |
 
