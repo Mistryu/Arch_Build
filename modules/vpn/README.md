@@ -19,13 +19,16 @@ app: `a`, or "More settings". Log in there, never in the panel.
 
 **Latency** can only be measured while the VPN is off: with it on, a ping goes
 through the connected location first, and the firewall blocks the direct way.
-So it happens at login just before connecting, or when you ask (`t`): VPN and
-firewall off for some seconds, then the same location again. The addresses are
-read from the list the app keeps in its settings file.
+The Windscribe app works the same way; it keeps its values in memory (saved, in
+its own format, only when it quits), and `windscribe-cli` does not show them. So
+the panel has its own: measured at login just before connecting, while the panel
+is open and the VPN is off, or when you ask (`t`: VPN and firewall off for some
+seconds, then the same location again). The addresses are read from the list
+the app keeps in its settings file.
 
-**Minimise:** Hyprland has no minimised windows. The app's button puts its window
-on a hidden workspace (`config/hypr/windows.lua`); `vpnctl app` ("More settings",
-or a right click on the shield) brings it back, also from the tray.
+**Minimise:** Hyprland has no minimised windows and ignores that button. Turn on
+"Close to Tray" in the app's preferences: it then hides its window by itself.
+`vpnctl app` ("More settings", or a right click on the shield) brings it back.
 
 **Tailscale:** shows your devices; Enter copies an address. To connect and
 disconnect from the panel without a password, once:

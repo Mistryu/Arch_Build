@@ -96,14 +96,6 @@ hl.window_rule({
     no_shadow   = true,
 })
 
--- Hyprland has no minimised windows and ignores the app's minimise button. For
--- Windscribe: put it on a hidden workspace. "More settings" in the VPN
--- panel or a right click on the bar's shield (`vpnctl app`) brings it back.
-hl.on("window.minimize", function(w)
-    if not w or w.class ~= "Windscribe" then return end
-    hl.dispatch(hl.dsp.window.move({ workspace = "special:minimised", window = "address:" .. w.address, follow = false }))
-end)
-
 -- ---------------------------------------------------------------------------
 --  Notifications under fullscreen (part of modules/notifications)
 -- ---------------------------------------------------------------------------

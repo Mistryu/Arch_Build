@@ -10,6 +10,7 @@
 #                           on another workspace, minimised or in the tray)
 #   vpnctl latency          measure every location. That only works without the
 #                           VPN: disconnects for some seconds, then connects again
+#   vpnctl measure          the same, but only when the VPN is off anyway
 #   vpnctl login            after logging in: start Windscribe and connect
 #                           (vpn-connect.service)
 #
@@ -154,6 +155,7 @@ case ${1:-} in
     ws)     shift; windscribe "$@" ;;
     app)    app ;;
     latency) latency ;;
+    measure) timeout 25 "$here/vpn-latency" ;;
     login)  login ;;
-    *)      sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    *)      sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

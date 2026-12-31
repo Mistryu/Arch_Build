@@ -44,8 +44,12 @@ def ping(address):
     return round(float(m.group(1))) if m else None
 
 
+def vpn_on():
+    return any(n.startswith("utun") for n in os.listdir("/sys/class/net"))
+
+
 def main():
-    if any(n.startswith("utun") for n in os.listdir("/sys/class/net")):
+    if vpn_on():
         print("The VPN is on: the values would be wrong")
         return 2
     try:
@@ -55,6 +59,9 @@ def main():
         return 1
     with ThreadPoolExecutor(40) as pool:
         ms = {n: v for n, v in zip(todo, pool.map(ping, todo.values())) if v is not None}
+    if vpn_on():
+        print("Connected while measuring: the values would be wrong")
+        return 2
     if not ms:
         print("No server answered")
         return 1

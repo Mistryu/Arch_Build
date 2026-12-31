@@ -105,7 +105,9 @@ Scope {
         stdout: StdioCollector { onStreamFinished: vpn.parsePlaces(text) }
     }
 
-    // ---- Latency: measured without the VPN (vpn-latency), at login or with `t` ----
+    // ---- Latency: can only be measured without the VPN (vpn-latency; the
+    // Windscribe app does the same). So: at login, by itself while this card is
+    // open and the VPN is off, or with `t` ----
     property var latency: ({})                    // { at, ms: { "City - Nickname": 21 } }
     FileView {
         id: latencyFile
@@ -113,7 +115,12 @@ Scope {
         printErrors: false                        // not measured yet
         onLoaded: { try { vpn.latency = JSON.parse(text()) } catch (e) {} }
     }
-    readonly property bool measuring: action.running && action.command[1] === "latency"
+    readonly property bool measuring: measurer.running || (action.running && action.command[1] === "latency")
+    // Not older than six hours is good enough. A process of its own: connecting
+    // meanwhile works, the values are then thrown away.
+    readonly property bool measurable: open && wsProblem === "" && wsState === "off" && ws.Firewall === "Off" && ws.Internet === "Available"
+    onMeasurableChanged: if (measurable && !action.running && Date.now() / 1000 - (latency.at ?? 0) > 6 * 3600) measurer.running = true
+    Process { id: measurer; command: [vpn.ctl, "measure"]; onExited: latencyFile.reload() }
     function app() { hide(); Quickshell.execDetached([ctl, "app"]) }
 
     // ---- What Tailscale says ----

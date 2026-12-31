@@ -281,6 +281,7 @@ Column {
             text: page.vpn.measuring ? "Measuring all locations…"
                 : page.info.Update ? "Update " + page.info.Update
                 : page.measured !== "" ? "Latency of " + page.measured
+                : page.state === "connected" ? "Latency: measured once the VPN is off"
                 : "Data used: " + (page.info["Data usage"] ?? "").replace(" / Unlimited", "")
             color: Theme.muted
             font.family: Theme.font; font.pixelSize: 11
@@ -288,7 +289,6 @@ Column {
         Row {
             anchors.right: parent.right
             spacing: 8
-            ListButton { text: "Latency"; visible: !page.vpn.measuring; onUsed: page.measure() }
             ListButton { text: "More settings"; onUsed: page.vpn.app() }
         }
     }
