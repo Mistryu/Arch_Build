@@ -310,6 +310,7 @@ bluedevil               # Plasma: Bluetooth applet and settings
 xdg-desktop-portal-kde  # Plasma: file pickers, screen sharing (Hyprland keeps its own portal)
 kde-gtk-config          # Plasma: GTK apps follow Plasma's theme in Plasma
 breeze-gtk              # Plasma: the Breeze look for GTK apps
+plasma-keyboard         # Plasma: on-screen keyboard for touch (System Settings > Keyboard > Virtual Keyboard)
 spectacle               # Plasma: screenshots and screen recording (Print key)
 plasma-systemmonitor    # Plasma: programs, memory, processor (Meta+Esc)
 kinfocenter             # Plasma: hardware and system information in System Settings
