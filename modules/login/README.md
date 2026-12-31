@@ -26,8 +26,9 @@ login-theme test some-video.mp4 style=card shift=0.3   # try settings for one ru
 ```
 
 Settings per background live in `backgrounds.conf` (explained at its top):
-`layout=left|corners|centre|peak` (peak: a big clock behind a mountain, cut out
-along the outline in `peak=`), `style=float|card`, `shift` (move the picture right), `zoom`, `shade`
+`layout=left|low|corners|centre`, `peak=` (the outline of a mountain: a big clock
+stands behind it) with `clock=solid|glass|mist|sky`, `slide` (move the whole
+picture right), `field=box|line`, `back` (colour beside the picture), `style=float|card`, `shift` (move the picture right), `zoom`, `shade`
 (darkness of the gradient), `colors=auto|<theme>|#rrggbb`. `auto` takes three
 frames of a video and matugen's "fidelity" scheme (close to the real colours).
 
