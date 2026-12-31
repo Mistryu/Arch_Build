@@ -1,0 +1,11 @@
+# A button for Plasma's panel: open the on-screen keyboard by hand.
+# It opens by itself when a finger taps a text field, but kitty never asks for
+# it. Hide it with the key on the keyboard itself.
+# NoDisplay: only for the panel, not in any app menu (nor in Hyprland's).
+[Desktop Entry]
+Type=Application
+Name=On-screen keyboard
+Exec=busctl --user call org.kde.KWin /VirtualKeyboard org.kde.kwin.VirtualKeyboard forceActivate
+Icon=input-keyboard-virtual
+StartupNotify=false
+NoDisplay=true

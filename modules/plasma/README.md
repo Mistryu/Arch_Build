@@ -15,9 +15,15 @@ packages (`@stage plasma` in packages.txt) stay up to date. Plasma keeps
 |---|---|
 | `hyprland-only.conf` | systemd drop-in: a service starts only when `XDG_CURRENT_DESKTOP=Hyprland` |
 | `setup` | blueman hidden in Plasma, KWallet off, one-time move of the theme's KDE keys |
+| `onscreen-keyboard.desktop` | button for Plasma's panel (pin it there): opens the on-screen keyboard by hand, for kitty |
 
 Installed even without Plasma: it changes nothing in Hyprland, and adding
 Plasma later needs no other step.
+
+On-screen keyboard (`plasma-keyboard`): choose it once in System Settings >
+Keyboard > Virtual Keyboard. KWin runs it only in Plasma, and shows it only
+after a finger or pen touched a text field, never after a mouse click. In
+Hyprland it is squeekboard, only in touch mode (modules/touch).
 
 ## How the two desktops stay apart
 

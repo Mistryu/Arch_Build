@@ -56,6 +56,7 @@ LINKS=(
     "config/kitty|$HOME/.config/kitty"
     # Brave: start options (its profile is not in the repo)
     "config/brave/brave-flags.conf|$HOME/.config/brave-flags.conf"
+    "modules/plasma/onscreen-keyboard.desktop|$HOME/.local/share/applications/onscreen-keyboard.desktop"
     # Spotify: start options (sharp text, the native Wayland mode)
     "config/spotify/spotify-launcher.conf|$HOME/.config/spotify-launcher.conf"
     # folder: the Quickshell apps (QML, plus small helper scripts some apps ship);
