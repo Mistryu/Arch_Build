@@ -20,6 +20,18 @@ Page {
     readonly property var layout: edit || now          // what the rows and the preview show
 
     function modeOf(m) { return m.width + "x" + m.height + "@" + m.refreshRate.toFixed(2) }
+    // The modes to offer: what the screen reports, each once. A virtual machine's
+    // screen (Virtual-1) reports only a few usual sizes but can show any, so the
+    // laptop sizes missing there are added. The mode in use is always listed.
+    readonly property var virtualModes: ["3840x2400@60.00", "2880x1800@60.00", "2560x1600@60.00", "1920x1200@60.00"]
+    function modesFor(m) {
+        const size = v => v.split("@")[0]
+        const out = [...new Set((m.availableModes || []).map(v => v.replace("Hz", "")))]
+        const add = v => { if (!out.some(o => size(o) === size(v))) out.push(v) }
+        if (!m.disabled && out.indexOf(modeOf(m)) < 0) out.unshift(modeOf(m))
+        if (/^Virtual-/.test(m.name)) virtualModes.forEach(add)
+        return out
+    }
     function currentLayout() {
         const out = {}
         for (const m of monitors) {
@@ -164,12 +176,13 @@ Page {
             PickRow {
                 visible: !mon.off
                 label: "Resolution and refresh rate"
-                hint: "The modes the screen reports; the best one is usually first"
+                hint: /^Virtual-/.test(mon.name) ? "A virtual screen: laptop sizes are offered too. Larger than the window? Let the viewer scale it"
+                                                 : "The modes the screen reports; the best one is usually first"
                 current: mon.e.mode
                 pendingExtra: page.touched(mon.name, "mode")
                 onResetRequested: page.restore(mon.name, "mode")
                 options: (mon.e.mode === "preferred" ? [{ value: "preferred", text: "Preferred (the screen's own choice)" }] : [])
-                    .concat(mon.modelData.availableModes.map(m => ({ value: m.replace("Hz", ""), text: m.replace("@", "  @  ").replace("Hz", " Hz") })))
+                    .concat(page.modesFor(mon.modelData).map(m => ({ value: m, text: m.replace("@", "  @  ") + " Hz" })))
                 onChosen: v => {
                     page.change(mon.name, "mode", v)
                     // A scale that fitted the old mode may not fit the new one.
