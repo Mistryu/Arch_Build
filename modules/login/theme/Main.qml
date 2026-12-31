@@ -49,10 +49,6 @@ Rectangle {
 
     color: config.back || bgColor
 
-    // Fade in when the screen appears.
-    opacity: 0
-    NumberAnimation on opacity { from: 0; to: 1; duration: 900; easing.type: Easing.OutCubic }
-
     // ---- Users and login ------------------------------------------------------
     // Every account SDDM lists; starts on the last one that logged in.
     property var users: []
@@ -64,9 +60,19 @@ Rectangle {
     property var sessions: []
     Repeater {
         model: sessionModel
-        Item { Component.onCompleted: root.sessions = root.sessions.concat([model.name]) }
+        Item { Component.onCompleted: root.sessions = root.sessions.concat([{ name: model.name, file: String(model.file) }]) }
     }
-    function nextSession(step) { if (sessions.length) sessionIndex = (sessionIndex + step + sessions.length) % sessions.length }
+    // Hyprland brings two entries. This build needs the one started by uwsm: the
+    // plain one runs without our environment and services, so it is not offered.
+    readonly property bool hasUwsm: sessions.some(d => d.file.endsWith("hyprland-uwsm.desktop"))
+    function isOffered(i) { return !(hasUwsm && /(^|\/)hyprland\.desktop$/.test(sessions[i].file)) }
+    function sessionName(i) { return i in sessions ? sessions[i].name.replace(" (uwsm-managed)", "") : "" }
+    function nextSession(step) {
+        for (let n = 0; n < sessions.length; n++) {
+            sessionIndex = (sessionIndex + step + sessions.length) % sessions.length
+            if (isOffered(sessionIndex)) return
+        }
+    }
 
     Repeater {
         model: userModel
@@ -394,7 +400,7 @@ Rectangle {
                 spacing: 26 * root.s
                 Text {
                     visible: root.sessions.length > 1
-                    text: "󰧨  " + (root.sessions[root.sessionIndex] ?? "")
+                    text: "󰧨  " + root.sessionName(root.sessionIndex)
                     color: sessionOver.containsMouse ? root.accent : root.dim
                     font.family: root.fontFamily; font.pixelSize: 15 * root.s
                     MouseArea { id: sessionOver; anchors.fill: parent; hoverEnabled: true; onClicked: root.nextSession(1) }
@@ -444,5 +450,17 @@ Rectangle {
         }
     }
 
-    Component.onCompleted: password.forceActiveFocus()
+    // Fade in from black when the screen appears: a black sheet over everything
+    // that vanishes. (Never fade the screen itself: the window behind is white.)
+    Rectangle {
+        anchors.fill: parent
+        z: 100
+        color: "black"
+        NumberAnimation on opacity { from: 1; to: 0; duration: 900; easing.type: Easing.InOutQuad }
+    }
+
+    Component.onCompleted: {
+        if (sessions.length && !isOffered(sessionIndex)) nextSession(1)      // e.g. the very first login
+        password.forceActiveFocus()
+    }
 }

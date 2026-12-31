@@ -46,7 +46,7 @@ are hidden there). Close the window to end (or go to the next file).
 |---|---|
 | type, Enter | log in |
 | ← / → , mouse wheel, or click a name | other user: a strip of names, the chosen one in the middle, the others fading with distance |
-| ↑ / ↓, or click its name | other desktop (Hyprland, Plasma); starts on the one used last |
+| ↑ / ↓, or click its name | other desktop (Hyprland, Plasma); starts on the one used last. Hyprland's second entry (without uwsm) is left out: this build doesn't work with it |
 | click the layout | US ↔ PL |
 
 ## Security notes
