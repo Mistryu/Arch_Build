@@ -360,11 +360,11 @@ bind("SHIFT + XF86MonBrightnessDown","Brightness minimum",    hl.dsp.exec_cmd(me
 bind("XF86KbdBrightnessUp",          "Keyboard light up",     hl.dsp.exec_cmd(media .. "kbd up"),          held)
 bind("XF86KbdBrightnessDown",        "Keyboard light down",   hl.dsp.exec_cmd(media .. "kbd down"),        held)
 bind("XF86KbdLightOnOff",            "Keyboard light cycle",  hl.dsp.exec_cmd(media .. "kbd cycle"),       once)
-bind("XF86AudioPlay",                "Play / pause",          hl.dsp.exec_cmd("playerctl play-pause"),     once)
-bind("XF86AudioPause",               "Play / pause",          hl.dsp.exec_cmd("playerctl play-pause"),     once)
-bind("XF86AudioNext",                "Next track",            hl.dsp.exec_cmd("playerctl next"),           once)
-bind("ALT + XF86AudioPlay",          "Next track",            hl.dsp.exec_cmd("playerctl next"),           once)
-bind("XF86AudioPrev",                "Previous track",        hl.dsp.exec_cmd("playerctl previous"),       once)
+bind("XF86AudioPlay",                "Play / pause",          hl.dsp.exec_cmd(media .. "play-pause"),      once)
+bind("XF86AudioPause",               "Play / pause",          hl.dsp.exec_cmd(media .. "play-pause"),      once)
+bind("XF86AudioNext",                "Next track",            hl.dsp.exec_cmd(media .. "next"),            once)
+bind("ALT + XF86AudioPlay",          "Next track",            hl.dsp.exec_cmd(media .. "next"),            once)
+bind("XF86AudioPrev",                "Previous track",        hl.dsp.exec_cmd(media .. "previous"),        once)
 
 
 -- ---------------------------------------------------------------------------

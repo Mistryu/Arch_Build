@@ -25,7 +25,7 @@ firmware (Fn lock), not this config.
 | Mic mute | microphone mute on/off |
 | Brightness up / down | ±5 % (ALT: ±1 %, SHIFT: max / min) |
 | Keyboard backlight up / down / cycle | laptops that have these keys |
-| Play/Pause, Next, Previous | `playerctl` (any player, earbud buttons too); ALT + Play = next |
+| Play/Pause, Next, Previous | what plays now, else what played last (`media play-pause`, asks Quickshell's `common/Players.qml`; without it `playerctl`); earbud buttons too; ALT + Play = next |
 
 All of them also work on the lock screen (`locked = true`); volume and
 brightness repeat while held.

@@ -9,6 +9,7 @@
 #   media output-next                switch to the next audio output
 #   media brightness up|down|max|min [step]   default step 5 (%)
 #   media kbd up|down|cycle          keyboard backlight (laptop)
+#   media play-pause|next|previous   what plays now; nothing plays: what played last
 #
 # The popup is a Quickshell app at the right edge of the screen
 # (config/quickshell/apps/Osd), also over fullscreen windows. Without
@@ -109,6 +110,14 @@ case "${1:-} ${2:-}" in
             set_light -d "$dev" set 1+
         fi
         show_kbd ;;
+    "play-pause "|"next "|"previous ")
+        # Quickshell knows which player was the last one (common/Players.qml).
+        # `playerctl` alone takes the first of its list, playing or not.
+        answer=$(timeout 1 qs ipc call player press "$1" 2>/dev/null) || true
+        [[ $answer == ok || $answer == none ]] && exit 0
+        playing=$(playerctl --all-players status --format '{{status}} {{playerInstance}}' 2>/dev/null \
+            | sed -n 's/^Playing //p' | head -n 1)
+        playerctl ${playing:+--player "$playing"} "$1" ;;
     *)
         sed -n '2,/^set -euo/p' "$0" | sed '$d' >&2; exit 1 ;;
 esac

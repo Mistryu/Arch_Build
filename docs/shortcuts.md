@@ -342,7 +342,7 @@ is SUPER+CTRL+SHIFT+S. Fn makes it a real F12, which does the same.
 | Mic mute | Microphone mute |
 | Brightness up / down | ±5 % (ALT: 1 %, SHIFT: max / min) |
 | Keyboard light keys | Up / down / cycle |
-| Play, Next, Previous | Media (ALT+Play = next) |
+| Play, Next, Previous (also on earbuds) | What plays now, else what played last (ALT+Play = next) |
 
 ---
 

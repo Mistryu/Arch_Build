@@ -2,7 +2,8 @@ pragma Singleton
 
 // Media players (MPRIS) for every app here: Players.list, Players.current.
 // Used by the media card (apps/Media) and the quick panel's "Playing" box, so
-// both always show the same player.
+// both always show the same player. The media keys and earbud buttons
+// (`media play-pause`, modules/media-keys) use Players.latest.
 //
 // Which one is current: one that plays, the last started first; else the one
 // that played last (its app's name is kept over a restart). While the media
@@ -22,11 +23,29 @@ Singleton {
 
     // playerctld repeats the player used last: never list it.
     readonly property var list: Mpris.players.values.filter(p => p.dbusName !== mirror)
-    property var started: []                     // the last started first; names on the bus, not objects: a player can go away
-    readonly property var current: {
-        const by = name => list.find(p => p.dbusName === name)
-        const playing = started.map(by).find(p => p && p.isPlaying) ?? list.find(p => p.isPlaying)
-        return by(held) ?? playing ?? started.map(by).find(p => p) ?? list.find(p => shortName(p) === remembered) ?? list[0] ?? null
+    // The last one that started or stopped comes first. Names on the bus, not objects: a player can go away.
+    property var recent: []
+    function byName(name) { return list.find(p => p.dbusName === name) }
+    // What plays; when nothing does, what played last.
+    readonly property var latest: {
+        const known = recent.map(byName).filter(p => p)
+        return known.find(p => p.isPlaying) ?? list.find(p => p.isPlaying)
+            ?? known[0] ?? list.find(p => shortName(p) === remembered) ?? list[0] ?? null
+    }
+    readonly property var current: byName(held) ?? latest
+
+    // ---- Media keys and earbud buttons: always what plays, whatever a card shows ----
+    IpcHandler {
+        target: "player"
+        function press(key: string): string {
+            const p = root.latest
+            if (!p) return "none"
+            if (key === "play-pause") p.togglePlaying()
+            else if (key === "next") p.next()
+            else if (key === "previous") p.previous()
+            else return "unknown key"
+            return "ok"
+        }
     }
 
     // ---- Held while a card shows it ----
@@ -44,8 +63,9 @@ Singleton {
             required property var modelData
             readonly property string name: modelData ? modelData.dbusName : ""
             readonly property bool playing: modelData ? modelData.isPlaying : false
-            onPlayingChanged: if (playing && name !== root.mirror) {
-                root.started = [name].concat(root.started.filter(n => n !== name)).slice(0, 10)
+            onPlayingChanged: if (name && name !== root.mirror) {
+                root.recent = [name].concat(root.recent.filter(n => n !== name)).slice(0, 10)
+                if (!playing) return
                 root.remember(modelData)
                 root.grab()
             }
