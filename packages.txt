@@ -358,6 +358,15 @@ docker                  # [user] containers; always `sudo docker`: its group equ
 docker-compose          # [user] several containers from one file (`sudo docker compose up`)
 docker-buildx           # builds images (`docker build`)
 
+# --- Virtual machines --------------------------------------------------------
+qemu-desktop            # QEMU: runs the machines (with KVM, at almost full speed)
+libvirt                 # manages them; `sudo virsh`, its group equals root
+virt-manager            # [user] the window for creating and using virtual machines
+edk2-ovmf               # UEFI firmware for them
+swtpm                   # a TPM chip for them (Windows 11 wants one)
+dnsmasq                 # addresses and names in their network
+virtiofsd               # shares a folder with them
+
 # --- Games and Flatpak -------------------------------------------------------
 steam                   # [user] Steam; needs [multilib] in /etc/pacman.conf
 lib32-vulkan-intel      # 32-bit graphics driver for Steam's games (multilib)

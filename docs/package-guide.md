@@ -410,6 +410,14 @@ Containers. Always with sudo: whoever may use docker without it is root in pract
 Several containers from one `compose.yaml`.
 - `sudo docker compose up -d`, `sudo docker compose logs -f`, `sudo docker compose down`
 
+## virt-manager
+Virtual machines (QEMU/KVM). It asks for the password when it connects; no
+need to join the libvirt group, which is root in practice.
+- New machine: installer image, 4-6 GB memory, 3-4 cores, then "Customize" > Firmware: UEFI
+- Keep the disks in `/var/lib/libvirt/images`, on btrfs a subvolume of its own with `chattr +C`: not in snapshots, not scattered
+- In a Linux machine: `qemu-guest-agent` (clean shutdown), `spice-vdagent` (clipboard)
+- `sudo virsh list --all`: the machines in the terminal
+
 ## steam
 Games.
 - Settings > Storage: add the folder in ~/Games, it is in no snapshot
