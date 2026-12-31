@@ -1,4 +1,4 @@
-// Area screenshot (F12 key, SUPER+SHIFT+A, PRINT): the frozen screen with a
+// Area screenshot (F12 key, PRINT): the frozen screen with a
 // frame, like KDE Spectacle. Drag = new frame; its eight dots resize it, inside
 // it moves. Enter / double click copy, Ctrl+S save, E annotate, Esc cancel.
 //

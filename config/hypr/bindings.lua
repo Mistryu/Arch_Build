@@ -297,41 +297,46 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 -- save from satty with Ctrl+S.
 -- (F12 no longer reaches apps; the browser's developer tools also open with
 -- CTRL+SHIFT+I.)
-bind("SUPER + SHIFT + A", "Screenshot: area", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
--- Laptops without a Print key: HP's F12 key (screenshot symbol) types
--- SUPER+SHIFT+S, the Windows screenshot shortcut; with Fn it is a real F12.
--- The keyboard "presses" all three at once, fingers need longer: that tells
--- F12 (screenshot) from SUPER+SHIFT+S typed by hand (scratchpad). Only the
--- times of these three keys are looked at, nothing is kept or written.
-local F12_MS = 25                                   -- first to last key, at most
-local held_since, s_gap = {}, math.huge
-local chord = { [133] = true, [134] = true, [50] = true, [62] = true }   -- Super, Shift (left, right)
+local shot, picker = "$HOME/.local/bin/screenshot ", "pkill hyprpicker || hyprpicker -a"
+bind("SUPER + SHIFT + O", "Read text from an area (OCR, copy)", hl.dsp.exec_cmd(shot .. "ocr"))
+-- The keys are Omarchy's; F12 stands in for Print on laptops without one.
+for _, key in ipairs({ "PRINT", "F12" }) do
+    bind(key, "Screenshot: area", hl.dsp.exec_cmd(shot .. "region"))
+    bind("SHIFT + " .. key, "Screenshot: whole screen (copy)",           hl.dsp.exec_cmd(shot .. "screen"))
+    bind("CTRL + " .. key, "Screenshot: click a window (copy)",         hl.dsp.exec_cmd(shot .. "window"))
+    bind("SUPER + " .. key, "Colour picker (copies the colour)",         hl.dsp.exec_cmd(picker))
+    bind("SUPER + CTRL + " .. key, "Read text from an area (OCR, copy)", hl.dsp.exec_cmd(shot .. "ocr"))
+end
+-- HP's F12 key (screenshot symbol) types SUPER+SHIFT+S, the Windows screenshot
+-- shortcut; only with Fn it is a real F12. The keyboard "presses" the three at
+-- once, fingers need longer: that tells the F12 key from SUPER+SHIFT+S typed by
+-- hand (scratchpad). A Super or Shift that was down longer is held by a finger:
+-- SUPER+F12, SHIFT+F12. Only the times of these keys are looked at, nothing is
+-- kept or written.
+local F12_MS = 25                                   -- "at once": at most this long before S
+local SUPER, SHIFT = { [133] = true, [134] = true }, { [50] = true, [62] = true }
+local held, by_key = {}, {}
 hl.on("input.keyboard.key", function(code, ms, down)
-    if chord[code] then
-        held_since[code] = down and (held_since[code] or ms) or nil
+    down = down == 1 or down == true                -- 0 (released) is "true" in Lua
+    if SUPER[code] or SHIFT[code] then
+        held[code] = down and (held[code] or ms) or nil
     elseif code == 39 and down then                 -- S
-        local first = ms
-        for _, t in pairs(held_since) do first = math.min(first, t) end
-        s_gap = ms - first
+        by_key = { super = false, shift = false }
+        for c, since in pairs(held) do
+            if ms - since <= F12_MS then by_key[SUPER[c] and "super" or "shift"] = true end
+        end
     end
 end)
 bind("SUPER + SHIFT + S", "Send window to scratchpad (HP's F12 key: screenshot)", function()
-    if s_gap <= F12_MS then
-        hl.exec_cmd("$HOME/.local/bin/screenshot region")
-    else
-        hl.dispatch(hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
-    end
+    if by_key.super and by_key.shift then hl.exec_cmd(shot .. "region")       -- F12
+    elseif by_key.shift then hl.exec_cmd(picker)                              -- SUPER + F12
+    elseif by_key.super then hl.exec_cmd(shot .. "screen")                    -- SHIFT + F12
+    else hl.dispatch(hl.dsp.window.move({ workspace = "special:scratchpad", follow = false })) end
 end)
-bind("SUPER + SHIFT + O", "Read text from an area (OCR, copy)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot ocr"))
-for _, key in ipairs({ "PRINT", "F12" }) do
-    bind(key, "Screenshot: area (adjustable crop in satty)", hl.dsp.exec_cmd("$HOME/.local/bin/screenshot region"))
-    bind("SHIFT + " .. key, "Screenshot: whole screen (copy)",             hl.dsp.exec_cmd("$HOME/.local/bin/screenshot screen"))
-    bind("CTRL + " .. key, "Screenshot: click a window (copy)",           hl.dsp.exec_cmd("$HOME/.local/bin/screenshot window"))
-    -- Not ALT+PRINT: xkb turns Alt+Print into Sys_Req, which Hyprland would not match.
-    bind("CTRL + SHIFT + " .. key, "Read text from an area (OCR, copy)",   hl.dsp.exec_cmd("$HOME/.local/bin/screenshot ocr"))
-
-    bind("SUPER + " .. key, "Colour picker (copies the colour)", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
-end
+bind("SUPER + CTRL + SHIFT + S", "HP's F12 key with CTRL or SUPER + CTRL (screenshots)", function()
+    if by_key.super and by_key.shift then hl.exec_cmd(shot .. "window")       -- CTRL + F12
+    elseif by_key.shift then hl.exec_cmd(shot .. "ocr") end                   -- SUPER + CTRL + F12
+end)
 
 
 -- ---------------------------------------------------------------------------

@@ -136,7 +136,7 @@ Item {
 
     Label {                                       // before the first drag
         visible: !root.has && !mouse.pressed
-        anchors.centerIn: parent
+        anchors { bottom: parent.bottom; bottomMargin: 28; horizontalCenter: parent.horizontalCenter }
         text: "Drag an area   ·   Enter: whole screen   ·   Esc: cancel"
     }
     Label {                                       // the size in pixels

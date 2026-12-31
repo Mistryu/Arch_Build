@@ -21,18 +21,18 @@ Links are made by `install-config.sh`; keys are in `config/hypr/bindings.lua`.
 
 ## Keys and flow
 
-Laptops without a PRINT key: SUPER+SHIFT+A, and F12 works like PRINT everywhere
+Laptops without a PRINT key: F12 works like PRINT everywhere
 below. On HP laptops the F12 key alone types SUPER+SHIFT+S, all three keys at
 once; `config/hypr/bindings.lua` takes that speed (25 ms at most) for the F12
-key, and the same keys typed by hand send the window to the scratchpad. Hold Fn
-for a real F12 and its combinations.
+key, and the same keys typed by hand send the window to the scratchpad. Held
+modifiers work with it too (SUPER+F12 ...). Hold Fn for a real F12.
 
 | Keys | Command | What happens |
 |---|---|---|
-| PRINT, SUPER+SHIFT+A | `screenshot region` | The screen freezes: drag a frame, pull its eight **dots** to resize it, drag inside to move it (like KDE Spectacle). Enter or double click = copy, Ctrl+S = save, E = annotate in satty, Esc = cancel. Enter without a frame: the whole screen. |
+| PRINT | `screenshot region` | The screen freezes: drag a frame, pull its eight **dots** to resize it, drag inside to move it (like KDE Spectacle). Enter or double click = copy, Ctrl+S = save, E = annotate in satty, Esc = cancel. Enter without a frame: the whole screen. |
 | SHIFT+PRINT | `screenshot screen` | The whole focused monitor. Copied; notification with **Edit**. |
 | CTRL+PRINT | `screenshot window` | Click a window. Copied; notification with **Edit**. |
-| SUPER+SHIFT+O or CTRL+SHIFT+PRINT | `screenshot ocr` | Drag an area: the text in it is read (OCR) and copied; the notification shows a preview. |
+| SUPER+SHIFT+O or SUPER+CTRL+PRINT | `screenshot ocr` | Drag an area: the text in it is read (OCR) and copied; the notification shows a preview. |
 
 ### OCR (`screenshot ocr`)
 

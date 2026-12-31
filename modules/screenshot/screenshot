@@ -6,7 +6,7 @@
 #   screenshot crop copy|save|edit X Y W H   what the area picker calls after
 #   screenshot screen   whole focused monitor -> clipboard            (SHIFT+PRINT)
 #   screenshot window   click a window -> clipboard                   (CTRL+PRINT)
-#   screenshot ocr      drag an area, read its text -> clipboard      (CTRL+SHIFT+PRINT)
+#   screenshot ocr      drag an area, read its text -> clipboard      (SUPER+CTRL+PRINT)
 #
 # Nothing is saved by default. The last shot is kept in RAM only
 # ($XDG_RUNTIME_DIR, gone at logout) so the notification's "Edit" button can
