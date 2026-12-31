@@ -12,7 +12,10 @@
 #  2. Passwords: one store for both desktops, gnome-keyring (Wi-Fi, Brave,
 #     git). KWallet, Plasma's default, is switched off so the two never fight
 #     over the "Secret Service" that apps ask.
-#  3. Once: the KDE colours, fonts, icons and cursor that themectl used to
+#  3. GTK apps: one look for both desktops, themectl's. Plasma's "gtkconfig"
+#     service would write its own over it at every Plasma login
+#     (~/.config/gtk-3.0, gtk-4.0, gsettings), so it is switched off.
+#  4. Once: the KDE colours, fonts, icons and cursor that themectl used to
 #     write into ~/.config/kdeglobals / kcminputrc are removed there. themectl
 #     now writes them to ~/.local/state/theme/xdg/, which only the Hyprland
 #     session reads (XDG_CONFIG_DIRS in config/uwsm/env), so Plasma starts
@@ -43,7 +46,13 @@ if command -v kwriteconfig6 >/dev/null; then
     echo "  KWallet: off (gnome-keyring keeps the passwords in both desktops)"
 fi
 
-# --- 3. Once: themectl's KDE keys out of ~/.config --------------------------------
+# --- 3. GTK apps keep themectl's look ----------------------------------------------
+if command -v kwriteconfig6 >/dev/null; then
+    kwriteconfig6 --file kded6rc --group Module-gtkconfig --key autoload --type bool false
+    echo "  GTK apps: Plasma leaves their look alone (themectl sets it)"
+fi
+
+# --- 4. Once: themectl's KDE keys out of ~/.config --------------------------------
 done_mark="$HOME/.local/state/arch-build/plasma-kdeglobals-moved"
 if [[ ! -e $done_mark ]] && command -v kwriteconfig6 >/dev/null; then
     cfg="${XDG_CONFIG_HOME:-$HOME/.config}"

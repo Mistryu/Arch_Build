@@ -37,14 +37,12 @@ Still shared on purpose: default apps (`mimeapps.list`), Dolphin's settings,
 the update timer (`sysup-check.timer`), the keyring, NetworkManager and
 Bluetooth pairings.
 
-Known overlap for the theming work later: GTK settings (gsettings,
-`~/.config/gtk-3.0`) are one set for both desktops. Plasma's GTK sync
-(`kde-gtk-config`) changes them when you change Plasma's theme, and
-`themectl` changes them back in Hyprland.
+GTK apps have one look for both desktops, themectl's: `setup` switches off
+Plasma's service that would overwrite it (`gtkconfig` in `~/.config/kded6rc`).
 
-A choice saved in Plasma's System Settings goes to `~/.config/kdeglobals`,
-which wins over the Hyprland-only file: change colours in Plasma and Dolphin
-in Hyprland follows it. Remove the key there to get the theme back.
+Colours, icons, fonts and cursor chosen in Plasma go to `~/.config/kdeglobals`
+and `kcminputrc`. Hyprland doesn't follow them: `themectl` marks its own values
+with `[$i]` ("immutable"), so they win there.
 
 ## Check
 

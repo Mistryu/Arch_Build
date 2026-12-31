@@ -44,9 +44,27 @@ icons_light=${THEMECTL_ICONS_LIGHT:-breeze}
 state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
 # KDE settings for the Hyprland session only: this folder is put in front of
 # XDG_CONFIG_DIRS by config/uwsm/env, so KDE apps under Hyprland read it,
-# while KDE Plasma (no uwsm) never does and keeps its own defaults. A choice
-# saved in ~/.config/kdeglobals still wins over it (modules/plasma).
+# while KDE Plasma (no uwsm) never does and keeps its own look.
 kde_dir="$state/xdg"
+
+# Plasma saves its own look in ~/.config/kdeglobals and kcminputrc, and normally
+# that would win over the files in kde_dir. KDE's mark "[$i]" behind a key
+# ("immutable") turns this round: in Hyprland the value here counts, whatever
+# Plasma saved. A marked key can't be written either, so: unlock, write, lock.
+# The terminal keys stay open, modules/default-apps/setup writes those.
+unlock_kde() {
+    local file
+    for file in "$kde_dir"/{kdeglobals,kcminputrc}; do
+        [[ ! -f $file ]] || sed -i 's/^\([^=[]*\)\[\$i\]=/\1=/' "$file"
+    done
+}
+lock_kde() {
+    local file
+    unlock_kde                                       # never a second mark
+    for file in "$kde_dir"/{kdeglobals,kcminputrc}; do
+        [[ ! -f $file ]] || sed -i '/^Terminal/! s/^\([^=[]*\)=/\1[$i]=/' "$file"
+    done
+}
 
 # Cursor, interface font, text size: the same for every app, whatever the
 # theme (Breeze_Light 25; Noto Sans 10 for menus, tabs and buttons, JetBrains
@@ -190,6 +208,7 @@ apply_desktop() {
     # kdeglobals (the Hyprland-only one, see kde_dir). Read when they start.
     if command -v kwriteconfig6 >/dev/null; then
         mkdir -p "$kde_dir"
+        unlock_kde
         while read -r group key val; do
             [[ -z $group || $group == \#* ]] && continue
             kwriteconfig6 --file "$kde_dir/kdeglobals" --group "$group" --key "$key" "$val"
@@ -210,6 +229,7 @@ apply_desktop() {
         kwriteconfig6 --file "$kde_dir/kdeglobals" --group UiSettings --key ColorScheme Themectl
         kwriteconfig6 --file "$kde_dir/kdeglobals" --group Icons --key Theme "$icons"
         kwriteconfig6 --file "$kde_dir/kdeglobals" --group KDE --key widgetStyle Breeze
+        lock_kde
         # Other Qt apps: qt6ct (QT_QPA_PLATFORMTHEME=qt6ct, config/uwsm/env).
         local qc="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
         mkdir -p "${qc%/*}"
@@ -243,6 +263,7 @@ apply_look() {
     fi
     if command -v kwriteconfig6 >/dev/null; then
         mkdir -p "$kde_dir"
+        unlock_kde
         kwriteconfig6 --file "$kde_dir/kcminputrc" --group Mouse --key cursorTheme "$cursor"
         kwriteconfig6 --file "$kde_dir/kcminputrc" --group Mouse --key cursorSize  "$cursor_size"
         for key in font menuFont toolBarFont; do
@@ -250,6 +271,7 @@ apply_look() {
         done
         kwriteconfig6 --file "$kde_dir/kdeglobals" --group General --key fixed "$qmono"
         kwriteconfig6 --file "$kde_dir/kdeglobals" --group WM --key activeFont "$qfont"
+        lock_kde
         qc="${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qt6ct.conf"
         mkdir -p "${qc%/*}"
         kwriteconfig6 --file "$qc" --group Fonts --key general "\"$qfont\""
