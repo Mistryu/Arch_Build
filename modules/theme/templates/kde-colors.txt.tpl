@@ -2,9 +2,10 @@
 # Not a file KDE reads: themectl writes each line into ~/.config/kdeglobals
 # with kwriteconfig6 (that file also holds other KDE settings, so it can't
 # be a link). Format: <group> <key> <value>. Groups: KDE colour scheme roles.
-Colors:Window    BackgroundNormal    {{ background }}
-Colors:Window    BackgroundAlternate {{ darker_background }}
-Colors:Window    ForegroundNormal    {{ foreground }}
+# The kde_... shades are made in themectl (add_kde_shades).
+Colors:Window    BackgroundNormal    {{ kde_side }}
+Colors:Window    BackgroundAlternate {{ kde_row }}
+Colors:Window    ForegroundNormal    {{ kde_text }}
 Colors:Window    ForegroundInactive  {{ muted }}
 Colors:Window    ForegroundActive    {{ accent }}
 Colors:Window    ForegroundLink      {{ accent2 }}
@@ -12,11 +13,11 @@ Colors:Window    ForegroundVisited   {{ magenta }}
 Colors:Window    ForegroundNegative  {{ red }}
 Colors:Window    ForegroundNeutral   {{ yellow }}
 Colors:Window    ForegroundPositive  {{ green }}
-Colors:Window    DecorationFocus     {{ accent }}
-Colors:Window    DecorationHover     {{ accent2 }}
+Colors:Window    DecorationFocus     {{ kde_folder }}
+Colors:Window    DecorationHover     {{ kde_folder }}
 Colors:View      BackgroundNormal    {{ background }}
-Colors:View      BackgroundAlternate {{ darker_background }}
-Colors:View      ForegroundNormal    {{ foreground }}
+Colors:View      BackgroundAlternate {{ kde_side }}
+Colors:View      ForegroundNormal    {{ kde_text }}
 Colors:View      ForegroundInactive  {{ muted }}
 Colors:View      ForegroundActive    {{ accent }}
 Colors:View      ForegroundLink      {{ accent2 }}
@@ -24,11 +25,11 @@ Colors:View      ForegroundVisited   {{ magenta }}
 Colors:View      ForegroundNegative  {{ red }}
 Colors:View      ForegroundNeutral   {{ yellow }}
 Colors:View      ForegroundPositive  {{ green }}
-Colors:View      DecorationFocus     {{ accent }}
-Colors:View      DecorationHover     {{ accent2 }}
+Colors:View      DecorationFocus     {{ kde_folder }}
+Colors:View      DecorationHover     {{ kde_folder }}
 Colors:Button    BackgroundNormal    {{ lighter_background }}
 Colors:Button    BackgroundAlternate {{ selection }}
-Colors:Button    ForegroundNormal    {{ foreground }}
+Colors:Button    ForegroundNormal    {{ kde_text }}
 Colors:Button    ForegroundInactive  {{ muted }}
 Colors:Button    ForegroundActive    {{ accent }}
 Colors:Button    ForegroundLink      {{ accent2 }}
@@ -36,27 +37,27 @@ Colors:Button    ForegroundVisited   {{ magenta }}
 Colors:Button    ForegroundNegative  {{ red }}
 Colors:Button    ForegroundNeutral   {{ yellow }}
 Colors:Button    ForegroundPositive  {{ green }}
-Colors:Button    DecorationFocus     {{ accent }}
-Colors:Button    DecorationHover     {{ accent2 }}
-Colors:Selection BackgroundNormal    {{ accent }}
+Colors:Button    DecorationFocus     {{ kde_folder }}
+Colors:Button    DecorationHover     {{ kde_folder }}
+Colors:Selection BackgroundNormal    {{ kde_folder }}
 Colors:Selection BackgroundAlternate {{ selection }}
-Colors:Selection ForegroundNormal    {{ background }}
-Colors:Selection ForegroundInactive  {{ darker_background }}
-Colors:Selection ForegroundActive    {{ background }}
-Colors:Selection ForegroundLink      {{ background }}
-Colors:Selection ForegroundVisited   {{ background }}
+Colors:Selection ForegroundNormal    {{ kde_folder_text }}
+Colors:Selection ForegroundInactive  {{ kde_folder_text }}
+Colors:Selection ForegroundActive    {{ kde_folder_text }}
+Colors:Selection ForegroundLink      {{ kde_folder_text }}
+Colors:Selection ForegroundVisited   {{ kde_folder_text }}
 Colors:Selection ForegroundNegative  {{ red }}
 Colors:Selection ForegroundNeutral   {{ yellow }}
 Colors:Selection ForegroundPositive  {{ green }}
-Colors:Selection DecorationFocus     {{ accent }}
-Colors:Selection DecorationHover     {{ accent2 }}
+Colors:Selection DecorationFocus     {{ kde_folder }}
+Colors:Selection DecorationHover     {{ kde_folder }}
 Colors:Tooltip   BackgroundNormal    {{ darker_background }}
 Colors:Tooltip   BackgroundAlternate {{ background }}
-Colors:Tooltip   ForegroundNormal    {{ foreground }}
+Colors:Tooltip   ForegroundNormal    {{ kde_text }}
 Colors:Tooltip   ForegroundInactive  {{ muted }}
-Colors:Header    BackgroundNormal    {{ darker_background }}
-Colors:Header    BackgroundAlternate {{ background }}
-Colors:Header    ForegroundNormal    {{ foreground }}
+Colors:Header    BackgroundNormal    {{ kde_side }}
+Colors:Header    BackgroundAlternate {{ kde_side }}
+Colors:Header    ForegroundNormal    {{ kde_text }}
 Colors:Header    ForegroundInactive  {{ muted }}
 Colors:Complementary BackgroundNormal {{ darker_background }}
 Colors:Complementary ForegroundNormal {{ foreground }}
@@ -65,4 +66,4 @@ WM               activeForeground    {{ foreground }}
 WM               inactiveBackground  {{ darker_background }}
 WM               inactiveForeground  {{ muted }}
 General          ColorScheme         Themectl
-General          AccentColor         {{ accent }}
+General          AccentColor         {{ kde_folder }}

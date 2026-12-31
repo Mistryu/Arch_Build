@@ -91,6 +91,10 @@ In a `.tpl` file, `{{ key }}` becomes the value (`#bb9af7`),
 decimal triple (`187, 154, 247`, for `rgba(...)`). An unknown key stops the
 render with an error naming it.
 
+For `kde-colors.txt.tpl` themectl also makes `{{ kde_folder }}`, `kde_side`,
+`kde_row`, `kde_text` and `kde_folder_text` from the palette (`add_kde_shades`):
+softer folders and lighter side panels in Dolphin and other KDE apps.
+
 ## Adding a theme
 
 Copy `themes/tokyo-night/` to `themes/<new-name>/` (lowercase, dashes),

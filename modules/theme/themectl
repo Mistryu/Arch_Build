@@ -116,6 +116,29 @@ read_palette() {
     done
 }
 
+# mix <colour> <colour> <percent>: that much of the first colour, the rest of
+# the second one. Prints #rrggbb.
+mix() {
+    local a=${1#\#} b=${2#\#} share=$3 i out='#'
+    for i in 0 2 4; do
+        out+=$(printf '%02x' $(( (0x${a:i:2} * share + 0x${b:i:2} * (100 - share) + 50) / 100 )))
+    done
+    echo "$out"
+}
+
+# Extra shades for KDE apps (kde-colors.txt.tpl), made from the palette. With
+# the plain palette Dolphin's folders were too bright and its side panel did
+# not stand out (user, 2027-01-01; modelled on the DraculaPurple scheme).
+add_kde_shades() {
+    local extreme='#ffffff'                                   # text goes a bit towards white,
+    [[ ${pal[mode]} == dark ]] || extreme='#000000'           # in a light theme towards black
+    pal[kde_folder]=$(mix "${pal[accent]}" "${pal[background]}" 62)             # folders, selected files
+    pal[kde_side]=$(mix "${pal[lighter_background]}" "${pal[background]}" 60)   # side panels, toolbar
+    pal[kde_row]=$(mix "${pal[lighter_background]}" "${pal[background]}" 85)    # every second row there
+    pal[kde_text]=$(mix "$extreme" "${pal[foreground]}" 45)
+    pal[kde_folder_text]=$(mix "$extreme" "${pal[foreground]}" 90)              # on a selected file
+}
+
 # Build a sed script that replaces every placeholder.
 sed_script() {
     local key val hex
@@ -135,6 +158,7 @@ sed_script() {
 render() {
     local src=$1 name=$2 tpl out script
     read_palette "$src/colors.toml"
+    add_kde_shades
     rm -rf "$state/next"
     mkdir -p "$state/next"
     script="$state/next/.sed"
