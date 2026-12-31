@@ -455,7 +455,11 @@ for unit in "${USER_UNITS[@]}"; do
         record unit "$unit"
         ok "$unit enabled"
     fi
-    if $in_session && ! systemctl --user is-active --quiet "$unit"; then
+    #  A running Quickshell keeps its old pages after an update: load the new ones.
+    if $in_session && [[ $unit == quickshell.service ]] && systemctl --user is-active --quiet "$unit"; then
+        run systemctl --user restart "$unit"
+        ok "$unit restarted (loads the updated bar and apps)"
+    elif $in_session && ! systemctl --user is-active --quiet "$unit"; then
         run systemctl --user start "$unit"
         #  A unit with a start condition may decide to stay away (waybar.service
         #  does while the Quickshell bar is chosen: modules/settings).
