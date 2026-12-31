@@ -9,7 +9,7 @@
 #   login-theme set <image|video> [key=value ...]   install it as the real
 #                                    login screen (sudo)
 #
-# Settings per background (style, shift, zoom, shade, colors) come from
+# Settings per background (layout, style, shift, zoom, shade, colors) come from
 # backgrounds.conf next to this script; key=value on the command line
 # overrides them for one run.
 #
@@ -41,7 +41,7 @@ declare -A opt
 extra=()
 load_settings() {
     local name=${1##*/} word line words=()
-    opt=([style]=float [shift]=0 [zoom]=1 [shade]=0.6 [colors]=auto)
+    opt=([style]=float [shift]=0 [zoom]=1 [shade]=0.6 [colors]=auto [layout]=left [peak]="")
     if [[ -f $settings_file ]]; then
         line=$(awk -v n="$name" '$1 == n { $1 = ""; print; exit }' "$settings_file")
         # Split on spaces only (no globbing): read -a, not an unquoted $line.
@@ -50,6 +50,9 @@ load_settings() {
     fi
     for word in "${extra[@]}"; do opt[${word%%=*}]=${word#*=}; done
     [[ ${opt[style]} == float || ${opt[style]} == card ]] || die "style must be float or card"
+    [[ ${opt[layout]} =~ ^(left|corners|centre|peak)$ ]] || die "layout must be left, corners, centre or peak"
+    [[ ${opt[peak]} =~ ^[0-9.,\;]*$ ]] || die "peak must be points: x,y;x,y;..."
+    [[ ${opt[layout]} != peak || -n ${opt[peak]} ]] || die "layout=peak needs the mountain's outline (peak=...)"
     local k
     for k in shift zoom shade; do
         [[ ${opt[$k]} =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "$k must be a number"
@@ -109,7 +112,8 @@ build() {
     make_colors "$bg" "$frame" "$tmp/colors.toml"
     declare -A p
     while read -r key _ val; do
-        [[ $key =~ ^[a-z_0-9]+$ ]] && p[$key]=${val//\"/}
+        val=${val#\"}                            # "#1a1b26"   # a comment may follow
+        [[ $key =~ ^[a-z_0-9]+$ ]] && p[$key]=${val%%\"*}
     done < "$tmp/colors.toml"
 
     cat > "$out/theme.conf" <<EOF
@@ -119,6 +123,8 @@ build() {
 background=$file
 type=$type
 style=${opt[style]}
+layout=${opt[layout]}
+peak="${opt[peak]}"
 shift=${opt[shift]}
 zoom=${opt[zoom]}
 shade=${opt[shade]}
@@ -128,6 +134,7 @@ border_color=${p[border]}
 foreground_color=${p[foreground]}
 dim_color=${p[dark_foreground]}
 accent_color=${p[accent]}
+accent2_color=${p[accent2]}
 error_color=${p[red]}
 EOF
     rm -rf "$tmp"
@@ -136,7 +143,7 @@ EOF
 test_theme() {
     local dir="${XDG_RUNTIME_DIR:-/run/user/$UID}/login-theme-test" k s=""   # private; never /tmp (rm -rf below)
     build "$1" "$dir"
-    for k in style shift zoom shade colors; do s+=" $k=${opt[$k]}"; done
+    for k in layout style shift zoom shade colors; do s+=" $k=${opt[$k]}"; done
     echo "Testing ${1##*/}:$s  (close the window to end)"
     sddm-greeter-qt6 --test-mode --theme "$dir" </dev/null >/dev/null 2>&1 || true
 }
@@ -170,7 +177,7 @@ set_theme() {
 cmd=${1:-}; target=${2:-}
 shift $(( $# < 2 ? $# : 2 ))
 for w in "$@"; do
-    [[ $w =~ ^(style|shift|zoom|shade|colors)=.+$ ]] || die "unknown setting: $w"
+    [[ $w =~ ^(layout|peak|style|shift|zoom|shade|colors)=.+$ ]] || die "unknown setting: $w"
     extra+=("$w")
 done
 case $cmd in

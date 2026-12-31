@@ -1,8 +1,8 @@
 # Module: login
 
 The login screen (SDDM theme "arch-build"): an image or a looping video as
-the background, a compact login block on the left (clock, user strip,
-password field, keyboard layout, power buttons) over a soft gradient. No
+the background, a clock and a compact login block (user strip, password field,
+desktop, keyboard layout, power buttons), placed where the picture is calm. No
 blur and no panel edge (ideas from github.com/Darkkal44/qylock). **Independent of the desktop:** its own
 background, and colours generated from that background (matugen, through
 `themectl palette`).
@@ -26,7 +26,8 @@ login-theme test some-video.mp4 style=card shift=0.3   # try settings for one ru
 ```
 
 Settings per background live in `backgrounds.conf` (explained at its top):
-`style=float|card`, `shift` (move the picture right), `zoom`, `shade`
+`layout=left|corners|centre|peak` (peak: a big clock behind a mountain, cut out
+along the outline in `peak=`), `style=float|card`, `shift` (move the picture right), `zoom`, `shade`
 (darkness of the gradient), `colors=auto|<theme>|#rrggbb`. `auto` takes three
 frames of a video and matugen's "fidelity" scheme (close to the real colours).
 
@@ -44,6 +45,7 @@ are hidden there). Close the window to end (or go to the next file).
 |---|---|
 | type, Enter | log in |
 | ← / → , mouse wheel, or click a name | other user: a strip of names, the chosen one in the middle, the others fading with distance |
+| ↑ / ↓, or click its name | other desktop (Hyprland, Plasma); starts on the one used last |
 | click the layout | US ↔ PL |
 
 ## Security notes
