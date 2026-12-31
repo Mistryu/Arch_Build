@@ -139,6 +139,8 @@ LINKS=(
     # off until "Connect when I log in" in the VPN panel. In .local/share: systemctl
     # disable deletes a unit linked in .config/systemd/user
     "modules/vpn/vpn-connect.service|$HOME/.local/share/systemd/user/vpn-connect.service"
+    # Windscribe's autostart waits for the bar's tray (its window stays hidden)
+    "modules/vpn/windscribe-wait-for-tray.conf|$HOME/.local/share/systemd/user/app-windscribe@autostart.service.d/wait-for-tray.conf"
     # updates: the update script and its timer (counts updates for the bar)
     "modules/updates/sysup|$HOME/.local/bin/sysup"
     # paru settings (folder: only paru.conf; its build cache is in ~/.cache)

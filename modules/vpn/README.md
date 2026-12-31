@@ -10,6 +10,7 @@ the shield is hidden.
 | `vpnctl` (`~/.local/bin/vpnctl`) | `status` (JSON for both bars), `ws ...` (`windscribe-cli`, one call at a time), `app` (its window, here and in front), `latency`, `login` |
 | `vpn-latency` | pings every location (only right without the VPN), result in `~/.local/state/vpn/latency.json` |
 | `vpn-connect.service` | runs `vpnctl login`: starts Windscribe, waits up to ten minutes for the internet, connects to the location used last |
+| `windscribe-wait-for-tray.conf` | at login Windscribe starts only once the bar's tray is there; without a tray it would leave its window open |
 | Size of the Windscribe window | `config/hypr/windows.lua` |
 
 **Windscribe:** the panel uses `windscribe-cli`, which talks to the Windscribe

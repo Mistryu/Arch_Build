@@ -13,6 +13,7 @@
 #   vpnctl measure          the same, but only when the VPN is off anyway
 #   vpnctl login            after logging in: start Windscribe and connect
 #                           (vpn-connect.service)
+#   vpnctl wait-tray        wait for the bar's tray (before Windscribe starts)
 #
 # Needs no root: windscribe-cli talks to the Windscribe app of this session,
 # tailscale to its service.
@@ -129,8 +130,20 @@ status() {
 
 # After logging in. Wi-Fi may come up late (or only after choosing a network),
 # so it keeps trying for ten minutes; then it leaves connecting to you.
+# At its start Windscribe looks for a tray once. Without one it ignores "Close
+# to Tray" and leaves its window open: so wait (20 s at most) for the bar's tray.
+wait_tray() {
+    for _ in {1..100}; do
+        [[ $(busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher \
+             org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered 2>/dev/null) == "b true" ]] && return 0
+        sleep 0.2
+    done
+    echo "vpnctl: no tray after 20 seconds"
+}
+
 login() {
     command -v windscribe-cli >/dev/null || return 0
+    wait_tray
     for _ in {1..10}; do running && break; sleep 1; done      # the app's own autostart
     start_app
     local out end=$((SECONDS + 600))
@@ -157,5 +170,6 @@ case ${1:-} in
     latency) latency ;;
     measure) timeout 25 "$here/vpn-latency" ;;
     login)  login ;;
-    *)      sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    wait-tray) wait_tray ;;
+    *)      sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac
