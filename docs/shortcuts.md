@@ -325,8 +325,7 @@ key down (while folded this needs a system setting: modules/touch/README.md).
 | in the frame: arrows or h j k l | Move it (+Shift: one pixel at a time; +Alt: resize it) |
 | SHIFT+F12 or SHIFT+PRINT | Whole screen (copied) |
 | CTRL+F12 or CTRL+PRINT | Click a window (copied) |
-| SUPER+SHIFT+O | Drag an area: read its text (OCR) and copy it |
-| SUPER+F12 or SUPER+PRINT | The same |
+| SUPER+F12 or SUPER+PRINT | Drag an area: read its text (OCR) and copy it |
 | SUPER+CTRL+SHIFT+S | What HP's F12 key sends with CTRL held; nothing when typed by hand |
 | in satty: Enter / Ctrl+S / Esc | Copy / save / cancel |
 | in satty: o, then click | Add a picture (its window stays in front until you choose, or cancel with Esc) |

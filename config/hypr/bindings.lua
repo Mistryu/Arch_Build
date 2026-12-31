@@ -298,7 +298,6 @@ bind("SUPER + CTRL + ALT + comma", "Do not disturb on / off",                hl.
 -- (F12 no longer reaches apps; the browser's developer tools also open with
 -- CTRL+SHIFT+I.)
 local shot, picker = "$HOME/.local/bin/screenshot ", "pkill hyprpicker || hyprpicker -a"
-bind("SUPER + SHIFT + O", "Read text from an area (OCR, copy)", hl.dsp.exec_cmd(shot .. "ocr"))
 -- The keys are Omarchy's, with colour picker and OCR swapped; F12 stands in for Print on laptops without one.
 for _, key in ipairs({ "PRINT", "F12" }) do
     bind(key, "Screenshot: area", hl.dsp.exec_cmd(shot .. "region"))
