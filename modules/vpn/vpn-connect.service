@@ -1,0 +1,17 @@
+# Connect the VPN when the desktop starts (modules/vpn). Switched on and off
+# with "Connect when I log in" in the VPN panel (SUPER+SHIFT+V).
+[Unit]
+Description=Connect Windscribe at login
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=/usr/bin/windscribe-cli
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%h/.local/bin/vpnctl login
+# It waits up to ten minutes for the internet.
+TimeoutStartSec=12min
+
+[Install]
+WantedBy=graphical-session.target

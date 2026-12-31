@@ -21,6 +21,7 @@ import qs.apps.PowerMenu
 import qs.apps.Clipboard
 import qs.apps.Calculator
 import qs.apps.Devices
+import qs.apps.Vpn
 import qs.apps.Notifications
 
 ShellRoot {
@@ -41,10 +42,11 @@ ShellRoot {
     System { id: systemApp }   // CPU, memory, network, battery, storage (their bar items, SUPER+CTRL+M)
     Touch {}          // touch mode's dock and swipes (SUPER+CTRL+T, modules/touch)
     Devices {}        // USB sticks, disks, SD cards, phones: open, eject, unlock (SUPER+CTRL+D)
+    Vpn { id: vpnApp }         // Windscribe and Tailscale (the bar's shield, SUPER+SHIFT+V, modules/vpn)
     Overview {}       // every workspace with its windows (SUPER+E)
     Osd {}            // popup at the right edge: volume, mic, output, brightness (modules/media-keys)
     // The bar, when chosen instead of Waybar (`settingsctl bar quickshell`);
     // otherwise it does nothing. Hovering its weather, clock, network, CPU,
-    // RAM or battery shows these three apps' cards.
-    Bar { weather: weatherApp; calendar: calendarApp; system: systemApp }
+    // RAM or battery shows these apps' cards.
+    Bar { weather: weatherApp; calendar: calendarApp; system: systemApp; vpn: vpnApp }
 }

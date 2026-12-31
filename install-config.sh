@@ -134,6 +134,11 @@ LINKS=(
     # devices: notice USB sticks, disks, phones and offer what to do; its service
     "modules/devices/devicectl|$HOME/.local/bin/devicectl"
     "modules/devices/device-watch.service|$HOME/.config/systemd/user/device-watch.service"
+    # vpn: the bar's shield, and Windscribe at login (does nothing without it)
+    "modules/vpn/vpnctl|$HOME/.local/bin/vpnctl"
+    # off until "Connect when I log in" in the VPN panel. In .local/share: systemctl
+    # disable deletes a unit linked in .config/systemd/user
+    "modules/vpn/vpn-connect.service|$HOME/.local/share/systemd/user/vpn-connect.service"
     # updates: the update script and its timer (counts updates for the bar)
     "modules/updates/sysup|$HOME/.local/bin/sysup"
     # paru settings (folder: only paru.conf; its build cache is in ~/.cache)

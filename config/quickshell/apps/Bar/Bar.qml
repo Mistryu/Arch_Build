@@ -45,6 +45,7 @@ Scope {
     property var weather: null
     property var calendar: null
     property var system: null
+    property var vpn: null
 
     readonly property string home: Quickshell.env("HOME")
     readonly property string bin: home + "/.local/bin/"
@@ -104,20 +105,20 @@ Scope {
 
     // A card of another app is open normally (with keys): no hover cards then,
     // they would cover it.
-    readonly property bool anyPinned: [weather, calendar, system].some(a => a && a.open && !a.peek.active)
+    readonly property bool anyPinned: [weather, calendar, system, vpn].some(a => a && a.open && !a.peek.active)
 
     IpcHandler {
         target: "bar"
         function toggle(): void { if (root.chosen) root.hidden = !root.hidden }
         function reload(): void { cfgFile.reload() }        // settingsctl: bar.json changed
         function owns(): bool { return root.owns }
-        // stay-awake | night-light | mode | updates | camera | weather | all
+        // stay-awake | night-light | mode | updates | camera | vpn | weather | all
         function refresh(item: string): void { root.refresh(item) }
-        // For checking without a mouse: open weather | calendar | system as a
+        // For checking without a mouse: open weather | calendar | system | vpn as a
         // peek, as hovering would (on the first screen); "none" closes it.
         function peek(app: string): void {
-            for (const a of [root.weather, root.calendar, root.system]) if (a) a.peekClose(root)
-            const a = { weather: root.weather, calendar: root.calendar, system: root.system }[app]
+            for (const a of [root.weather, root.calendar, root.system, root.vpn]) if (a) a.peekClose(root)
+            const a = { weather: root.weather, calendar: root.calendar, system: root.system, vpn: root.vpn }[app]
             if (a && !root.anyPinned) a.peekOpen(Quickshell.screens[0], root)
         }
         function status(): string {
@@ -133,6 +134,7 @@ Scope {
         if (all || item === "mode") mode.refresh()
         if (all || item === "updates") updates.refresh()
         if (all || item === "camera") camera.refresh()
+        if (all || item === "vpn") vpnState.refresh()
         if ((all || item === "weather") && weather) weather.refresh()
     }
 
@@ -152,6 +154,8 @@ Scope {
     readonly property ScriptStatus nightLight: ScriptStatus { command: [root.bin + "night-light", "status"]; interval: 60; running: root.shown }
     readonly property ScriptStatus updates: ScriptStatus { command: [root.bin + "sysup", "status"]; interval: 600; running: root.shown }
     readonly property ScriptStatus camera: ScriptStatus { command: [root.bin + "privacy", "camera"]; interval: 5; running: root.shown }
+    readonly property ScriptStatus vpnState: ScriptStatus { command: [root.bin + "vpnctl", "status"]; interval: 10; running: root.shown }
+    Connections { target: root.vpn; function onChanged() { vpnState.refresh() } }      // the card saw a change first
     readonly property ScriptStatus mode: ScriptStatus { command: [root.bin + "modectl", "status"]; interval: 60; running: root.shown }
 
     // ---- Notifications: Quickshell's own (apps/Notifications), or while swaync
@@ -307,10 +311,11 @@ Scope {
             mic: source ? (mutedOf(source) ? "muted " : "") + volumeOf(source) + "% " + nodeName(source) : "none",
             bluetooth: bt ? (bt.enabled ? "on" : "off") + " " + btConnected.map(d => d.name).join(", ") : "no adapter",
             network: netIcon + " " + (wiredDev ? wiredDev.name : wifiNet ? wifiNet.name : "disconnected"),
+            vpn: vpnState.text + " " + vpnState.cls,
             cpu: cpuUsage + "%", memory: memPercent + "% " + memTip,
             mode: mode.text + " " + mode.cls,
             battery: hasBattery ? batteryText + " " + batteryTip : "none",
-            hoverCardOpen: [weather, calendar, system].filter(a => a && a.open).map(a => a.peek.active ? "peek" : "pinned")
+            hoverCardOpen: [weather, calendar, system, vpn].filter(a => a && a.open).map(a => a.peek.active ? "peek" : "pinned")
         }
     }
 }

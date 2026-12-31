@@ -24,6 +24,7 @@ stay on the proven tools or fall back to them: Waybar, rofi, swaync, hyprlock.
 | Volume / brightness popup (`apps/Osd/`) | the volume, mute, microphone, brightness and keyboard light keys (`media`, which calls `qs ipc call -- osd show ...`) | a notification with a bar, as before (modules/media-keys) |
 | Power menu (`apps/PowerMenu/`) | SUPER+ESCAPE, the quick panel's power button (`power-menu`, which calls `qs ipc call powermenu toggle`) | the same menu in rofi (`modules/power-menu/power-menu`) |
 | Devices (`apps/Devices/`) | SUPER+CTRL+D (`devicectl menu`, which calls `qs ipc call devices toggle`) | the same choices in rofi, same key; `devicectl` in a terminal (modules/devices) |
+| VPN: Windscribe and Tailscale (`apps/Vpn/`) | the shield in the bar, SUPER+SHIFT+V, "VPN" in the launcher (`qs ipc call vpn toggle`) | the Windscribe app; `windscribe-cli` and `tailscale` in a terminal (modules/vpn) |
 | Notifications (`apps/Notifications/`): popups and centre, once chosen with `settingsctl notifications quickshell` | by themselves; centre: SUPER+CTRL+comma, the bar's bell (`notifyctl toggle`) | swaync: starts by itself whenever a notification comes and Quickshell is not there (see "Notifications") |
 | Bar (`apps/Bar/`), the default | always, unless `settingsctl bar waybar` was chosen (or Settings > Appearance > Bar program) | Waybar: starts by itself whenever the Quickshell bar is not there (see "Bar") |
 
@@ -70,8 +71,8 @@ SUPER+SHIFT+SPACE hides / shows whichever bar runs. Change an item or a
 click in both files (`config.jsonc` and `apps/Bar/BarWindow.qml`).
 
 **Hover:** resting the mouse on the **clock**, the **weather**, **network**,
-**CPU**, **RAM** or **battery** shows its card (media / calendar, forecast, system
-panel) as a *peek*:
+**VPN**, **CPU**, **RAM** or **battery** shows its card (media / calendar, forecast,
+VPN, system panel) as a *peek*:
 it takes no keys (typing goes on in your window), only the card itself takes
 clicks, and it closes when the mouse has left the item and the card. A click
 on the item pins it (the normal card, with its keys). While a card is pinned
@@ -132,7 +133,7 @@ would compete).
 
 IPC `bar`: `toggle` (hide / show), `reload` (re-read `bar.json`; settingsctl
 calls it), `owns` (`true` while this bar is the bar), `refresh <item>`,
-`status` (what every item shows, as JSON), `peek weather|calendar|system|none`
+`status` (what every item shows, as JSON), `peek weather|calendar|system|vpn|none`
 (a hover card without a mouse, for checking).
 
 Not the same as Waybar (yet): Waybar's own tooltips for the tray icons are

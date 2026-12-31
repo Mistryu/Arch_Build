@@ -20,7 +20,7 @@
   "modules-center": ["clock", "custom/weather", "custom/notifications", "custom/stay-awake",
                      "custom/night-light", "privacy", "custom/camera"],
   "modules-right":  ["custom/updates", "group/tray-drawer", "hyprland/language", "wireplumber", "wireplumber#mic",
-                     "bluetooth", "network", "cpu", "memory", "custom/mode", "battery", "custom/quickpanel"],
+                     "bluetooth", "network", "custom/vpn", "cpu", "memory", "custom/mode", "battery", "custom/quickpanel"],
 
   // --- Left ------------------------------------------------------------------
   "custom/launcher": {
@@ -230,6 +230,14 @@
   // Normal / Performance mode (modules/mode): click switches (also
   // SUPER+CTRL+P). Performance = no animations / blur / shadows, power
   // profile "performance". modectl refreshes it with signal 11 (RTMIN+11).
+  "custom/vpn": {
+    "exec": "~/.local/bin/vpnctl status",                 // empty = hidden: neither Windscribe nor Tailscale
+    "return-type": "json",
+    "interval": 10,
+    "on-click": "qs ipc call vpn toggle || uwsm app -- /opt/windscribe/Windscribe",
+    "on-click-right": "uwsm app -- /opt/windscribe/Windscribe"
+  },
+
   "custom/mode": {
     "exec": "~/.local/bin/modectl status",
     "return-type": "json",

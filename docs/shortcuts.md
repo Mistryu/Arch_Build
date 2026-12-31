@@ -90,6 +90,7 @@ New windows open to the right / below (`force_split = 2`).
 | SUPER+SHIFT+SPACE | Hide / show the bar (Waybar or the Quickshell bar) |
 | SUPER+CTRL+V | Clipboard history; again: close |
 | SUPER+CTRL+D | Devices: open, read only, unlock or eject a USB stick, disk, SD card; files of a phone (see Devices); again: close |
+| SUPER+SHIFT+V | VPN: Windscribe and Tailscale (also: click the shield in the bar) |
 | SUPER+M | Media: what plays (Spotify, browser, mpv ...), Spotify's playlists, queue, devices (also: click the clock) |
 | SUPER+CTRL+M | System panel: CPU, memory, network, Bluetooth, battery, storage (opens the page shown last) |
 | SUPER+CTRL+T | Touch mode on / off (see Touch mode) |
@@ -190,6 +191,20 @@ New windows open to the right / below (`force_split = 2`).
 | / | Spotify: search the playlists (Enter plays, ↓ ↑ choose, Esc back to the keys) |
 | u, c | Spotify: read again (also the open playlist), connect |
 | Tab | The other tab (Media / Calendar) |
+| Esc / q / click outside | Close |
+
+### VPN (SUPER+SHIFT+V, inside the panel)
+| Key | Action |
+|---|---|
+| h / l (← →, Tab), 1 / 2 | Windscribe / Tailscale |
+| j / k (↓ ↑), g / G | Choose a location or a device, first / last |
+| Enter | Windscribe: connect to the location; Tailscale: copy the device's address |
+| / | Windscribe: search the locations (Enter connects, ↓ ↑ choose, Esc back to the keys) |
+| c / d | Connect (Windscribe: the location used last) / disconnect |
+| f | Windscribe: firewall on / off |
+| p | Windscribe: next protocol, for the next connection |
+| s | Windscribe: connect when I log in, on / off |
+| a | The Windscribe app (all other settings) |
 | Esc / q / click outside | Close |
 
 ### System panel (SUPER+CTRL+M, inside the panel)
@@ -351,6 +366,7 @@ has the same items and clicks; its hover differences are the last rows.
 | Speaker / mic | Settings > Sound (mic: at the microphone row); without Quickshell: pavucontrol | Mute |
 | Bluetooth | System panel, Bluetooth page; without Quickshell: blueman | Right: blueman |
 | Network | System panel, network page (speed test: s, Wi-Fi networks: e); without Quickshell: connection editor | Right: Wi-Fi networks |
+| Shield (green = connected, orange = firewall on without VPN: no internet) | VPN panel | Right: Windscribe app |
 | CPU / RAM | System panel, CPU or memory page (its keys: see above); without Quickshell: btop | Right: btop |
 | Sliders (far right) | Quick panel (SUPER+A) | |
 | Eye (stay awake) | Stay awake on / off (`stay-awake`) | |

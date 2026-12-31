@@ -139,6 +139,7 @@ items=(
     "Media (what plays, Spotify)|󰎆|qs ipc call media open"
     "Theme menu|󰏘|qs ipc call themes toggle"
     "Wallpaper picker|󰸉|$bin/wallpaper"
+    "VPN (Windscribe, Tailscale)|󰦝|qs ipc call vpn open"
     "Quick panel|󰕾|qs ipc call quickpanel toggle"
     "Cheat sheet (shortcuts)|󰌌|qs ipc call cheatsheet toggle"
     "Night light on / off|󰖔|$bin/night-light toggle"

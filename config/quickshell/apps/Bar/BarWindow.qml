@@ -183,6 +183,14 @@ PanelWindow {
                 onLeftClicked: win.bar.run("qs ipc call system toggle network || uwsm app -- nm-connection-editor")
                 onRightClicked: win.bar.run("qs ipc call system networks || uwsm app -- nm-connection-editor")
             }
+            Chip {                                // custom/vpn: hidden without Windscribe and Tailscale; hover = VPN card
+                readonly property string cls: win.bar.vpnState.cls
+                text: win.bar.vpnState.text
+                color: cls === "connected" ? Theme.green : cls === "blocked" ? Theme.orange : cls === "busy" ? Theme.yellow : Theme.muted
+                peekApp: win.bar.vpn; screen: win.screen; peekBlocked: win.bar.anyPinned
+                onLeftClicked: win.bar.run("qs ipc call vpn toggle || uwsm app -- /opt/windscribe/Windscribe")
+                onRightClicked: win.bar.run("uwsm app -- /opt/windscribe/Windscribe")
+            }
             Chip {                                // cpu: hover = system panel
                 text: "\uf4bc " + win.bar.cpuUsage + "%"
                 peekApp: win.bar.system; peekPage: "cpu"; screen: win.screen; peekBlocked: win.bar.anyPinned

@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# vpnctl: the VPN panel's and the bar's way to Windscribe and Tailscale.
+# Part of modules/vpn (README.md).
+#
+#   vpnctl status           JSON for the bars (Quickshell and Waybar): the shield
+#   vpnctl ws <arguments>   windscribe-cli, one call at a time. Only `connect`
+#                           starts the app when it is not running; anything
+#                           else then ends with code 3
+#   vpnctl login            after logging in: start Windscribe and connect
+#                           (vpn-connect.service)
+#
+# Needs no root: windscribe-cli talks to the Windscribe app of this session,
+# tailscale to its service.
+set -uo pipefail
+
+lock="${XDG_RUNTIME_DIR:?}/vpn-cli.lock"
+app=/opt/windscribe/Windscribe
+
+running() { pgrep -u "$UID" -x Windscribe >/dev/null; }
+start_app() { running || uwsm app -- "$app" --autostart >/dev/null 2>&1 & }
+
+# windscribe-cli refuses to run twice at once: the calls wait in line.
+ws() { flock -w 20 "$lock" timeout "${T:-20}" windscribe-cli "$@"; }
+
+# One "Label: value" line of `windscribe-cli status`.
+field() { sed -n "s/^$1: *//p" <<<"$2" | head -n1; }
+
+windscribe() {
+    command -v windscribe-cli >/dev/null || { echo "Windscribe is not installed"; exit 4; }
+    if ! running; then
+        [[ ${1:-} == connect ]] || { echo "Windscribe is not running"; exit 3; }
+        start_app
+        for _ in {1..20}; do running && break; sleep 0.5; done
+    fi
+    ws "$@"
+}
+
+status() {
+    local out conn fw text="" class="" tip="" line ts
+    if command -v windscribe-cli >/dev/null; then
+        class=off; conn="not running"; fw=""
+        if running; then
+            out=$(T=8 ws status 2>/dev/null) || out=""
+            conn=$(field Connection "$out"); fw=$(field Firewall "$out")
+            [[ -n $conn ]] || conn=$(field Login "$out")
+        fi
+        case $conn in
+            "Connected to"*) class=connected ;;
+            "Connecting"*|"Disconnecting"*) class=busy ;;
+            # Firewall on without a VPN: nothing gets through.
+            *) [[ $fw == On || $fw == "Always On" ]] && class=blocked ;;
+        esac
+        tip="Windscribe: ${conn:-no answer}"
+        [[ -n $fw ]] && tip+=$'\n'"Firewall: $fw"
+    fi
+    if command -v tailscale >/dev/null; then
+        ts=$(timeout 5 tailscale status --json 2>/dev/null | jq -r '.BackendState // empty' 2>/dev/null)
+        [[ $ts == Running && ${class:-off} == off ]] && class=connected
+        line="Tailscale: $([[ $ts == Running ]] && echo connected || echo off)"
+        tip+="${tip:+$'\n'}$line"
+        class=${class:-off}
+    fi
+    [[ -n $class ]] || return 0                 # neither is installed: no item in the bar
+    case $class in
+        connected) text="󰦝" ;;
+        blocked)   text="󰻌" ;;
+        *)         text="󰦞" ;;
+    esac
+    jq -cn --arg t "$text" --arg c "$class" --arg tip "$tip" '{text: $t, class: $c, alt: $c, tooltip: $tip}'
+}
+
+# After logging in. Wi-Fi may come up late (or only after choosing a network),
+# so it keeps trying for ten minutes; then it leaves connecting to you.
+login() {
+    command -v windscribe-cli >/dev/null || return 0
+    for _ in {1..10}; do running && break; sleep 1; done      # the app's own autostart
+    start_app
+    local out end=$((SECONDS + 600))
+    while (( SECONDS < end )); do
+        out=$(T=8 ws status 2>/dev/null) || out=""
+        if [[ $(field Login "$out") == "Logged in" ]]; then
+            case $(field Connection "$out") in
+                Connect*) return 0 ;;                          # already (the app's own auto-connect)
+                *) [[ $(field Internet "$out") == Available ]] && { ws connect -n; return; } ;;
+            esac
+        fi
+        sleep 3
+    done
+    echo "vpnctl: no internet or not logged in to Windscribe for 10 minutes: not connected"
+}
+
+case ${1:-} in
+    status) status ;;
+    ws)     shift; windscribe "$@" ;;
+    login)  login ;;
+    *)      sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

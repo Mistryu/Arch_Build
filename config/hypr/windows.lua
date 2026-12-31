@@ -81,6 +81,21 @@ hl.window_rule({
     stay_focused = true,
 })
 
+hl.window_rule({
+    -- Windscribe draws a small card (350 x 270) at the top left of whatever size
+    -- it gets, and it got the whole screen. The height leaves room for its lists;
+    -- that part is transparent, so no border, blur or shadow around it.
+    name  = "float-windscribe",
+    match = { class = "^Windscribe$" },
+
+    float       = true,
+    center      = true,
+    size        = "350 640",
+    border_size = 0,
+    no_blur     = true,
+    no_shadow   = true,
+})
+
 -- ---------------------------------------------------------------------------
 --  Notifications under fullscreen (part of modules/notifications)
 -- ---------------------------------------------------------------------------

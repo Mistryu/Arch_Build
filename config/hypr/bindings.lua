@@ -245,6 +245,9 @@ bind("SUPER + ESCAPE", "Power menu", hl.dsp.exec_cmd("$HOME/.local/bin/power-men
 -- only, unlock, eject. New ones also announce themselves with a notification.
 bind("SUPER + CTRL + D", "Devices (open / eject USB sticks, phones)", hl.dsp.exec_cmd("$HOME/.local/bin/devicectl menu"))
 
+-- VPN (modules/vpn): Windscribe and Tailscale.
+bind("SUPER + SHIFT + V", "VPN (Windscribe, Tailscale)", hl.dsp.exec_cmd("qs ipc call vpn toggle"))
+
 -- Lock now (modules/lock): goes through hypridle's lock_cmd, no grace period.
 -- lock-screen: through hypridle, or hyprlock directly if hypridle isn't running.
 bind("SUPER + CTRL + L", "Lock screen", hl.dsp.exec_cmd("$HOME/.local/bin/lock-screen"))
