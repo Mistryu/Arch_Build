@@ -24,6 +24,7 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/sysup"
 STATUS="$CACHE/status.json"
 NEWS_URL="https://archlinux.org/feeds/news/"
 PARU_CONF="$REPO/modules/updates/paru/paru.conf"
+ISSUES_URL="https://security.archlinux.org/issues/all.json"
 SIGNAL=10           # Waybar's custom/updates refreshes on RTMIN+10
 
 # Packages that need care (docs/update-notes.md, "Rules for updating").
@@ -97,6 +98,52 @@ aur_too_fresh() {        # stdin: "name old -> new"
 }
 flatpak_updates() { have flatpak && flatpak remote-ls --updates --columns=application 2>/dev/null; }
 security_fixes()  { have arch-audit && arch-audit -u 2>/dev/null; }  # fixed by an update
+
+# Known issues for which Arch's security list names no fixed version. The list is
+# kept by volunteers, and many entries stay open long after the fix. So compare:
+#   old    the program here is newer than the one reported: probably fixed
+#   open   still the reported version: take it seriously
+# Only the program's own version counts, not Arch's package number behind the
+# "-": a rebuild (1.7.0-2 -> 1.7.0-3) usually changes nothing in the program.
+# Prints "old|open<TAB>severity<TAB>package<TAB>kind of issue<TAB>fixed version<TAB>entry".
+open_issues() {
+    local list name version severity package affected fixed kind entry here state
+    list=$(curl -sf --max-time 20 "$ISSUES_URL") || return 1
+    local -A installed=()
+    while read -r name version; do installed[$name]=$version; done < <(pacman -Q)
+
+    while IFS=$'\t' read -r severity package affected fixed kind entry; do
+        here=${installed[$package]:-}
+        [[ -n $here ]] || continue                                      # not installed
+        if [[ $fixed != none ]]; then
+            (( $(vercmp "$here" "$fixed") >= 0 )) && continue           # surely fixed
+            state=open
+        elif (( $(vercmp "${here%-*}" "${affected%-*}") > 0 )); then
+            state=old
+        else
+            state=open
+        fi
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$state" "$severity" "$package" "$kind" "$fixed" "$entry"
+    done < <(jq -r '.[] | select(.status != "Fixed" and .status != "Not affected")
+                    | . as $issue | .packages[]
+                    | [$issue.severity, ., $issue.affected, $issue.fixed // "none", $issue.type, $issue.name]
+                    | @tsv' <<<"$list")
+}
+
+show_open_issues() {
+    local issues old state severity package kind fixed entry colour note
+    issues=$(open_issues) || { warn "could not load Arch's list of open security issues"; return; }
+    while IFS=$'\t' read -r state severity package kind fixed entry; do
+        [[ $state == open ]] || continue
+        colour=$yellow; [[ $severity == High || $severity == Critical ]] && colour=$red
+        note="no fix released yet"; [[ $fixed != none ]] && note="fixed in $fixed, not installed yet"
+        printf '%s  ! %s: %s (%s), %s%s\n      %shttps://security.archlinux.org/%s%s\n' \
+            "$colour" "$package" "$kind" "$severity" "$note" "$off" "$dim" "$entry" "$off"
+    done <<<"$issues"
+    grep -q '^open' <<<"$issues" || ok "no open issue is known for the versions you have"
+    old=$(grep '^old' <<<"$issues" | cut -f3 | sort -u | grep -c .)
+    (( old == 0 )) || printf '    %sold entries, probably fixed (your versions are newer): %s packages; full list: arch-audit%s\n' "$dim" "$old" "$off"
+}
 
 # ---- check / status (bar) -----------------------------------------------------------
 # Tell the bar to show the new count: Waybar by its signal, the Quickshell bar
@@ -176,15 +223,7 @@ cmd_update() {
         else
             ok "this update fixes no known vulnerability (none is waiting for it)"
         fi
-        # Known issues without a fixed version yet: nothing to install, but worth knowing.
-        local open high
-        open=$(arch-audit 2>/dev/null | grep -vF -f <(arch-audit -uq 2>/dev/null; echo '^$'))
-        if [[ -n $open ]]; then
-            high=$(grep -E 'High|Critical' <<<"$open")
-            warn "$(grep -c . <<<"$open") installed packages have known issues with NO fix released yet (arch-audit)"
-            [[ -n $high ]] && printf '%s%s%s\n' "$red" "$high" "$off" | sed 's/^/    /'
-            printf '    %sfull list: arch-audit; details: https://security.archlinux.org%s\n' "$dim" "$off"
-        fi
+        show_open_issues
     else
         warn "arch-audit is not installed"
     fi

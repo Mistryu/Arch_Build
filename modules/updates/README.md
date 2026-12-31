@@ -17,7 +17,10 @@ Rules it follows: `docs/update-notes.md`.
 ## `sysup`: what one run does
 1. **Arch news** since the last update. Manual steps are announced there; it stops so you can read them.
 2. **What will change** (repos, AUR, Flatpak), with a warning for packages that need care (Hyprland: read the release notes; kernel: reboot; hyprlock: test the lock...).
-3. **Security**: `arch-audit -u`, the known vulnerabilities this update fixes.
+3. **Security**: `arch-audit -u`, the known vulnerabilities this update fixes. Then
+   issues without a released fix, from Arch's own list. That list is often not
+   updated after a fix, so an entry only warns when you still have the reported
+   version; for a newer one there is just a count ("probably fixed").
 4. **Update**: `sudo pacman -Syu` → **snap-pac** makes a snapper snapshot before and after; then `paru -Sua` (`aur-check` reads the packages) and `flatpak update`.
 5. **Neovim**: `Lazy! sync` (plugins) and Mason (language tools). If `config/nvim/lazy-lock.json` changed: review and commit it.
 6. **Checks**: `.pacnew` files, `hyprctl configerrors`, failed services, Quickshell running, orphans, cache trimmed to 3 versions (like paccache.timer), "reboot" if the kernel changed.
