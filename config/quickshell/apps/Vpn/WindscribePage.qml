@@ -20,17 +20,29 @@ Column {
     property int index: 0
     onQueryChanged: { index = 0; list.positionViewAtBeginning() }
     function here(p) { return !!p && !p.best && !!vpn.place && p.nick === vpn.place.nick && p.city === vpn.place.city }
-    // The connected one first, then the best, the starred ones, the rest.
+    function ms(p) { return p ? (vpn.latency.ms ?? {})[(p.best ? bestCity : p.city) + " - " + p.nick] ?? 0 : 0 }
+    readonly property string bestCity: { const b = vpn.places.find(p => p.best); const s = b ? vpn.places.find(p => !p.best && p.nick === b.nick) : null; return s ? s.city : "" }
+    readonly property string measured: vpn.latency.at ? Qt.formatDateTime(new Date(vpn.latency.at * 1000), "d MMM HH:mm") : ""
+    property bool asking: false                   // before measuring: it interrupts the VPN
+    function measure() {
+        if (vpn.acting) return
+        if (state === "off" && firewall === "Off") vpn.act([vpn.ctl, "latency"])
+        else { if (vpn.peek.active) vpn.show("windscribe"); asking = true }
+    }
+    function yes() { asking = false; vpn.act([vpn.ctl, "latency"]) }
+
+    // The connected one first, then the best, the starred ones, the rest; the
+    // nearest first, once measured.
     readonly property var shown: {
         const words = query.toLowerCase().split(/\s+/).filter(w => w)
         const rank = p => here(p) ? 0 : p.best ? 1 : p.fav ? 2 : 3
         return vpn.places.filter(p => { const t = (p.city + " " + p.nick + " " + p.region).toLowerCase(); return words.every(w => t.includes(w)) })
-            .map((p, i) => [rank(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(e => e[2])
+            .map((p, i) => [rank(p), ms(p) || 9999, i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(e => e[3])
     }
 
-    readonly property string keys: search.activeFocus ? "Enter connect   ↓ ↑ choose   Esc back to the keys"
+    readonly property string keys: asking ? "y yes   n no" : search.activeFocus ? "Enter connect   ↓ ↑ choose   Esc back to the keys"
         : !ready ? "h l page   a Windscribe app"
-        : "/ search  Enter connect  " + (state === "off" ? "c on" : "d off") + "  f firewall  p protocol  a app"
+        : "/ search  Enter connect  " + (state === "off" ? "c on" : "d off") + "  f firewall  p protocol  t ping"
 
     function choose(p) {
         if (!p || p.off) return
@@ -46,7 +58,7 @@ Column {
     function nextProtocol() { vpn.protocol = protocols[(protocols.indexOf(vpn.protocol) + 1) % protocols.length] }
     function mainButton() {
         if (vpn.wsProblem === "stopped") vpn.windscribe(["connect", "-n"])
-        else if (!ready) vpn.launch(["/opt/windscribe/Windscribe"])
+        else if (!ready) vpn.app()
         else if (state === "off") vpn.connectTo(null)
         else vpn.windscribe(["disconnect", "-n"])
     }
@@ -56,9 +68,12 @@ Column {
     }
     // True when the key was used here.
     function handle(key) {
-        switch (key) {
-        case "a": vpn.launch(["/opt/windscribe/Windscribe"]); return true
+        if (asking) {
+            if (key === "y" || key === "enter") yes()
+            else if (key === "n" || key === "esc") asking = false
+            return true
         }
+        if (key === "a") { vpn.app(); return true }
         if (!ready) { if (key === "enter" && head.button !== "") { mainButton(); return true } return false }
         switch (key) {
         case "j": select(index + 1); break
@@ -72,6 +87,7 @@ Column {
         case "f": flipFirewall(); break
         case "p": nextProtocol(); break
         case "s": vpn.flipLogin(); break
+        case "t": measure(); break
         default: return false
         }
         return true
@@ -205,10 +221,21 @@ Column {
                 }
                 Text {
                     id: region
-                    anchors { right: act.visible ? act.left : parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    anchors { right: act.visible ? act.left : far.left; rightMargin: act.visible ? 10 : 6; verticalCenter: parent.verticalCenter }
                     text: !row.p ? "" : row.p.off ? "closed" : row.here ? page.state === "busy" ? "connecting…" : "connected" : row.p.region
                     textFormat: Text.PlainText
                     color: row.here ? Theme.green : Theme.muted
+                    font.family: Theme.font; font.pixelSize: 11
+                }
+                Text {
+                    id: far
+                    readonly property int ms: page.ms(row.p)
+                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    visible: !act.visible
+                    width: page.measured !== "" ? 52 : 0
+                    horizontalAlignment: Text.AlignRight
+                    text: ms ? ms + " ms" : ""
+                    color: ms < 50 ? Theme.green : ms < 120 ? Theme.yellow : Theme.darkForeground
                     font.family: Theme.font; font.pixelSize: 11
                 }
                 HoverHandler { id: rowHover }
@@ -232,16 +259,37 @@ Column {
         }
         ScrollFade { target: list; color: Theme.background }
     }
+    Row {
+        visible: page.asking
+        spacing: 8
+        Text {
+            width: page.width - 130
+            anchors.verticalCenter: parent.verticalCenter
+            wrapMode: Text.Wrap
+            text: "VPN off for about 15 seconds to measure? Websites see your real address meanwhile."
+            color: Theme.yellow
+            font.family: Theme.font; font.pixelSize: 12
+        }
+        ListButton { text: "Yes"; onUsed: page.yes() }
+        ListButton { text: "No"; onUsed: page.asking = false }
+    }
     Item {
-        visible: page.ready
+        visible: page.ready && !page.asking
         width: parent.width; height: 28
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "Data used: " + (page.info["Data usage"] ?? "").replace(" / Unlimited", "")
-                  + (page.info.Update ? "   ·   update " + page.info.Update : "")
+            text: page.vpn.measuring ? "Measuring all locations…"
+                : page.info.Update ? "Update " + page.info.Update
+                : page.measured !== "" ? "Latency of " + page.measured
+                : "Data used: " + (page.info["Data usage"] ?? "").replace(" / Unlimited", "")
             color: Theme.muted
             font.family: Theme.font; font.pixelSize: 11
         }
-        ListButton { anchors.right: parent.right; text: "More settings"; onUsed: page.vpn.launch(["/opt/windscribe/Windscribe"]) }
+        Row {
+            anchors.right: parent.right
+            spacing: 8
+            ListButton { text: "Latency"; visible: !page.vpn.measuring; onUsed: page.measure() }
+            ListButton { text: "More settings"; onUsed: page.vpn.app() }
+        }
     }
 }

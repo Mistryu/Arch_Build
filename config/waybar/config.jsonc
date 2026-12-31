@@ -234,8 +234,8 @@
     "exec": "~/.local/bin/vpnctl status",                 // empty = hidden: neither Windscribe nor Tailscale
     "return-type": "json",
     "interval": 10,
-    "on-click": "qs ipc call vpn toggle || uwsm app -- /opt/windscribe/Windscribe",
-    "on-click-right": "uwsm app -- /opt/windscribe/Windscribe"
+    "on-click": "qs ipc call vpn toggle || ~/.local/bin/vpnctl app",
+    "on-click-right": "~/.local/bin/vpnctl app"
   },
 
   "custom/mode": {

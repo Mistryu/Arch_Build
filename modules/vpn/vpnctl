@@ -6,6 +6,10 @@
 #   vpnctl ws <arguments>   windscribe-cli, one call at a time. Only `connect`
 #                           starts the app when it is not running; anything
 #                           else then ends with code 3
+#   vpnctl app              the Windscribe window, here and in front (it may be
+#                           on another workspace, minimised or in the tray)
+#   vpnctl latency          measure every location. That only works without the
+#                           VPN: disconnects for some seconds, then connects again
 #   vpnctl login            after logging in: start Windscribe and connect
 #                           (vpn-connect.service)
 #
@@ -13,6 +17,7 @@
 # tailscale to its service.
 set -uo pipefail
 
+here=$(dirname "$(readlink -f "$0")")           # vpn-latency is beside this script
 lock="${XDG_RUNTIME_DIR:?}/vpn-cli.lock"
 app=/opt/windscribe/Windscribe
 
@@ -21,6 +26,58 @@ start_app() { running || uwsm app -- "$app" --autostart >/dev/null 2>&1 & }
 
 # windscribe-cli refuses to run twice at once: the calls wait in line.
 ws() { flock -w 20 "$lock" timeout "${T:-20}" windscribe-cli "$@"; }
+
+window() { hyprctl clients -j 2>/dev/null | jq -r 'first(.[] | select(.class == "Windscribe") | .address) // empty'; }
+
+# Starting Windscribe again does not bring its window back (Wayland does not
+# let an app do that by itself): fetch it.
+app() {
+    [[ -x $app ]] || { echo "Windscribe is not installed"; exit 4; }
+    local w name ws_id
+    w=$(window)
+    if [[ -z $w ]]; then
+        if running; then                        # closed to the tray: click its tray icon
+            name=$(busctl --user list --no-legend 2>/dev/null | awk '$3 == "Windscribe" {print $1}' | while read -r n; do
+                busctl --user introspect "$n" /StatusNotifierItem >/dev/null 2>&1 && { echo "$n"; break; }; done)
+            [[ -n $name ]] && busctl --user call "$name" /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0 >/dev/null 2>&1
+        else
+            uwsm app -- "$app" >/dev/null 2>&1 &
+        fi
+        for _ in {1..30}; do w=$(window); [[ -n $w ]] && break; sleep 0.2; done
+    fi
+    [[ $w =~ ^0x[0-9a-f]+$ ]] || { echo "Windscribe did not open its window"; exit 1; }
+    ws_id=$(hyprctl activeworkspace -j | jq -r '.id')
+    (( ws_id > 0 )) && hyprctl dispatch "hl.dsp.window.move({ workspace = $ws_id, window = 'address:$w' })" >/dev/null
+    hyprctl dispatch "hl.dsp.focus({ window = 'address:$w' })" >/dev/null
+}
+
+latency() {
+    local out conn fw code place=""
+    running || { echo "Windscribe is not running"; exit 3; }
+    out=$(T=8 ws status 2>/dev/null) || { echo "Windscribe did not answer"; exit 1; }
+    conn=$(field Connection "$out"); fw=$(field Firewall "$out")
+    [[ $fw == "Always On" ]] && { echo "Not possible while the firewall is Always On"; exit 1; }
+    [[ $conn == *ing* && $conn != "Connected"* ]] && { echo "Wait until it is connected"; exit 1; }
+    # Whatever happens from here on: back to how it was.
+    back() {
+        trap - EXIT INT TERM
+        if [[ -n $place ]]; then T=40 ws connect "$place" >/dev/null 2>&1 || { [[ $fw == On ]] && ws firewall on >/dev/null 2>&1; echo "Measured, but could not connect to $place again"; exit 1; }; fi
+        [[ $fw == On ]] && ws firewall on >/dev/null 2>&1
+        return 0
+    }
+    if [[ $conn == "Connected to "* ]]; then
+        place=$(sed 's/^Connected to //; s/ ([^)]*)$//; s/.* - //' <<<"$conn")
+        trap 'back; exit 1' INT TERM; trap back EXIT
+        T=20 ws disconnect >/dev/null 2>&1
+    else
+        trap 'back; exit 1' INT TERM; trap back EXIT
+    fi
+    ws firewall off >/dev/null 2>&1
+    for _ in {1..20}; do [[ $(field Internet "$(T=8 ws status 2>/dev/null)") == Available ]] && break; sleep 0.5; done
+    timeout 25 "$here/vpn-latency"; code=$?
+    back
+    return $code
+}
 
 # One "Label: value" line of `windscribe-cli status`.
 field() { sed -n "s/^$1: *//p" <<<"$2" | head -n1; }
@@ -81,7 +138,10 @@ login() {
         if [[ $(field Login "$out") == "Logged in" ]]; then
             case $(field Connection "$out") in
                 Connect*) return 0 ;;                          # already (the app's own auto-connect)
-                *) [[ $(field Internet "$out") == Available ]] && { ws connect -n; return; } ;;
+                *) if [[ $(field Internet "$out") == Available ]]; then
+                       timeout 25 "$here/vpn-latency"          # the one moment without the VPN
+                       ws connect -n; return
+                   fi ;;
             esac
         fi
         sleep 3
@@ -92,6 +152,8 @@ login() {
 case ${1:-} in
     status) status ;;
     ws)     shift; windscribe "$@" ;;
+    app)    app ;;
+    latency) latency ;;
     login)  login ;;
-    *)      sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    *)      sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

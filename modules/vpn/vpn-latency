@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""vpn-latency: how far away every Windscribe location is, in milliseconds.
+Part of modules/vpn (README.md); run by `vpnctl latency` and `vpnctl login`.
+
+Only right while the VPN is off: with it on, every ping first goes through the
+connected location. So it does nothing then (code 2). The servers' addresses
+come from the list the Windscribe app keeps; only names and addresses are read
+from that file, and nothing of it is written anywhere.
+
+Result: ~/.local/state/vpn/latency.json  {"at": <time>, "ms": {"City - Nickname": 21}}
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HOME = Path.home()
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "Windscribe/Windscribe2.conf"
+OUT = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "vpn/latency.json"
+
+
+def servers():
+    """{"City - Nickname": address of its least busy server}"""
+    m = re.search(r"^wsnetSettings=(.*)$", CONF.read_text(errors="replace"), re.M)
+    d = json.loads(m.group(1).strip('"').replace('\\"', '"').replace("\\\\", "\\"))
+    names = {c["id"]: f'{c["city"]} - {c["nick"]}'
+             for place in json.loads(d["invLocations"])["data"]["locations"] for c in place["datacenters"]}
+    best = {}
+    for s in json.loads(d["invServers"])["servers"]:
+        old = best.get(s["dc_id"])
+        if s["dc_id"] in names and re.fullmatch(r"[0-9.]{7,15}", s.get("ip") or "") and (not old or s["net_load"] < old["net_load"]):
+            best[s["dc_id"]] = s
+    return {names[i]: s["ip"] for i, s in best.items()}
+
+
+def ping(address):
+    """The fastest of three, or None."""
+    p = subprocess.run(["ping", "-n", "-q", "-c", "3", "-i", "0.2", "-W", "1", address], capture_output=True, text=True)
+    m = re.search(r"= ([\d.]+)/", p.stdout)
+    return round(float(m.group(1))) if m else None
+
+
+def main():
+    if any(n.startswith("utun") for n in os.listdir("/sys/class/net")):
+        print("The VPN is on: the values would be wrong")
+        return 2
+    try:
+        todo = servers()
+    except (OSError, AttributeError, KeyError, TypeError, ValueError):
+        print("Could not read Windscribe's list of servers")
+        return 1
+    with ThreadPoolExecutor(40) as pool:
+        ms = {n: v for n, v in zip(todo, pool.map(ping, todo.values())) if v is not None}
+    if not ms:
+        print("No server answered")
+        return 1
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    new = OUT.with_suffix(".new")
+    new.write_text(json.dumps({"at": int(time.time()), "ms": ms}, ensure_ascii=False))
+    new.replace(OUT)
+    print(f"Measured {len(ms)} of {len(todo)} locations")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

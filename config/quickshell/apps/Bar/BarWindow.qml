@@ -188,8 +188,8 @@ PanelWindow {
                 text: win.bar.vpnState.text
                 color: cls === "connected" ? Theme.green : cls === "blocked" ? Theme.orange : cls === "busy" ? Theme.yellow : Theme.muted
                 peekApp: win.bar.vpn; screen: win.screen; peekBlocked: win.bar.anyPinned
-                onLeftClicked: win.bar.run("qs ipc call vpn toggle || uwsm app -- /opt/windscribe/Windscribe")
-                onRightClicked: win.bar.run("uwsm app -- /opt/windscribe/Windscribe")
+                onLeftClicked: win.bar.run("qs ipc call vpn toggle || ~/.local/bin/vpnctl app")
+                onRightClicked: win.bar.run("~/.local/bin/vpnctl app")
             }
             Chip {                                // cpu: hover = system panel
                 text: "\uf4bc " + win.bar.cpuUsage + "%"

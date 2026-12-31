@@ -204,6 +204,7 @@ New windows open to the right / below (`force_split = 2`).
 | f | Windscribe: firewall on / off |
 | p | Windscribe: next protocol, for the next connection |
 | s | Windscribe: connect when I log in, on / off |
+| t | Windscribe: measure the latency of every location (asks first: the VPN goes off for some seconds) |
 | a | The Windscribe app (all other settings) |
 | Esc / q / click outside | Close |
 

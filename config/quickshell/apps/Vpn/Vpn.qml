@@ -105,6 +105,17 @@ Scope {
         stdout: StdioCollector { onStreamFinished: vpn.parsePlaces(text) }
     }
 
+    // ---- Latency: measured without the VPN (vpn-latency), at login or with `t` ----
+    property var latency: ({})                    // { at, ms: { "City - Nickname": 21 } }
+    FileView {
+        id: latencyFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/vpn/latency.json"
+        printErrors: false                        // not measured yet
+        onLoaded: { try { vpn.latency = JSON.parse(text()) } catch (e) {} }
+    }
+    readonly property bool measuring: action.running && action.command[1] === "latency"
+    function app() { hide(); Quickshell.execDetached([ctl, "app"]) }
+
     // ---- What Tailscale says ----
     property var ts: null                         // `tailscale status --json`
     property string tsProblem: "wait"             // "" | "wait" | "stopped" | "missing"
@@ -140,7 +151,7 @@ Scope {
     function read() { wsStatus.running = true; tsStatus.running = true }
     Timer { interval: 1500; repeat: true; running: vpn.open; triggeredOnStart: true; onTriggered: vpn.read() }
     onOpenChanged: {
-        if (open) { message = ""; loginRead.running = true }
+        if (open) { message = ""; loginRead.running = true; latencyFile.reload() }
         else places = []                          // read again next time: stars, servers that closed
     }
 
@@ -165,7 +176,8 @@ Scope {
         stdout: StdioCollector { id: said }
         stderr: StdioCollector { id: complained }
         onExited: code => {
-            if (code !== 0) vpn.message = (complained.text.trim() || said.text.trim() || "That did not work").split("\n")[0]
+            if (code !== 0) vpn.message = (complained.text.trim() || said.text.trim() || "That did not work").split("\n").pop()
+            latencyFile.reload()
             vpn.read(); vpn.changed()
         }
     }
