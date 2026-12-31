@@ -266,7 +266,7 @@ Column {
             width: page.width - 130
             anchors.verticalCenter: parent.verticalCenter
             wrapMode: Text.Wrap
-            text: "VPN off for about 15 seconds to measure? Websites see your real address meanwhile."
+            text: "VPN off for about 15 seconds to measure? Websites see your real address then."
             color: Theme.yellow
             font.family: Theme.font; font.pixelSize: 12
         }
