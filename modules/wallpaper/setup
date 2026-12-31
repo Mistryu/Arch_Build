@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Run by install-config.sh: a machine without a wallpaper gets the default one
+# (default.svg). A wallpaper that was chosen is never replaced.
+set -euo pipefail
+exec "$(dirname "$(realpath "$0")")/wallpaper" default --if-none

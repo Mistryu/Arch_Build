@@ -167,6 +167,7 @@ MODULE_SETUP=(
     modules/default-apps/setup      # which app opens which file type
     modules/shell/setup             # login shell -> zsh, plocate index timer
     modules/theme/setup             # render the colour files (default: Tokyo Night)
+    modules/wallpaper/setup         # the default wallpaper, when none is set
     modules/dolphin/setup           # Dolphin settings (views, previews, right-click menu)
     modules/updates/setup           # snapper: snapshots of / (sudo), what to keep
     modules/settings/setup          # settings app: (re)build its override files
@@ -475,7 +476,8 @@ step "Done"
 for script in "${FAILED_SETUP[@]}"; do
     warn "setup failed: $script (fix what it printed, then run ./install-config.sh again)"
 done
-# Wallpapers and login backgrounds are never in the repo (pictures and videos
+# Wallpapers and login backgrounds are not in the repo, except one default
+# wallpaper drawn for it (modules/wallpaper/default.svg; pictures and videos
 # are often not ours to publish, and they are big; .gitignore blocks them).
 # The folders are made empty here; the files come from the user.
 # Pictures folder: the one xdg-user-dirs knows (it may be translated), else ~/Pictures.

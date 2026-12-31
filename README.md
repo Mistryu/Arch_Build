@@ -68,15 +68,17 @@ Updates: `sysup` (modules/updates) is the safe full-update script.
 
 Wallpapers, live wallpapers (videos for the login screen) and screenshots
 are **never** committed: they are often not ours to share, and big.
-`.gitignore` blocks image and video files everywhere in the repo. After
-installing, download your own into:
+`.gitignore` blocks image and video files everywhere in the repo. One default
+wallpaper comes with it, drawn for this repo (`modules/wallpaper/default.svg`).
+After installing, download your own into:
 
 | Folder | For |
 |---|---|
 | `~/Pictures/Wallpapers/` | desktop wallpapers (SUPER+CTRL+SPACE picker; modules/wallpaper) |
 | `~/Pictures/Live_wallpapers/` | videos / images for the login screen (`login-theme`, modules/login) |
 
-`install-config.sh` creates both folders empty and reminds you when they are.
+`install-config.sh` creates both folders, puts the default wallpaper into the
+first one and reminds you when one is empty.
 
 ## Usage
 
@@ -135,6 +137,6 @@ one-line description, so it doubles as the manual of what is installed and why.
 ## Licence
 
 MIT (see `LICENSE`): use, copy, change and share it freely; keep the
-copyright notice. Wallpapers and login videos are not part of the repo and
-keep their own licences. Ideas taken from other setups (pocket-dots, end-4,
+copyright notice. That includes the default wallpaper; other wallpapers and
+login videos are not part of the repo and keep their own licences. Ideas taken from other setups (pocket-dots, end-4,
 Omarchy) were rewritten here; no code was copied from them.

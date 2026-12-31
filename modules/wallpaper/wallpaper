@@ -10,13 +10,14 @@
 #   wallpaper set <file>   set this image now (with the transition) and remember it
 #   wallpaper add <file>   copy an image into ~/Pictures/Wallpapers and set it
 #   wallpaper choose       file dialog ("Select picture..."), then `add`
+#   wallpaper default      the picture that comes with this repo (default.svg)
 #   wallpaper current      path of the current wallpaper
 #   wallpaper list         JSON for the Quickshell picker: [{file, name, thumb}]
 #   wallpaper thumbs       make missing thumbnails, drop the ones of deleted images
 #   wallpaper shader       compile the transition shader if needed, print its path
 #   wallpaper rows         internal: called by rofi (script mode)
 #
-# Wallpapers: ~/Pictures/Wallpapers (not in the repo). The current one is a
+# Wallpapers: ~/Pictures/Wallpapers (not in the repo, except the default one). The current one is a
 # link at ~/.local/state/wallpaper/current, read by hyprpaper at start (and by
 # hyprlock and themectl).
 set -euo pipefail
@@ -168,6 +169,27 @@ add() {
     set_wallpaper "$dest"
 }
 
+# The repo's own picture: a drawing (SVG), made into a PNG once. With --if-none
+# (setup, fresh machine) only when no wallpaper is set, and without the effect.
+default() {
+    local out="$dir/arch-build-default.png" svg
+    [[ ${1:-} == --if-none && -e $state/current ]] && return 0
+    svg="$(dirname "$(realpath "$0")")/default.svg"
+    if [[ ! -s $out ]]; then
+        command -v rsvg-convert >/dev/null || die "rsvg-convert not found (package librsvg)"
+        mkdir -p "$dir"
+        rsvg-convert -w 3840 -h 2400 "$svg" -o "$out.tmp" || { rm -f "$out.tmp"; die "could not draw $svg"; }
+        mv -f "$out.tmp" "$out"
+    fi
+    if [[ ${1:-} == --if-none ]]; then
+        ln -sfn "$out" "$state/current"
+        hyprctl hyprpaper wallpaper ",$out,cover" >/dev/null 2>&1 || true   # not running yet: it reads the link when it starts
+        echo "wallpaper: default picture set"
+    else
+        set_wallpaper "$out"
+    fi
+}
+
 # "Select picture...": the desktop's file dialog, then add + set.
 choose() {
     local file
@@ -210,10 +232,11 @@ case "${1:-}" in
     set)     set_wallpaper "${2:?usage: wallpaper set <file>}" ;;
     add)     add "${2:?usage: wallpaper add <file>}" ;;
     choose)  choose ;;
+    default) default "${2:-}" ;;
     current) readlink -f "$state/current" ;;
     list)    list ;;
     thumbs)  make_thumbs ;;
     shader)  shader ;;
     rows)    rows ;;
-    *)       echo "Usage: $(basename "$0") [menu | set <file> | add <file> | choose | current | list | thumbs | shader]" >&2; exit 1 ;;
+    *)       echo "Usage: $(basename "$0") [menu | set <file> | add <file> | choose | default | current | list | thumbs | shader]" >&2; exit 1 ;;
 esac

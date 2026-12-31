@@ -12,6 +12,7 @@ same picture, blurred (`modules/lock/hyprlock.conf`).
 | `hyprpaper.conf` | (via the folder) | every monitor shows `~/.local/state/wallpaper/current`, no splash text |
 | `hyprpaper.service.d/` | `~/.config/systemd/user/hyprpaper.service.d` | drop-in: start hyprpaper with `-c ~/.config/wallpaper/hyprpaper.conf` |
 | `wallpaper` | `~/.local/bin/wallpaper` | the script: the only place that sets the wallpaper |
+| `default.svg`, `setup` | (`setup` is run by `install-config.sh`) | the default wallpaper "Lone wolf", drawn for this repo; set when no wallpaper is |
 | `pick-file` | (run by `wallpaper choose`) | opens the desktop's file dialog (XDG portal), prints the chosen path |
 | `config/quickshell/apps/Wallpaper/` | (part of the Quickshell config) | `Wallpaper.qml` the picker, `WallpaperFx.qml` + `transition.frag` the change effect |
 
@@ -50,6 +51,7 @@ wallpaper                 # the picker (Quickshell, else rofi)
 wallpaper set <file>      # set now, with the effect
 wallpaper add <file>      # copy into ~/Pictures/Wallpapers, then set
 wallpaper choose          # file dialog, then add
+wallpaper default         # the picture that comes with this repo
 wallpaper current         # which picture is set
 ```
 
@@ -100,10 +102,10 @@ one computes everything in the shader and keeps hyprpaper).
 
 ## New machine
 
-`~/.local/state/wallpaper/current` doesn't exist yet: put images into
-`~/Pictures/Wallpapers/`, then `wallpaper set <one of them>` (or use the
-picker, or its "Select picture…" card). Until then Hyprland's own default
-wallpaper shows.
+`install-config.sh` draws `default.svg` as
+`~/Pictures/Wallpapers/arch-build-default.png` (3840x2400) and sets it, unless
+a wallpaper is set already. For your own, put images into that folder and use
+the picker (or its "Select picture…" card).
 
 ## Check / debug
 
