@@ -90,6 +90,7 @@ Page {
         }
         SliderRow { skey: "anim.window_speed"; label: "Open / close duration"; from: 0.5; to: 10; step: 0.5; format: v => Math.round(v * 100) + " ms" }
         SliderRow { skey: "anim.border_spin"; label: "Rotating border gradient"; hint: "Seconds per turn around the active window. Left end: the gradient stands still"; from: 0; to: 30; step: 1; format: v => v === 0 ? "still" : v + " s" }
+        SliderRow { skey: "anim.border_rest"; label: "Window borders fade away"; hint: "Seconds after another window got the focus. Left end: always visible"; from: 0; to: 30; step: 0.5; format: v => v === 0 ? "never" : v + " s" }
         ChoiceRow {
             skey: "anim.scratchpad"
             label: "Scratchpad and drop-down terminal"

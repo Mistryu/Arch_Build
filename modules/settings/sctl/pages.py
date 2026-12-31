@@ -70,7 +70,7 @@ def appearance(data):
     out = values(data, [
         "look.cursor_theme", "look.cursor_size", "look.font_family", "look.font_size",
         "look.icons_dark", "look.icons_light", "look.wallpaper_mode", "look.wallpaper_color",
-        "anim.window_style", "anim.window_speed", "anim.border_spin", "anim.scratchpad",
+        "anim.window_style", "anim.window_speed", "anim.border_spin", "anim.border_rest", "anim.scratchpad",
         "kitty.font_size", "kitty.opacity", "bar.position", "bar.height", "bar.app",
         "hypr.general.gaps_in", "hypr.general.gaps_out", "hypr.general.border_size",
         "hypr.decoration.rounding", "hypr.decoration.blur.enabled", "hypr.decoration.blur.size",

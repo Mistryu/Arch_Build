@@ -92,6 +92,39 @@ hl.animation({ leaf = "zoomFactor",    enabled = true,  speed = 7,    bezier = "
 --   workspaces: cross-fade (default); menus: fade (layersIn default).
 -- Border: the gradient slowly rotates around the active window (60 = 6 s a turn).
 hl.animation({ leaf = "borderangle",         enabled = true, speed = 60, bezier = "linear",       style = "loop" })
+
+-- Borders rest: some seconds after the focus went to another window they fade
+-- into the theme's background colour. Not to width 0: every window would change
+-- its size. The gradient stops turning too, it redraws the screen all the time.
+-- Global, so the settings app can change it: seconds = 0 keeps them visible.
+border_rest = { seconds = 3, spin = 6 }          -- spin: seconds per turn, 0 = still
+do
+    local shown, last, timer = true, nil, nil
+    local function show(on)
+        if on == shown or not theme_borders then return end
+        shown = on
+        local c = theme_borders
+        hl.config({ general = { col = { active_border   = on and c.active   or c.rest,
+                                        inactive_border = on and c.inactive or c.rest } } })
+        hl.animation({ leaf = "borderangle", enabled = on and border_rest.spin > 0,
+                       speed = math.max(border_rest.spin, 1) * 10, bezier = "linear", style = "loop" })
+    end
+    local function wake()
+        if timer then timer:set_enabled(false); timer = nil end
+        show(true)
+        if border_rest.seconds > 0 then
+            timer = hl.timer(function() timer = nil; show(false) end,
+                             { timeout = math.floor(border_rest.seconds * 1000), type = "oneshot" })
+        end
+    end
+    hl.on("window.active", function(w)
+        -- A menu that closes gives the focus back to the same window: no news.
+        if not w or w.address == last then return end
+        last = w.address
+        wake()
+    end)
+    hl.on("config.reloaded", wake)
+end
 -- Scratchpad (SUPER+S) hangs "above" the screen: it drops down from the top
 -- and goes back up. ("top" / "bottom" name the edge it comes from / leaves by.)
 hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 3,  bezier = "easeOutQuint", style = "slidevert top" })

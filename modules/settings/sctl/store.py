@@ -99,6 +99,7 @@ KEYS = {
     "anim.window_style": spec("str", "slide", choices=["slide", "popin", "gnomed"], help="how windows open and close"),
     "anim.window_speed": spec("float", 2.0, 0.5, 10.0, help="open / close duration, in tenths of a second"),
     "anim.border_spin":  spec("int", 6, 0, 30, help="seconds per turn of the border gradient; 0 = still"),
+    "anim.border_rest":  spec("float", 3.0, 0, 30, help="seconds until the window borders fade away after a focus change; 0 = always visible"),
     "anim.scratchpad":   spec("str", "slidevert", choices=["slidevert", "fade"], help="how the scratchpad and drop-down terminal appear"),
     # --- kitty (config/kitty/kitty.conf)
     "kitty.font_size": spec("float", 11.0, 6, 30),

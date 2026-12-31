@@ -75,6 +75,7 @@ touchpad switches, scroll speed.
 | Animations on / off | on | key `hypr.animations.enabled` |
 | Window open / close style, duration | slide, 200 ms | keys `anim.window_style`, `anim.window_speed` |
 | Rotating border gradient | 6 s per turn | key `anim.border_spin` (0 = still) |
+| Window borders fade away | 3 s after a focus change | key `anim.border_rest` (0 = always visible) |
 | Scratchpad / drop-down animation | drops from the top | key `anim.scratchpad` |
 | Blur on / off, strength, passes | on, 3, 1 | keys `hypr.decoration.blur.*` |
 | Shadow on / off, size | on, 12 | keys `hypr.decoration.shadow.enabled`, `.range` |

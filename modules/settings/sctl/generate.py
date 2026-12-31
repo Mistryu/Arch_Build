@@ -86,6 +86,9 @@ def animations(data):
         secs = data["anim.border_spin"]
         out.append(f'hl.animation({{ leaf = "borderangle", enabled = {lua(secs > 0)}, speed = {max(secs, 1) * 10}, '
                    'bezier = "linear", style = "loop" })')
+        out.append(f"if border_rest then border_rest.spin = {secs} end")
+    if "anim.border_rest" in data:
+        out.append(f"if border_rest then border_rest.seconds = {data['anim.border_rest']:g} end")
     if "anim.scratchpad" in data:
         fade = data["anim.scratchpad"] == "fade"
         for leaf, edge in (("specialWorkspaceIn", "top"), ("specialWorkspaceOut", "bottom")):

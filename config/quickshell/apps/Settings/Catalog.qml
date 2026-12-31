@@ -67,6 +67,7 @@ Singleton {
             "anim.window_style | Window open / close animation | slide pop",
             "anim.window_speed | Window open / close duration | animation speed",
             "anim.border_spin | Rotating border gradient | borderangle animation",
+            "anim.border_rest | Window borders fade away | hide border focus seconds distracting",
             "anim.scratchpad | Scratchpad animation | drop down fade",
             "look.wallpaper_color | Which wallpaper colour the theme uses | matugen source",
             "bar.app | Bar program: Waybar or Quickshell | waybar quickshell panel switch hover",
