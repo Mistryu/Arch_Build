@@ -185,6 +185,8 @@ Installs and updates packages from the official repos and the AUR.
 - `paru -Syu`: update the whole system, AUR included
 - `paru -Ss name`: search the repos and the AUR
 - `paru -Gp name`: print a package's PKGBUILD (read it before installing)
+- `aur-check` runs by itself before every AUR build and asks when something is
+  unusual (modules/updates/README.md, "AUR check")
 
 ## wev
 Shows what Hyprland receives from the keyboard and mouse.

@@ -143,6 +143,8 @@ LINKS=(
     "modules/vpn/windscribe-wait-for-tray.conf|$HOME/.local/share/systemd/user/app-windscribe@autostart.service.d/wait-for-tray.conf"
     # updates: the update script and its timer (counts updates for the bar)
     "modules/updates/sysup|$HOME/.local/bin/sysup"
+    # looks at every AUR package before paru builds it (called by paru.conf)
+    "modules/updates/aur-check|$HOME/.local/bin/aur-check"
     # paru settings (folder: only paru.conf; its build cache is in ~/.cache)
     "modules/updates/paru|$HOME/.config/paru"
     "modules/updates/sysup-check.service|$HOME/.config/systemd/user/sysup-check.service"

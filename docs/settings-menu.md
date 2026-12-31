@@ -193,7 +193,7 @@ Background, style, shade, shift, zoom, colours: passed to `login-theme test`
 | Update, check now, news | - | `sysup`, `sysup check`, `sysup news` |
 | Snapshots kept, hourly snapshots, pacman look, parallel downloads | 10 updates, 5 hourly, 7 daily; on; Color, ILoveCandy, VerbosePkgLists; 5 | not in the app (a script): `modules/updates/setup` (then run it, sudo) |
 | Package cache, packages that get a warning | 2 versions; `CARE=( ... )` | not in the app (a script): `modules/updates/sysup` |
-| paru | BottomUp, SudoLoop, review in yazi | Edit file: `modules/updates/paru/paru.conf` |
+| paru | BottomUp, `aur-check` before every build, 2 days waiting | Edit file: `modules/updates/paru/paru.conf` |
 
 ## Accessibility
 

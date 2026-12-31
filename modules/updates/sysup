@@ -7,7 +7,9 @@
 #                        2. what will change; warnings for young software (docs/update-notes.md)
 #                        3. security fixes waiting (arch-audit)
 #                        4. pacman -Syu (snap-pac makes a snapshot before and after),
-#                           then AUR (paru), then Flatpak
+#                           then AUR (paru; aur-check looks at every package
+#                           first and only asks when something is unusual),
+#                           then Flatpak
 #                        5. Neovim plugins (lazy.nvim) and language tools (Mason)
 #                        6. checks: .pacnew files, Hyprland config errors, failed
 #                           services, reboot needed, old package cache
@@ -21,6 +23,7 @@ STATE="${XDG_STATE_HOME:-$HOME/.local/state}/sysup"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/sysup"
 STATUS="$CACHE/status.json"
 NEWS_URL="https://archlinux.org/feeds/news/"
+PARU_CONF="$REPO/modules/updates/paru/paru.conf"
 SIGNAL=10           # Waybar's custom/updates refreshes on RTMIN+10
 
 # Packages that need care (docs/update-notes.md, "Rules for updating").
@@ -79,7 +82,19 @@ show_news() {   # $1: only items after this date (YYYY-MM-DD); empty = latest 5
 
 # ---- What waits ------------------------------------------------------------------
 repo_updates()    { checkupdates 2>/dev/null; }                  # "name old -> new"
-aur_updates()     { have paru && paru -Qua 2>/dev/null; }
+aur_updates()     { have paru && paru -Qua; }                     # its errors stay visible
+# AUR updates younger than MinimumReleaseAge (paru/paru.conf). paru refuses the
+# whole AUR update when one of them is too fresh, so they are left out by name.
+aur_too_fresh() {        # stdin: "name old -> new"
+    local names days exempt
+    names=$(awk '{print $1}'); [[ -n $names ]] || return 0
+    days=$(sed -n 's/^MinimumReleaseAge = \([0-9]*\)d$/\1/p' "$PARU_CONF")
+    exempt=$(sed -n 's/^MinimumReleaseAgeExclude = //p' "$PARU_CONF" | tr ' ' '\n')
+    # shellcheck disable=SC2086  # one argument per name
+    curl -sfG --max-time 15 https://aur.archlinux.org/rpc/v5/info $(printf -- '--data-urlencode arg[]=%s ' $names) \
+        | jq -r --argjson days "${days:-0}" '.results[] | select(now - .LastModified < $days * 86400) | .Name' \
+        | grep -vxF -f <(printf '%s\n' "$exempt")
+}
 flatpak_updates() { have flatpak && flatpak remote-ls --updates --columns=application 2>/dev/null; }
 security_fixes()  { have arch-audit && arch-audit -u 2>/dev/null; }  # fixed by an update
 
@@ -190,8 +205,10 @@ cmd_update() {
         snapshots
     fi
     if [[ -n $aur ]]; then
-        warn "AUR: read each PKGBUILD diff paru shows before saying yes"
-        paru -Sua || warn "AUR update failed"
+        local fresh; fresh=$(aur_too_fresh <<<"$aur" | paste -sd, -)
+        [[ -n $fresh ]] && echo "  AUR, waiting because it is too new (paru.conf, MinimumReleaseAge): $fresh"
+        # --noconfirm: aur-check asks when needed, paru itself needs no answers.
+        paru -Sua --noconfirm ${fresh:+--ignore "$fresh"} || warn "AUR: not everything was updated (see above)"
     fi
     [[ -n $flat ]] && { flatpak update || warn "Flatpak update failed"; }
 
