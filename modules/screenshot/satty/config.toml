@@ -16,3 +16,6 @@ early-exit = ["copy", "save"]
 initial-tool = "arrow"
 # Ask Hyprland to float the satty window instead of tiling it.
 floating-hack = true
+# Never bigger than the screen. Without this the window takes one point per
+# pixel of the picture: too big on a scaled screen, its toolbar under the bar.
+resize = { mode = "smart" }

@@ -70,8 +70,19 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    -- The screenshot editor: room for its toolbars and menus, also around a very
+    -- small picture. The title keeps its own dialogs out.
+    name  = "satty-size",
+    match = { class = "^satty$", title = "^satty$" },
+
+    float    = true,
+    center   = true,
+    min_size = "960 600",
+})
+
+hl.window_rule({
     -- The same dialog, opened by the screenshot editor (satty: "Add Image",
-    -- "Save Image As"). satty is fullscreen and ignores every key and click
+    -- "Save Image As"). satty ignores every key and click
     -- while its dialog is open. One click beside the dialog put satty in front
     -- of it: the dialog was hidden and nothing worked any more. So the dialog
     -- keeps the focus until it is closed (Cancel, or SUPER+W).
