@@ -46,6 +46,22 @@ Fix: shut the VM down completely and start it again (a reboot from inside
 may not reset the virtual GPU). A host-side problem, not this config.
 Real hardware: does not apply.
 
+## Login screen scrambled into small tiles (new Intel graphics)
+
+Seen 2026-12-31 with 3D acceleration (SPICE, OpenGL on) on an Intel Core Ultra
+200V laptop; the Hyprland desktop in the same VM looked fine. SDDM runs on
+Xorg there, and the VM's window seems to read Intel's tiled picture as plain
+lines. In the VM (Send Key > Ctrl+Alt+F3 when nothing is readable), turn off
+graphics acceleration for Xorg only:
+
+    sudo mkdir -p /etc/X11/xorg.conf.d
+    printf 'Section "Device"\n  Identifier "VM"\n  Driver "modesetting"\n  Option "AccelMethod" "none"\nEndSection\n' \
+        | sudo tee /etc/X11/xorg.conf.d/20-vm-login.conf
+    sudo systemctl restart sddm
+
+Hyprland doesn't read this file and stays fast; a video on the login screen may
+stutter. Undo: remove the file. Real hardware: does not apply.
+
 ## Rules for adding a tweak
 
 - It goes on this page, with what it fixes and where it lives.
