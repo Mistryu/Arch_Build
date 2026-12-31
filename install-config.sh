@@ -162,7 +162,7 @@ LINKS=(
 # session, never inside KDE Plasma (one drop-in, linked once per unit; in
 # ~/.local/share/systemd/user so it can't clash with the modules' own drop-in
 # folders in ~/.config). Harmless without Plasma.
-for unit in hyprpolkitagent swaync cliphist waybar hypridle hyprpaper hyprsunset quickshell power-watch device-watch; do
+for unit in hyprpolkitagent swaync cliphist waybar hypridle hyprpaper hyprsunset quickshell power-watch device-watch touch-sensors; do
     LINKS+=("modules/plasma/hyprland-only.conf|$HOME/.local/share/systemd/user/$unit.service.d/hyprland-only.conf")
 done
 
