@@ -30,7 +30,12 @@ Page {
         const add = v => { if (!out.some(o => size(o) === size(v))) out.push(v) }
         if (!m.disabled && out.indexOf(modeOf(m)) < 0) out.unshift(modeOf(m))
         if (/^Virtual-/.test(m.name)) virtualModes.forEach(add)
-        return out
+        // Largest first, then the fastest: virtual screens report them unsorted.
+        const key = v => v.split(/[x@]/).map(Number)
+        return out.sort((a, b) => {
+            const p = key(a), q = key(b)
+            return q[0] * q[1] - p[0] * p[1] || q[0] - p[0] || q[2] - p[2]
+        })
     }
     function currentLayout() {
         const out = {}
