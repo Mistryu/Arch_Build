@@ -52,7 +52,7 @@ load_settings() {
     [[ ${opt[style]} == float || ${opt[style]} == card ]] || die "style must be float or card"
     [[ ${opt[layout]} =~ ^(left|low|corners|centre)$ ]] || die "layout must be left, low, corners or centre"
     [[ ${opt[peak]} =~ ^[0-9.,\;]*$ ]] || die "peak must be points: x,y;x,y;..."
-    [[ ${opt[clock]} =~ ^(solid|glass|mist|sky)$ ]] || die "clock must be solid, glass, mist or sky"
+    [[ ${opt[clock]} =~ ^(solid|haze|dawn|glow|outline|glass|mist|sky)$ ]] || die "clock must be solid, haze, dawn, glow, outline, glass, mist or sky"
     [[ ${opt[field]} =~ ^(box|line)$ ]] || die "field must be box or line"
     [[ ${opt[back]} =~ ^(#[0-9a-fA-F]{6})?$ ]] || die "back must be a colour: #rrggbb"
     local k
