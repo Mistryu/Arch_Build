@@ -57,6 +57,7 @@ LINKS=(
     # Brave: start options (its profile is not in the repo)
     "config/brave/brave-flags.conf|$HOME/.config/brave-flags.conf"
     "modules/plasma/onscreen-keyboard.desktop|$HOME/.local/share/applications/onscreen-keyboard.desktop"
+    "modules/plasma/brave-web-apps.sh|$HOME/.config/plasma-workspace/env/brave-web-apps.sh"
     # Spotify: start options (sharp text, the native Wayland mode)
     "config/spotify/spotify-launcher.conf|$HOME/.config/spotify-launcher.conf"
     # folder: the Quickshell apps (QML, plus small helper scripts some apps ship);

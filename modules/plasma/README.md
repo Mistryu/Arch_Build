@@ -32,7 +32,7 @@ Hyprland it is squeekboard, only in touch mode (modules/touch).
 | Services: hyprpolkitagent, swaync, cliphist, waybar, hypridle, hyprpaper, hyprsunset, quickshell, power-watch, device-watch, touch-sensors | Plasma starts the same `graphical-session.target`: a second bar, swaync takes the notifications, hyprlock, two polkit agents, two power managers | `hyprland-only.conf`, linked as `~/.local/share/systemd/user/<unit>.service.d/hyprland-only.conf` |
 | Tray icons from autostart | blueman next to Plasma's Bluetooth applet | `~/.config/autostart/blueman.desktop` with `NotShowIn=KDE;` (nm-applet has it already) |
 | `~/.config/kdeglobals`, `kcminputrc` | themectl's colours, fonts, icons, cursor and the kitty terminal would theme Plasma too | themectl / default-apps write `~/.local/state/theme/xdg/` instead; only the Hyprland session reads it (`XDG_CONFIG_DIRS` in `config/uwsm/env`) |
-| Passwords (Secret Service) | KWallet and gnome-keyring would both claim it | KWallet off (`kwalletrc`); gnome-keyring in both, so Wi-Fi, Brave and git passwords are the same |
+| Passwords (Secret Service) | KWallet and gnome-keyring would both claim it | KWallet off (`kwalletrc`); gnome-keyring in both, so Wi-Fi, Brave and git passwords are the same. Brave is told so in `brave-flags.conf`, its web apps by `brave-web-apps.sh`; without that, websites log you out |
 | Qt theme (`QT_QPA_PLATFORMTHEME=qt6ct`), cursor variables | would override Plasma's | already only in `config/uwsm/env`, which Plasma doesn't read |
 
 Waybar has a second drop-in, `bar-choice.conf` (modules/settings: Waybar or

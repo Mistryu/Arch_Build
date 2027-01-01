@@ -11,7 +11,8 @@
 #     says NotShowIn=KDE.)
 #  2. Passwords: one store for both desktops, gnome-keyring (Wi-Fi, Brave,
 #     git). KWallet, Plasma's default, is switched off so the two never fight
-#     over the "Secret Service" that apps ask.
+#     over the "Secret Service" that apps ask. Brave's web apps are told so at
+#     every Plasma login (brave-web-apps.sh), else websites log you out.
 #  3. GTK apps: one look for both desktops, themectl's. Plasma's "gtkconfig"
 #     service would write its own over it at every Plasma login
 #     (~/.config/gtk-3.0, gtk-4.0, gsettings), so it is switched off.
