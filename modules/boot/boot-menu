@@ -94,7 +94,8 @@ def kernel_version(file):
 def current_kernels():
     """The kernels that mkinitcpio builds, in the order of the menu."""
     kernels = []
-    for preset in sorted(Path("/etc/mkinitcpio.d").glob("*.preset")):
+    # By package name, so that linux comes before linux-lts: the first one starts by itself.
+    for preset in sorted(Path("/etc/mkinitcpio.d").glob("*.preset"), key=lambda file: file.stem):
         found = re.search(r'^default_uki="?([^"\n]+)', preset.read_text(), re.M)
         if found and Path(found[1]).is_file():
             file = Path(found[1])
