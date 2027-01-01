@@ -45,20 +45,27 @@ spread malware. `aur-check` runs for every AUR package, in `sysup` and in
 1. **Fixed rules** compare it with the version you approved last: new
    maintainer or none, new download address, unverified download, new or
    changed install script (runs as root), hidden files, risky commands, a name
-   like an official package. What was there at the last approval is not repeated.
+   like an official package. What was there at the last approval is not
+   repeated, but only for exactly the same line. It also makes sure that the
+   files on the disk are, byte for byte, what the AUR delivered.
 2. **Claude** (Sonnet) reads all files and the changes. It has no tools and sees
-   nothing of yours; package text that tries to instruct it can at worst get a
+   nothing of yours (every @ in the text is replaced, because Claude Code would
+   read `@/a/file` from your disk); package text that tries to instruct it can at worst get a
    wrong answer. It can make the result stricter, never milder.
 3. **Result:** ✓ ok = goes on by itself; ! unusual = asks (`v` shows the files);
    ✗ danger = stops. No internet, no Claude or no terminal never counts as ok.
 
 The first time a package is seen it always asks: there is nothing to compare.
 Approved versions: `~/.local/state/aur-check/approved.json`. After reading a
-stopped package yourself: `aur-check --approve name`.
+stopped package yourself: `aur-check --approve name` accepts exactly the version
+that was stopped. If one package is stopped, `sysup` still updates the others.
 
 **Waiting:** paru takes nothing that changed less than 2 days ago, since attacks
 are often found within days (`MinimumReleaseAge`; Brave is exempt, its security
 fixes should not wait). Once without it: `paru -S name --nominimumreleaseage`.
+
+**What goes around it:** `makepkg` by hand, `paru -U file` and `paru -B folder`
+(or `-Ui`) in a folder you downloaded yourself. Use `paru -S name`.
 
 **What it cannot see:** malware inside the program a package downloads, and
 programs that update themselves (Windscribe). The package's text is sent to

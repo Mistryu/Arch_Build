@@ -6,10 +6,11 @@ paru runs this in the package's folder, before anything of the package runs
 (PreBuildCommand in paru/paru.conf). Exit code 0 = go on, 1 = stop paru.
 
   aur-check                       check the package in this folder
-  aur-check --approve <package>   you read it yourself: accept this version
+  aur-check --approve <package>   you read it yourself: accept the stopped version
 
 How it decides:
-  1. Fixed rules compare it with the version that was approved last.
+  1. Fixed rules compare it with the version that was approved last. What they
+     found then is not repeated, but only for exactly the same line.
   2. Claude reads the files. It has no tools: it can only answer. It can make
      the result stricter, never milder.
   3. ok: approved, goes on. look: asks you. danger: stops.
@@ -19,6 +20,7 @@ It reads what AUR packages consist of: PKGBUILD, .install, patches, scripts.
 It does NOT look inside the program that the package downloads.
 """
 import difflib
+import fcntl
 import json
 import os
 import re
@@ -30,10 +32,13 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 HOME = Path.home()
 CLONES = HOME / ".cache/paru/clone"                       # where paru keeps the packages
-APPROVED = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "aur-check/approved.json"
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "aur-check"
+APPROVED = STATE / "approved.json"                        # per package: the version you accepted last
+STOPPED = STATE / "stopped.json"                          # per package: the version stopped last (--approve)
 PROMPT = Path(__file__).resolve().parent / "aur-check-prompt.md"
 MODEL = "sonnet"
 MAX_TEXT = 200_000                                        # characters sent to Claude at most
@@ -56,126 +61,261 @@ SUSPICIOUS = [
 ]
 
 
+
+class File(NamedTuple):
+    """One file of a package."""
+    kind: str                                             # "file", "link" (symlink) or "project" (submodule)
+    data: bytes                                           # a link: where it points; a project: its version
+    text: str                                             # data as text, undecodable bytes become a marker
+
+    @property
+    def is_text(self):
+        return "\ufffd" not in self.text and "\0" not in self.text
+
+
+class Finding(NamedTuple):
+    """Something a rule noticed. Two are the same only if the line is the same."""
+    level: int
+    what: str
+    line: str = ""
+
+
 # ---- Small helpers ----------------------------------------------------------
 
 def git(folder, *args):
-    """Output of a git command as text. Undecodable bytes become a marker."""
-    out = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, check=True).stdout
-    return out.decode("utf-8", errors="replace")
+    """Output of a git command, as bytes."""
+    return subprocess.run(["git", "-C", str(folder), *args], capture_output=True, check=True).stdout
 
 
-def clean(text):
-    """Only printable characters: package text must not control the terminal."""
-    return "".join(c if c.isprintable() or c == "\n" else "?" for c in str(text))
+def head(folder):
+    return git(folder, "rev-parse", "HEAD").decode().strip()
 
 
-def load_approved():
+def clean(text, keep_lines=False):
+    """Only printable characters: package text must not control the terminal,
+    nor print lines that look like ours."""
+    return "".join(c if c.isprintable() or (c == "\n" and keep_lines) else "?" for c in str(text))
+
+
+def load(path):
     try:
-        return json.loads(APPROVED.read_text())
+        entries = json.loads(path.read_text())
+        if isinstance(entries, dict):
+            return entries
     except FileNotFoundError:
         return {}
+    except ValueError:
+        pass
+    sys.exit(f"{path} is damaged, so nothing is approved. Delete it: every package then asks once more.")
 
 
-def save_approved(name, commit, maintainer):
-    approved = load_approved()
-    approved[name] = {"commit": commit, "maintainer": maintainer, "date": date.today().isoformat()}
-    APPROVED.parent.mkdir(parents=True, exist_ok=True)
-    new = APPROVED.with_suffix(".new")
-    new.write_text(json.dumps(approved, indent=2) + "\n")
-    new.replace(APPROVED)                                 # all or nothing
+def remember(path, name, entry):
+    """Write one package's entry (None = remove it). The lock makes a second
+    aur-check wait, so that no entry gets lost."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / "lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        entries = load(path)
+        entries.pop(name, None)
+        if entry:
+            entries[name] = entry
+        new = path.with_suffix(".new")
+        new.write_text(json.dumps(entries, indent=2) + "\n")
+        new.replace(path)                                 # all or nothing
 
 
-def aur_info(name):
-    """What the AUR says about the package, or None (offline, unknown)."""
-    url = "https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(name) + "?by=name"
+def save_approved(name, commit, info):
+    maintainer = info["Maintainer"] if info else None
+    remember(APPROVED, name, {"commit": commit, "maintainer": maintainer, "date": date.today().isoformat()})
+    remember(STOPPED, name, None)
+
+
+def aur_info(name, files):
+    """What the AUR says about the package, or None (offline, unknown). The AUR
+    is asked by package name; one folder (package base) can build several."""
+    summary = files[".SRCINFO"].text if ".SRCINFO" in files else ""
+    names = re.findall(r"^pkgname = (\S+)", summary, re.M)[:20] or [name]
+    url = "https://aur.archlinux.org/rpc/v5/info?" + urllib.parse.urlencode([("arg[]", n) for n in names])
     try:
         with urllib.request.urlopen(url, timeout=15) as answer:
-            results = json.load(answer)["results"]
-    except (OSError, ValueError, KeyError):
+            # The author chooses the names, so only an entry of this folder counts.
+            return next((r for r in json.load(answer)["results"] if r["PackageBase"] == name), None)
+    except (OSError, ValueError, KeyError, TypeError):
         return None
-    return next((r for r in results if r["PackageBase"] == name), None)
 
 
 # ---- 1. Fixed rules ---------------------------------------------------------
 
 def read_files(folder, commit):
-    """{file name: text} of every file in that version, hidden ones too."""
+    """{file name: File} of every file in that version, hidden ones too."""
     files = {}
-    for line in git(folder, "ls-tree", "-r", "-z", commit).split("\0"):
+    for line in git(folder, "ls-tree", "-r", "-z", commit).split(b"\0"):
         if line:
-            _mode, _kind, rest = line.split(" ", 2)
-            object_id, name = rest.split("\t", 1)
-            files[name] = git(folder, "cat-file", "-p", object_id) if _kind == "blob" else ""
+            about, name = line.split(b"\t", 1)
+            mode, kind, object_id = about.decode().split()
+            data = git(folder, "cat-file", "blob", object_id) if kind == "blob" else object_id.encode()
+            kind = "project" if kind == "commit" else "link" if mode == "120000" else "file"
+            files[os.fsdecode(name)] = File(kind, data, data.decode("utf-8", errors="replace"))
     return files
+
+
+def changed_on_disk(folder, files):
+    """Files that differ from what the AUR delivered. makepkg runs the files on
+    the disk, and git can be told to write them differently (.gitattributes)
+    or to keep quiet about a change. So compare every byte."""
+    def on_disk(path, kind):
+        if kind == "link":
+            return os.fsencode(os.readlink(path))
+        return None if path.is_symlink() else path.read_bytes()
+
+    changed = []
+    for name, file in files.items():
+        try:
+            if file.kind != "project" and on_disk(folder / name, file.kind) != file.data:
+                changed.append(name)
+        except OSError:                                   # missing, or something else in its place
+            changed.append(name)
+    return changed
+
+
+def commands(name, text):
+    """The text without what surely runs nothing, and with a command that goes
+    over several lines (\\ at the end) as one line."""
+    lines, continued = [], False
+    for line in text.split("\n"):
+        # Only a plain comment is dropped. One with quotes, brackets or ; | & $
+        # stays: it may be the end of something, with a command behind it.
+        if re.match(r"\s*#[^\"'`;|&$(){}<>\\]*$", line) and not continued:
+            continue
+        # .SRCINFO is a plain list ("depends = curl"), unless a PKGBUILD runs it.
+        if name == ".SRCINFO" and re.match(r"\s*\w+ = [^\"'`;|&$(){}\\]*$", line):
+            continue
+        continued = line.endswith("\\")
+        lines.append(line[:-1] + " " if continued else line + "\n")
+    return "".join(lines)
+
+
+def suspicious_lines(name, text):
+    code = commands(name, text)
+    found = set()
+    for pattern, why, level in SUSPICIOUS:
+        for match in re.finditer(pattern, code):
+            start = code.rfind("\n", 0, match.start()) + 1
+            end = code.find("\n", match.end())
+            found.add(Finding(level, f"{name}: {why}", code[start:end].strip()))
+    # A line that is already called dangerous needs no milder remark as well.
+    dangerous = {line for level, _, line in found if level == DANGER}
+    return {f for f in found if f.level == DANGER or f.line not in dangerous}
 
 
 def download_places(files):
     """Every web address, shortened to where it belongs: the host, and on code
     hosting sites also the owner and project."""
     places = set()
-    for text in files.values():
-        for host, path in re.findall(r"\b(?:https?|ftp|git|ssh)://([^\s/'\"<>)]+)([^\s'\"<>)]*)", text):
+    for file in files.values():
+        for host, path in re.findall(r"\b[a-z][a-z0-9+.-]*://([^\s/'\"<>)]+)([^\s'\"<>)]*)", file.text, re.I):
             host = host.lower()
+            parts = path.strip("/").split("/")
             if re.search(r"(^|[.@])(github|gitlab|codeberg|bitbucket|githubusercontent)\.", host):
-                host += "/" + "/".join(path.strip("/").split("/")[:2])
+                host += "/" + "/".join(parts[:2])
+            elif re.search(r"(^|\.)sourceforge\.net$", host):
+                host += "/" + "/".join(parts[:2] if parts[0] in ("project", "projects", "p") else parts[:1])
             places.add(host)
     return places
+
+
+def signing_keys(files):
+    """The keys whose signature the package accepts (paru imports them)."""
+    lists = re.findall(r"validpgpkeys\+?=\(([^)]*)", files["PKGBUILD"].text if "PKGBUILD" in files else "")
+    lists += re.findall(r"^\s*validpgpkeys = (.*)$", files[".SRCINFO"].text if ".SRCINFO" in files else "", re.M)
+    return set(re.findall(r"\b[0-9A-F]{16,40}\b", " ".join(lists).upper()))
+
+
+INSTALL_LINE = r"(?<![-\w])install=(\S+)"                 # install=name.install in a PKGBUILD
 
 
 def root_scripts(files):
     """Files that pacman runs as root when installing: *.install, or whatever
     the package names as its install script."""
-    named = re.findall(r"^\s*install = (.+)$", files.get(".SRCINFO", ""), re.M)
+    named = []
+    if ".SRCINFO" in files:
+        named += re.findall(r"^\s*install = (.+)$", files[".SRCINFO"].text, re.M)
+    if "PKGBUILD" in files:
+        named += [n.strip("\"'") for n in re.findall(INSTALL_LINE, files["PKGBUILD"].text)]
     return [name for name in files if name.endswith(".install") or name in named]
 
 
-def findings(files):
-    """What the rules find in one version: {(level, sentence)}."""
+def unverified_downloads(files):
+    """Downloads without a checksum. A git source has none: it names a version instead."""
     found = set()
-    for name, text in files.items():
-        if name == ".SRCINFO":                            # a summary of PKGBUILD, nothing in it runs
-            continue
-        code = re.sub(r"^\s*#.*$", "", text, flags=re.M)  # without comment lines
-        code = code.replace("\\\n", " ")                 # a command over several lines = one line
-        for pattern, why, level in SUSPICIOUS:
-            if re.search(pattern, code):
-                found.add((level, f"{name}: {why}"))
-        if name.startswith(".") or "/." in name:
-            found.add((LOOK, f"{name}: hidden file"))
-        if "\ufffd" in text or "\0" in text:
-            found.add((LOOK, f"{name}: not a text file"))
-    for name in root_scripts(files):
-        found.add((LOOK, f"{name}: a script that runs as root when installing"))
-    # Downloads without a checksum. A git source has none: it names a version instead.
-    summary = files.get(".SRCINFO", "")
+    summary = files[".SRCINFO"].text if ".SRCINFO" in files else ""
     for arch in set(re.findall(r"^\s*source(\S*) = ", summary, re.M)):
         sources = re.findall(rf"^\s*source{re.escape(arch)} = (.*)$", summary, re.M)
         for kind in set(re.findall(rf"^\s*(\w+sums){re.escape(arch)} = ", summary, re.M)):
             sums = re.findall(rf"^\s*{kind}{re.escape(arch)} = (.*)$", summary, re.M)
-            if any(s == "SKIP" and "git+" not in source for source, s in zip(sources, sums)):
-                found.add((LOOK, "a download is not verified (checksum SKIP)"))
+            for source, checksum in zip(sources, sums):
+                if checksum == "SKIP" and "git+" not in source:
+                    found.add(Finding(LOOK, "a download is not verified (checksum SKIP)"))
+    # .SRCINFO is written by the author and may not tell the truth. Only the
+    # number counts here: the lines themselves change with every new version.
+    skips = len(re.findall(r"\bSKIP\b", files["PKGBUILD"].text)) if "PKGBUILD" in files else 0
+    if skips:
+        found.add(Finding(LOOK, f"PKGBUILD: {skips} x SKIP instead of a checksum (normal for git sources)"))
+    return found
+
+
+def findings(files):
+    """What the rules find in one version."""
+    found = unverified_downloads(files)
+    for name, file in files.items():
+        if clean(name) != name:
+            found.add(Finding(DANGER, f"{name}: strange characters in the file name"))
+        if file.kind == "project":
+            found.add(Finding(LOOK, f"{name}: brings in another git project", file.text))
+            continue
+        if file.kind == "link":
+            found.add(Finding(LOOK, f"{name}: not a file but a link", file.text))
+            continue
+        found |= suspicious_lines(name, file.text)
+        if (name.startswith(".") or "/." in name) and name != ".SRCINFO":
+            found.add(Finding(LOOK, f"{name}: hidden file"))
+        if not file.is_text:
+            found.add(Finding(LOOK, f"{name}: not a text file"))
+    for name in root_scripts(files):
+        found.add(Finding(LOOK, f"{name}: a script that runs as root when installing"))
+    if "PKGBUILD" in files:
+        for match in re.finditer(rf"^.*{INSTALL_LINE}.*$", files["PKGBUILD"].text, re.M):
+            if not match[1].strip("\"'").endswith(".install"):
+                found.add(Finding(LOOK, "PKGBUILD: an install script with an unusual name", match[0].strip()))
     return found
 
 
 def compare(files, old_files):
-    """Findings that are new since the approved version, and changed root scripts."""
+    """Findings that are new since the approved version, and changed files that
+    the rules cannot read or that run as root."""
     found = findings(files) - findings(old_files)
     for place in sorted(download_places(files) - download_places(old_files)):
-        found.add((LOOK, f"new address: {place}"))
-    for name in root_scripts(files):
-        if name in old_files and old_files[name] != files[name]:
-            found.add((LOOK, f"{name}: the script that runs as root was changed"))
+        found.add(Finding(LOOK, f"new address: {place}"))
+    for key in sorted(signing_keys(files) - signing_keys(old_files)):
+        found.add(Finding(LOOK, f"accepts the signature of a new key: {key}"))
+    scripts = root_scripts(files)
+    for name, file in files.items():
+        if name in old_files and old_files[name].data != file.data:
+            if name in scripts:
+                found.add(Finding(LOOK, f"{name}: the script that runs as root was changed"))
+            if not file.is_text:
+                found.add(Finding(LOOK, f"{name}: changed, and not a text file"))
     return found
 
 
 def check_owner(info, last):
     """The person behind the package: gone, or somebody else than last time?"""
     if info is None:
-        return {(LOOK, "could not ask the AUR about this package (offline, or it was removed)")}
+        return {Finding(LOOK, "could not ask the AUR about this package (offline, or it was removed)")}
     if info["Maintainer"] is None:
-        return {(LOOK, "nobody maintains this package any more")}
+        return {Finding(LOOK, "nobody maintains this package any more")}
     if last and info["Maintainer"] != last["maintainer"]:
-        return {(LOOK, f"new maintainer: {info['Maintainer']} (was {last['maintainer']})")}
+        return {Finding(LOOK, f"new maintainer: {info['Maintainer']} (was {last['maintainer']})")}
     return set()
 
 
@@ -184,9 +324,9 @@ def check_name(name):
     official = set(subprocess.run(["pacman", "-Slq"], capture_output=True, text=True).stdout.split())
     plain = re.sub(r"(-(bin|git|patch(ed)?|fix(ed)?|latest|stable|official|appimage))+$", "", name)
     if plain in official:
-        return {(LOOK, f"'{plain}' is in the official repositories: use that one unless you know why not")}
+        return {Finding(LOOK, f"'{plain}' is in the official repositories: use that one unless you know why not")}
     similar = difflib.get_close_matches(plain, official, n=1, cutoff=0.88) if len(plain) > 4 else []
-    return {(LOOK, f"the name looks like the official package '{similar[0]}'")} if similar else set()
+    return {Finding(LOOK, f"the name looks like the official package '{similar[0]}'")} if similar else set()
 
 
 # ---- 2. Claude --------------------------------------------------------------
@@ -194,6 +334,9 @@ def check_name(name):
 def ask_claude(text):
     """(level, [reasons]). Claude gets the text and nothing else: no tools, no
     settings, no files of yours. Every failure counts as "look"."""
+    # Claude Code replaces "@/some/file" in a prompt with the contents of that
+    # file on this computer. So no real @ may be in the package's text.
+    text = text.replace("@", "\uff20")                    # ＠, explained in the prompt
     if not shutil.which("claude"):
         return LOOK, ["not installed, please read the package yourself"]
     if len(text) > MAX_TEXT:
@@ -217,30 +360,35 @@ def ask_claude(text):
     try:
         with tempfile.TemporaryDirectory() as empty:
             run = subprocess.run(command, input=text, capture_output=True, text=True, timeout=120, cwd=empty)
-        answer = json.loads(run.stdout)["structured_output"]
-        return LEVELS[answer["verdict"]], [str(reason) for reason in answer["reasons"]]
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        answer = json.loads(run.stdout)
+        verdict, reasons = answer["structured_output"]["verdict"], answer["structured_output"]["reasons"]
+        if run.returncode != 0 or answer.get("is_error") or not reasons:
+            raise ValueError("Claude reported an error")
+        return LEVELS[verdict], [str(reason) for reason in reasons]
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
         return LOOK, ["no answer (offline, not logged in, limit reached?), please read the package yourself"]
 
 
-def text_for_claude(name, info, found, diff, files):
+def text_for_claude(package, info, found, diff, files):
     known = ("Maintainer", "NumVotes", "Popularity", "FirstSubmitted", "LastModified", "Description", "URL")
-    parts = [f"PACKAGE {name}", "FACTS " + json.dumps({key: (info or {}).get(key) for key in known}),
-             "RULES FOUND " + json.dumps(sorted(sentence for _, sentence in found))]
+    parts = [f"PACKAGE {package}", "FACTS " + json.dumps({key: (info or {}).get(key) for key in known}),
+             "RULES FOUND " + json.dumps(sorted({clean(f.what) for f in found}))]
     if diff:
         parts.append("=== CHANGES SINCE THE APPROVED VERSION\n" + diff)
-    parts += [f"=== FILE {file}\n{text}" for file, text in files.items()]
+    parts += [f"=== FILE {clean(name)} ({file.kind})\n{file.text}" for name, file in files.items()]
     return "\n\n".join(parts)
 
 
 # ---- 3. Show and decide -----------------------------------------------------
 
-def show(text, level):
+def show(level, text, line=""):
     colour, sign = {OK: ("32", "✓"), LOOK: ("33", "!"), DANGER: ("31", "✗")}[level]
     print(f"  \033[{colour}m{sign} {clean(text)}\033[0m")
+    if line:
+        print(f"      \033[2m{clean(line[:160])}{' ... (longer, see v)' if len(line) > 160 else ''}\033[0m")
 
 
-def ask_user(folder, commit, last):
+def ask_user(folder, old, new):
     """Yes only for a typed y. Reads the terminal itself: paru may not pass it on."""
     try:
         terminal = open("/dev/tty", "r+b", buffering=0)
@@ -253,76 +401,91 @@ def ask_user(folder, commit, last):
             answer = terminal.readline().decode(errors="replace").strip().lower()
             if answer != "v":
                 return answer == "y"
-            view(folder, commit, last)
+            view(folder, old, new)
 
 
-def view(folder, commit, last):
+def view(folder, old, new):
     """The changes since the approved version, or everything for a new package."""
-    empty_tree = git(folder, "hash-object", "-t", "tree", "/dev/null").strip()
-    text = difference(folder, last["commit"] if last else empty_tree, commit)
-    subprocess.run(["less"], input=clean(text.replace("\t", "    ")), text=True)
+    empty = git(folder, "hash-object", "-t", "tree", "/dev/null").decode().strip()
+    text = difference(folder, old or empty, new)
+    subprocess.run(["less"], input=clean(text.replace("\t", "    "), keep_lines=True), text=True)
 
 
 def difference(folder, old, new):
-    return git(folder, "diff", "--no-ext-diff", "--no-textconv", old, new)
+    # --text and the others: always the real text, whatever the package's .gitattributes says
+    changes = git(folder, "diff", "--text", "--no-ext-diff", "--no-textconv", old, new)
+    return changes.decode("utf-8", errors="replace")
 
 
 def check(folder):
     name = os.environ.get("PKGBASE") or folder.name
-    commit = git(folder, "rev-parse", "HEAD").strip()
-    if git(folder, "status", "--porcelain", "--untracked-files=no").strip():
-        print(f"\n{clean(name)}: its files were changed after the download. Remove {folder} and try again.")
+    commit = head(folder)
+    files = read_files(folder, commit)
+    changed = changed_on_disk(folder, files)
+    if changed:
+        print(f"\n{clean(name)}: stopped. These files are not what the AUR delivered: {clean(', '.join(changed))}\n"
+              f"  Changed by you? Then undo or commit it. Otherwise do not build this package.\n"
+              f"  Folder: {clean(folder)}")
         return False
 
-    last = load_approved().get(name)
+    last = load(APPROVED).get(name)
     if last and last["commit"] == commit:
         return True                                       # exactly this version was approved before
 
     print(f"\n\033[1mAUR check: {clean(name)}\033[0m")
-    try:                                                  # the author may have rewritten the history
-        old_files = read_files(folder, last["commit"]) if last else {}
-        diff = difference(folder, last["commit"], commit) if last else ""
-    except subprocess.CalledProcessError:
-        last, old_files, diff = None, {}, ""
-
-    files = read_files(folder, commit)
-    info = aur_info(name)
+    info = aur_info(name, files)
     found = check_owner(info, last)
+    old, diff = None, ""                                  # old: the version to compare with, if there is one
     if last:
+        try:
+            old_files = read_files(folder, last["commit"])
+            diff = difference(folder, last["commit"], commit)
+            old = last["commit"]
+        except subprocess.CalledProcessError:
+            found.add(Finding(LOOK, "the version you approved is gone from its history: nothing to compare it with"))
+    else:
+        found.add(Finding(LOOK, "first time here: nothing to compare it with"))
+
+    if old:
         found |= compare(files, old_files)
     else:
         found |= findings(files) | check_name(name)
-        found.add((LOOK, "first time here: nothing to compare it with"))
         if info:
             since = datetime.fromtimestamp(info["FirstSubmitted"]).year
             print(f"  by {clean(info['Maintainer'])}, {info['NumVotes']} votes, in the AUR since {since}")
 
     claude_level, reasons = ask_claude(text_for_claude(name, info, found, diff, files))
 
-    for level, sentence in sorted(found, reverse=True):
-        show(sentence, level)
+    for finding in sorted(found, reverse=True):
+        show(*finding)
     for reason in reasons:
-        show("Claude: " + reason, claude_level)
+        show(claude_level, "Claude: " + reason)
 
-    result = max([claude_level] + [level for level, _ in found])
+    result = max([claude_level] + [finding.level for finding in found])
     if result == DANGER:
+        remember(STOPPED, name, {"commit": commit})
         print(f"  Stopped. Nothing of it was run. If you have read it and are sure:\n"
               f"    aur-check --approve {clean(name)}")
         return False
-    if result == LOOK and not ask_user(folder, commit, last):
+    if result == LOOK and not ask_user(folder, old, commit):
         print("  Stopped. Nothing of it was run.")
         return False
-    save_approved(name, commit, info["Maintainer"] if info else None)
+    save_approved(name, commit, info)
     return True
 
 
 def approve(name):
+    """Accept the version that was stopped, and only that one: a newer one may
+    have been downloaded since."""
     folder = CLONES / name
-    if "/" in name or not (folder / ".git").exists():
-        sys.exit(f"{name}: not found in {CLONES} (paru downloads it there)")
-    info = aur_info(name)
-    save_approved(name, git(folder, "rev-parse", "HEAD").strip(), info["Maintainer"] if info else None)
-    print(f"{name}: this version is approved.")
+    stopped = load(STOPPED).get(name)
+    if "/" in name or not stopped or not (folder / ".git").exists():
+        sys.exit(f"{clean(name)}: no stopped version is waiting")
+    commit = stopped["commit"]
+    if head(folder) != commit:
+        sys.exit(f"{clean(name)}: a different version was downloaded since. Run the update again and read that one.")
+    save_approved(name, commit, aur_info(name, read_files(folder, commit)))
+    print(f"{clean(name)}: version {commit[:10]} is approved.")
 
 
 def main():
