@@ -8,7 +8,7 @@
 # 1. draws the background picture
 # 2. copies the tool to /usr/local: it runs as root, so it must not stay in a
 #    folder that you (or any program of yours) can change
-# 3. mkinitcpio: one more part in the kernel files, for starting a snapshot
+# 3. mkinitcpio: kernel files that can also start a snapshot
 # 4. pacman hooks and a systemd unit that keep the menu up to date
 # 5. writes the menu. Your first limine.conf is kept as limine.conf.original
 # Undo: README.md, "Undo"
@@ -25,7 +25,7 @@ command -v limine >/dev/null || skip "Limine is not installed"
 grep -qs 'systemd.volatile=overlay' /proc/cmdline && die "This is a started snapshot. Restart into the normal system first."
 grep -qs 'rootflags=[^ ]*subvol=' /etc/kernel/cmdline || die "/etc/kernel/cmdline has no rootflags=subvol=... (docs/arch-install.md)"
 grep -qs '^default_uki=' /etc/mkinitcpio.d/*.preset || die "The kernels are not built as one file (default_uki in /etc/mkinitcpio.d)"
-for tool in rsvg-convert ffmpeg; do command -v "$tool" >/dev/null || die "$tool is missing (packages.txt)"; done
+for tool in rsvg-convert ffmpeg ukify; do command -v "$tool" >/dev/null || die "$tool is missing (packages.txt)"; done
 run sudo test -f /efi/EFI/limine/limine.conf || die "No /efi/EFI/limine/limine.conf: where is Limine's menu?"
 
 # 1. In the theme's light blue; a little noise, or the soft light would show steps.
@@ -34,17 +34,26 @@ logo=$(sed 's/#1793d1/#7dcfff/Ig' /usr/share/pixmaps/archlinux-logo-text-dark.sv
 sed "s|base64,LOGO|base64,$logo|" "$here/background.svg" | rsvg-convert -o "$work/background.png"
 ffmpeg -v error -i "$work/background.png" -vf 'noise=alls=3:allf=u' -frames:v 1 -q:v 2 "$work/background.jpg" </dev/null
 
+# Only a change in these needs new kernel files (takes a minute).
+kernels_old=false
+for pair in boot-menu:/usr/local/lib/boot-menu/boot-menu mkinitcpio-post:/etc/initcpio/post/boot-menu \
+            mkinitcpio.conf:/etc/mkinitcpio.conf.d/boot-menu.conf; do
+    cmp -s "$here/${pair%%:*}" "${pair#*:}" || kernels_old=true
+done
+
 # 2.
 run sudo install -Dm755 "$here/boot-menu" /usr/local/lib/boot-menu/boot-menu
 run sudo install -Dm644 "$here/look.conf" /usr/local/lib/boot-menu/look.conf
 run sudo install -d /usr/local/bin
 run sudo ln -sfn ../lib/boot-menu/boot-menu /usr/local/bin/boot-menu
 
-# 3. Only a change needs new kernel files (takes a minute).
-if ! cmp -s "$here/mkinitcpio.conf" /etc/mkinitcpio.conf.d/boot-menu.conf; then
-    run sudo install -Dm644 "$here/mkinitcpio.conf" /etc/mkinitcpio.conf.d/boot-menu.conf
-    run sudo mkinitcpio -P
-fi
+# 3.
+run sudo install -Dm644 "$here/mkinitcpio.conf" /etc/mkinitcpio.conf.d/boot-menu.conf
+run sudo install -Dm755 "$here/mkinitcpio-post" /etc/initcpio/post/boot-menu
+for unit in efi.mount systemd-remount-fs.service; do
+    run sudo install -Dm644 "$here/not-in-a-try.conf" "/etc/systemd/system/$unit.d/boot-menu.conf"
+done
+if $kernels_old; then run sudo mkinitcpio -P; fi
 
 # 4.
 for hook in 04-boot-menu-keep.hook zzz-boot-menu.hook; do

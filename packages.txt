@@ -253,6 +253,7 @@ qt6-multimedia-ffmpeg   # video playback inside Qt / QML: the login screen's vid
 # --- Updates and snapshots (modules/updates) ---------------------------------
 snapper                 # [user] btrfs snapshots: list, compare, undo an update (snapper -c root ...)
 snap-pac                # makes a snapper snapshot before and after every pacman run
+systemd-ukify           # builds kernel files that can also start a snapshot (modules/boot)
 btrfs-assistant         # [user] GUI for snapper: browse, compare, restore snapshots
 arch-audit              # [user] known vulnerabilities (CVEs) in installed packages, and which updates fix them
 

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# /etc/initcpio/post/boot-menu: mkinitcpio runs this after building a kernel
+# file ($3), and before sbctl signs it (folders and names in alphabetical order).
+[[ -n ${3:-} ]] || exit 0
+/usr/local/bin/boot-menu add-starts "$3"
