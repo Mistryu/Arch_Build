@@ -99,7 +99,7 @@ Only root can use snapshots (no `ALLOW_USERS`): restoring files of `/` is a root
 
 **In this VM** `/home` is inside the `@` subvolume, so snapshots contain it and `undochange` could touch personal files: undo only the files you mean (`undochange 41..42 /etc/foo`). The laptop gets a separate `@home` (`docs/real-machine-tests.md`).
 
-**Boot loader:** systemd-boot can't boot a snapshot. If the system doesn't start after an update: boot the Arch USB, mount, `snapper undochange`, or `pacman -U` the old package from `/var/cache/pacman/pkg`. GRUB / Limine with snapshot booting: decision for the laptop.
+**The system doesn't start after an update?** With Limine and `modules/boot` the start menu has the last snapshots: start one, and keep it with `sudo boot-menu restore`. Otherwise: boot the Arch USB, mount, `snapper undochange`, or `pacman -U` the old package from `/var/cache/pacman/pkg`.
 
 ## Bar item
 `custom/updates` (config/waybar): hidden at 0; left click runs `sysup` in kitty, right click checks now. Refreshed by signal `RTMIN+10`.

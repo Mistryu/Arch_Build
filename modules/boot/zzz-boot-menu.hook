@@ -1,0 +1,13 @@
+# After every change of packages: write the start menu again (boot-menu).
+# zzz = after snap-pac's second snapshot, whose text says what was changed.
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = *
+
+[Action]
+Description = Updating the start menu...
+When = PostTransaction
+Exec = /usr/local/bin/boot-menu update

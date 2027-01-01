@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""boot-menu: the start menu (Limine), with old snapshots to start from.
+Part of the "boot" module (README.md). Needs root, except for status.
+
+  boot-menu status         which system is running, which snapshots are in the menu
+  boot-menu update         write the menu again (runs by itself after every change)
+  boot-menu restore        started from a snapshot and it is fine? Make it the system
+  boot-menu clean          delete systems that a restore replaced (asks for each)
+  boot-menu keep-kernels   before a kernel update: keep the kernel that is replaced
+
+How starting a snapshot works: the same kernel file is started with another
+folder (btrfs subvolume) as /, and with "systemd.volatile=overlay": everything
+that is changed there lives in memory and is gone after a restart. The snapshot
+itself never changes. /home is the real one. /efi is left out, so that nothing
+in there can touch the real kernels.
+
+A snapshot only works with the kernel it was made with (its modules fit no
+other), so replaced kernels are kept in /efi/EFI/Linux/old as long as a
+snapshot in the menu needs them.
+"""
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import NamedTuple
+
+ESP = Path("/efi")                                        # the boot partition (EFI, FAT)
+MENU = ESP / "EFI/limine/limine.conf"
+OLD_KERNELS = ESP / "EFI/Linux/old"
+LOOK = Path(__file__).resolve().parent / "look.conf"      # time-out and colours, the top of limine.conf
+SNAPSHOTS = Path("/.snapshots")
+TOP = Path("/run/boot-menu-top")                          # the whole btrfs disk, mounted only for a restore
+SHOWN = 8                                                 # snapshots in the menu at most
+SPARE = 70 * 1024 * 1024                                  # bytes that must stay free for the next kernel
+TITLES = {"linux": "Arch Linux", "linux-lts": "Arch Linux LTS"}
+NOTES = {"linux": "The normal start", "linux-lts": "Older, well-tested kernel: if the normal one does not start"}
+
+
+class Kernel(NamedTuple):
+    name: str                                             # package: linux, linux-lts
+    version: str                                          # as in /usr/lib/modules
+    file: Path                                            # kernel, start files and options in one (UKI)
+
+
+class Snapshot(NamedTuple):
+    number: int
+    title: str
+    kernel: Kernel
+
+
+# ---- Small helpers ----------------------------------------------------------
+
+def output(*command):
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout
+
+
+def stop(text):
+    sys.exit(f"boot-menu: {text}")
+
+
+def write(path, data):
+    """All or nothing: a power cut must not leave half a file."""
+    new = path.with_name(path.name + ".new")
+    with open(new, "wb") as file:
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+    new.replace(path)
+    folder = os.open(path.parent, os.O_RDONLY)
+    os.fsync(folder)
+    os.close(folder)
+
+
+def running_snapshot():
+    """Number of the snapshot this system was started from, or None."""
+    options = Path("/proc/cmdline").read_text()
+    match = re.search(r"rootflags=\S*subvol=\S*/(\d+)/snapshot\b", options)
+    return int(match[1]) if match and "systemd.volatile=overlay" in options else None
+
+
+# ---- Kernels ----------------------------------------------------------------
+
+def kernel_version(file):
+    found = re.search(r"^\s*Version: (\S+)", output("bootctl", "kernel-inspect", str(file)), re.M)
+    return found[1] if found else None
+
+
+def current_kernels():
+    """The kernels that mkinitcpio builds, in the order of the menu."""
+    kernels = []
+    for preset in sorted(Path("/etc/mkinitcpio.d").glob("*.preset")):
+        found = re.search(r'^default_uki="?([^"\n]+)', preset.read_text(), re.M)
+        if found and Path(found[1]).is_file():
+            file = Path(found[1])
+            kernels.append(Kernel(preset.stem, kernel_version(file), file))
+    return kernels
+
+
+def old_kernels():
+    """Kept ones: old/linux_7.3.9-arch1-1.efi"""
+    return [Kernel(*file.stem.split("_", 1), file) for file in sorted(OLD_KERNELS.glob("*_*.efi"))]
+
+
+def keep(kernel):
+    """Copy a current kernel to old/, if there is room. Says whether it is there."""
+    copy = OLD_KERNELS / f"{kernel.name}_{kernel.version}.efi"
+    if copy.exists():
+        return True
+    size = kernel.file.stat().st_size
+    for spare in old_kernels() + [None]:                  # no room? The oldest kept ones go first
+        if shutil.disk_usage(ESP).free - size >= SPARE:
+            break
+        if spare is None:
+            print(f"boot-menu: no room in {ESP} to keep {copy.name}: older snapshots cannot be started")
+            return False
+        spare.file.unlink()
+    OLD_KERNELS.mkdir(parents=True, exist_ok=True)
+    write(copy, kernel.file.read_bytes())
+    return True
+
+
+# ---- Snapshots --------------------------------------------------------------
+
+def snapshots():
+    """The newest snapshots made before an update (or by hand) that have a
+    matching kernel. The hourly ones are left out: too many, and they say
+    nothing about what changed."""
+    entries = json.loads(output("snapper", "--no-dbus", "--jsonout", "-c", "root", "list"))["root"]
+    packages = {e["pre-number"]: e["description"] for e in entries if e["type"] == "post"}
+    kernels = current_kernels() + old_kernels()
+    found = []
+    for entry in sorted(entries, key=lambda e: e["number"], reverse=True):
+        number = entry["number"]
+        if number == 0 or entry["type"] == "post" or entry["cleanup"] == "timeline":
+            continue
+        modules = SNAPSHOTS / str(number) / "snapshot/usr/lib/modules"
+        versions = {f.read_text().strip(): f.parent.name for f in modules.glob("*/pkgbase")}
+        kernel = next((k for k in kernels if versions.get(k.name) == k.version), None)
+        if kernel:
+            what = packages.get(number)
+            text = f"before: {what}" if what else entry["description"]
+            found.append(Snapshot(number, title(f"{entry['date'][:16]}  {text}"), kernel))
+        if len(found) == SHOWN:
+            break
+    return found
+
+
+def title(text):
+    """One short line of plain characters; / \\ and # mean something to Limine."""
+    text = re.sub(r"[^ -~]", "?", text)
+    text = text if len(text) <= 64 else text[:61] + "..."
+    return re.sub(r"([/\\#])", r"\\\1", text)
+
+
+# ---- The menu ---------------------------------------------------------------
+
+def entry(depth, name, note, file, options=None):
+    lines = ["/" * depth + name, f"    comment: {note}", "    protocol: efi",
+             f"    path: boot():/{file.relative_to(ESP)}"]
+    if options:
+        lines.append(f"    cmdline: {options}")
+    return "\n".join(lines) + "\n"
+
+
+def snapshot_options(number):
+    """The normal start options, with the snapshot as / and changes kept in memory."""
+    normal = Path("/etc/kernel/cmdline").read_text().split("\n")[0].strip()
+    folder = output("findmnt", "-no", "FSROOT", str(SNAPSHOTS)).strip().lstrip("/")
+    options, count = re.subn(r"(rootflags=\S*?subvol=)[^\s,]+", rf"\g<1>{folder}/{number}/snapshot", normal)
+    if count != 1:
+        stop("no rootflags=subvol=... in /etc/kernel/cmdline: snapshots cannot be started")
+    return f"{options} systemd.volatile=overlay systemd.mask=efi.mount"
+
+
+def update():
+    if running_snapshot():
+        print("boot-menu: started from a snapshot, the menu stays as it is")
+        return
+    kernels = current_kernels()
+    if not kernels:
+        stop("no kernel found, the menu stays as it is")
+    ready = SNAPSHOTS.is_mount() and Path("/etc/snapper/configs/root").exists()
+    shown = snapshots() if ready else []
+
+    parts = [LOOK.read_text()]
+    parts += [entry(1, TITLES.get(k.name, k.name), NOTES.get(k.name, k.version), k.file) for k in kernels]
+    if shown:
+        parts.append("/Snapshots\n    comment: Try the system as it was before an update\n")
+        parts += [entry(2, s.title, "A try: changes are gone after a restart. Keep it: sudo boot-menu restore",
+                        s.kernel.file, snapshot_options(s.number)) for s in shown]
+    windows = ESP / "EFI/Microsoft/Boot/bootmgfw.efi"
+    if windows.exists():
+        parts.append(entry(1, "Windows", "Windows Boot Manager", windows))
+    menu = "\n".join(parts).encode()
+
+    if not MENU.exists() or MENU.read_bytes() != menu:
+        if MENU.exists():
+            write(MENU.with_suffix(".conf.before"), MENU.read_bytes())
+        write(MENU, menu)
+        print(f"boot-menu: {len(kernels)} kernels, {len(shown)} snapshots")
+
+    # Kept kernels that no snapshot in the menu needs any more. A copy of a
+    # current kernel stays: an update that replaces it may be running right now.
+    needed = {s.kernel.file for s in shown}
+    current = {(k.name, k.version) for k in kernels}
+    for kernel in old_kernels():
+        if kernel.file not in needed and (kernel.name, kernel.version) not in current:
+            kernel.file.unlink()
+
+
+# ---- Restore ----------------------------------------------------------------
+
+@contextmanager
+def whole_disk():
+    """The btrfs disk from its top, where @, @home and @snapshots are folders."""
+    device = output("findmnt", "-no", "SOURCE", "--nofsroot", str(SNAPSHOTS)).strip()
+    TOP.mkdir(exist_ok=True)
+    subprocess.run(["mount", "-o", "subvolid=5", device, str(TOP)], check=True)
+    try:
+        yield TOP
+    finally:
+        subprocess.run(["umount", str(TOP)], check=True)
+        TOP.rmdir()
+
+
+def subvolumes_in(folder):
+    """Subvolumes inside a system (/var/lib/docker ...). A snapshot does not
+    contain them, only an empty folder in their place."""
+    lines = output("btrfs", "subvolume", "list", "-o", str(folder)).splitlines()
+    return [line.split(" path ", 1)[1].split("/", 1)[1] for line in lines]
+
+
+def system_name():
+    """Name of the real system's subvolume: @"""
+    return re.search(r"rootflags=\S*?subvol=/?([^\s,]+)", Path("/etc/kernel/cmdline").read_text())[1]
+
+
+def restore():
+    number = running_snapshot()
+    if not number:
+        stop("start the snapshot from the menu first and see whether it works")
+    print(f"Snapshot {number} becomes the system. The present one is kept under another name;\n"
+          f"/home is not touched. Changes you made since this start are not taken over.")
+    if input("Go on? Type yes: ").strip() != "yes":
+        stop("nothing changed")
+
+    name = system_name()
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    with whole_disk() as top:
+        system, new = top / name, top / f"{name}.new"
+        source = top / output("findmnt", "-no", "FSROOT", str(SNAPSHOTS)).strip().lstrip("/") / f"{number}/snapshot"
+        if new.exists():
+            stop(f"{new.name} is left over from an interrupted restore. Look at it first")
+        inside = subvolumes_in(system)
+        for path in inside:                               # check before anything is changed
+            if (source / path).is_dir() and any((source / path).iterdir()):
+                stop(f"/{path} holds files in the snapshot, but is a subvolume now. Nothing changed")
+
+        subprocess.run(["btrfs", "subvolume", "snapshot", str(source), str(new)], check=True, stdout=subprocess.DEVNULL)
+        # pacman was running when the snapshot was made: its lock is in there.
+        (new / "var/lib/pacman/db.lck").unlink(missing_ok=True)
+        moved = []
+        try:
+            for path in inside:
+                (new / path).mkdir(parents=True, exist_ok=True)
+                (new / path).rmdir()
+                (system / path).rename(new / path)
+                moved.append(path)
+            # Swap both names in one step: there is a system called @ at any time.
+            subprocess.run(["mv", "--exchange", "-T", str(new), str(system)], check=True)
+        except (OSError, subprocess.CalledProcessError):
+            for path in moved:
+                (new / path).rename(system / path)
+            subprocess.run(["btrfs", "subvolume", "delete", str(new)], stdout=subprocess.DEVNULL)
+            print("boot-menu: this went wrong and was undone, the system is as before")
+            raise
+        replaced = f"{name}-replaced-{stamp}"
+        new.rename(top / replaced)
+        os.sync()
+        restore_kernels(system)
+        if not (system / "usr/local/lib/boot-menu").exists():
+            print("This snapshot is older than boot-menu. After the restart run modules/boot/setup again.")
+    print(f"Done. The system from before is kept as {replaced}.\nRestart now. When all is well: sudo boot-menu clean")
+
+
+def restore_kernels(system):
+    """The normal entries must start the kernels that belong to the restored system."""
+    mounted = ESP.is_mount()
+    if not mounted:                                       # left out on purpose, see the top
+        subprocess.run(["mount", str(ESP)], check=True)
+    try:
+        versions = {f.read_text().strip(): f.parent.name for f in (system / "usr/lib/modules").glob("*/pkgbase")}
+        for kernel in current_kernels():
+            wanted = versions.get(kernel.name)
+            if wanted in (None, kernel.version):
+                continue
+            kept = OLD_KERNELS / f"{kernel.name}_{wanted}.efi"
+            if kept.exists():
+                data = kept.read_bytes()                  # first: keep() may have to delete it to make room
+                keep(kernel)                              # newer snapshots need the present one
+                write(kernel.file, data)
+                print(f"{kernel.name}: back to {wanted}")
+            else:
+                print(f"{kernel.name}: {wanted} was not kept. After the restart: sudo mkinitcpio -P")
+    finally:
+        if not mounted:
+            subprocess.run(["umount", str(ESP)], check=True)
+
+
+def clean():
+    if running_snapshot():
+        stop("restart into the normal system first")
+    with whole_disk() as top:
+        replaced = sorted(top.glob(f"{system_name()}-replaced-*"))
+        if not replaced:
+            print("Nothing to delete.")
+        for folder in replaced:
+            if subvolumes_in(folder):
+                print(f"{folder.name}: has subvolumes inside, left alone")
+            elif input(f"Delete the replaced system {folder.name} for good? Type yes: ").strip() == "yes":
+                subprocess.run(["btrfs", "subvolume", "delete", str(folder)], check=True)
+
+
+# ---- Start ------------------------------------------------------------------
+
+def status():
+    number = running_snapshot()
+    print(f"Running: snapshot {number}, a try. Changes to the system are gone after a restart.\n"
+          f"Keep it: sudo boot-menu restore" if number else "Running: the normal system")
+    if os.geteuid() == 0 and MENU.exists():
+        names = re.findall(r"^//(.*)$", MENU.read_text(), re.M)
+        print(f"Snapshots in the menu: {len(names)}", *[re.sub(r"\\(.)", r"\1", n) for n in names], sep="\n  ")
+        print("Kept kernels: " + (", ".join(f"{k.name} {k.version}" for k in old_kernels()) or "none"))
+
+
+def keep_kernels():
+    if not running_snapshot():
+        for kernel in current_kernels():
+            keep(kernel)
+
+
+def main():
+    commands = {"status": status, "update": update, "restore": restore, "clean": clean, "keep-kernels": keep_kernels}
+    wish = sys.argv[1] if len(sys.argv) == 2 else ""
+    if wish not in commands:
+        print(__doc__)
+        sys.exit(0 if wish in ("-h", "--help") else 1)
+    if wish != "status":
+        if os.geteuid() != 0:
+            stop(f"needs root: sudo boot-menu {wish}")
+        lock = open("/run/boot-menu.lock", "w")           # one at a time (pacman's hook, the timer, you)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        commands[wish]()
+    except subprocess.CalledProcessError as error:
+        stop(f"{' '.join(error.cmd)} failed: {(error.stderr or '').strip()}")
+
+
+if __name__ == "__main__":
+    main()

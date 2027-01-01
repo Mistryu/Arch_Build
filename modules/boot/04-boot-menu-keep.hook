@@ -1,0 +1,12 @@
+# Before a kernel is replaced: keep the old one for the snapshots (boot-menu).
+# 04 = before snap-pac's snapshot (05).
+[Trigger]
+Type = Path
+Operation = Upgrade
+Operation = Remove
+Target = usr/lib/modules/*/vmlinuz
+
+[Action]
+Description = Keeping the present kernels for the snapshots...
+When = PreTransaction
+Exec = /usr/local/bin/boot-menu keep-kernels

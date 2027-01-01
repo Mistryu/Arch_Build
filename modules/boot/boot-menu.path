@@ -1,0 +1,8 @@
+[Unit]
+Description=Update the start menu when a snapshot is made or deleted
+
+[Path]
+PathChanged=/.snapshots
+
+[Install]
+WantedBy=multi-user.target

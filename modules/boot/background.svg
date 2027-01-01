@@ -1,0 +1,16 @@
+<!-- Start menu background: blurred light from behind the logo, the same on both
+     sides (cyan in the middle, blue beside it, a little teal below).
+     ./setup puts the Arch logo (package "filesystem") in place of LOGO. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2880" height="1800">
+  <defs>
+    <filter id="blur" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="175"/></filter>
+  </defs>
+  <rect width="2880" height="1800" fill="#0e131b"/>
+  <g filter="url(#blur)">
+    <ellipse cx="1440" cy="60" rx="560" ry="480" fill="#7dcfff" opacity=".62"/>
+    <ellipse cx="640" cy="20" rx="460" ry="360" fill="#7aa2f7" opacity=".55"/>
+    <ellipse cx="2240" cy="20" rx="460" ry="360" fill="#7aa2f7" opacity=".55"/>
+    <ellipse cx="1440" cy="620" rx="330" ry="200" fill="#73daca" opacity=".16"/>
+  </g>
+  <image xlink:href="data:image/svg+xml;base64,LOGO" x="990" y="170" width="900" height="300" preserveAspectRatio="xMidYMid meet"/>
+</svg>

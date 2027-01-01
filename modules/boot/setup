@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# The start menu: looks, and old snapshots to start from (README.md).
+# Run as your normal user; safe to run again (after a change in this folder).
+#
+#   ./setup --dry-run   print every change, change nothing
+#   ./setup             do it (asks for sudo)
+#
+# 1. draws the background picture
+# 2. copies the tool to /usr/local: it runs as root, so it must not stay in a
+#    folder that you (or any program of yours) can change
+# 3. mkinitcpio: one more part in the kernel files, for starting a snapshot
+# 4. pacman hooks and a systemd unit that keep the menu up to date
+# 5. writes the menu. Your first limine.conf is kept as limine.conf.original
+# Undo: README.md, "Undo"
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+dry=false; [[ ${1:-} == --dry-run ]] && dry=true
+run() { if $dry; then printf '   [dry-run] %s\n' "$*"; else "$@"; fi; }
+die() { printf '\e[1;31m ✗\e[0m %s\n' "$*" >&2; exit 1; }
+skip() { echo "boot: $*, skipped"; exit 0; }
+
+[[ $EUID -ne 0 ]] || die "Run it as your normal user, without sudo."
+command -v limine >/dev/null || skip "Limine is not installed"
+[[ $(findmnt -no FSTYPE /) == btrfs ]] || skip "/ is not btrfs, there are no snapshots to start"
+grep -qs 'systemd.volatile=overlay' /proc/cmdline && die "This is a started snapshot. Restart into the normal system first."
+grep -qs 'rootflags=[^ ]*subvol=' /etc/kernel/cmdline || die "/etc/kernel/cmdline has no rootflags=subvol=... (docs/arch-install.md)"
+grep -qs '^default_uki=' /etc/mkinitcpio.d/*.preset || die "The kernels are not built as one file (default_uki in /etc/mkinitcpio.d)"
+for tool in rsvg-convert ffmpeg; do command -v "$tool" >/dev/null || die "$tool is missing (packages.txt)"; done
+run sudo test -f /efi/EFI/limine/limine.conf || die "No /efi/EFI/limine/limine.conf: where is Limine's menu?"
+
+# 1. In the theme's light blue; a little noise, or the soft light would show steps.
+work=$(mktemp -d); trap 'rm -r -- "${work:?}"' EXIT
+logo=$(sed 's/#1793d1/#7dcfff/Ig' /usr/share/pixmaps/archlinux-logo-text-dark.svg | base64 -w0)
+sed "s|base64,LOGO|base64,$logo|" "$here/background.svg" | rsvg-convert -o "$work/background.png"
+ffmpeg -v error -i "$work/background.png" -vf 'noise=alls=3:allf=u' -frames:v 1 -q:v 2 "$work/background.jpg" </dev/null
+
+# 2.
+run sudo install -Dm755 "$here/boot-menu" /usr/local/lib/boot-menu/boot-menu
+run sudo install -Dm644 "$here/look.conf" /usr/local/lib/boot-menu/look.conf
+run sudo install -d /usr/local/bin
+run sudo ln -sfn ../lib/boot-menu/boot-menu /usr/local/bin/boot-menu
+
+# 3. Only a change needs new kernel files (takes a minute).
+if ! cmp -s "$here/mkinitcpio.conf" /etc/mkinitcpio.conf.d/boot-menu.conf; then
+    run sudo install -Dm644 "$here/mkinitcpio.conf" /etc/mkinitcpio.conf.d/boot-menu.conf
+    run sudo mkinitcpio -P
+fi
+
+# 4.
+for hook in 04-boot-menu-keep.hook zzz-boot-menu.hook; do
+    run sudo install -Dm644 "$here/$hook" "/etc/pacman.d/hooks/$hook"
+done
+for unit in boot-menu.path boot-menu.service; do
+    run sudo install -Dm644 "$here/$unit" "/etc/systemd/system/$unit"
+done
+run sudo systemctl daemon-reload
+run sudo systemctl enable --now boot-menu.path
+
+# 5.
+run sudo cp -n /efi/EFI/limine/limine.conf /efi/EFI/limine/limine.conf.original
+run sudo install -m644 "$work/background.jpg" /efi/EFI/limine/background.jpg
+run sudo boot-menu update
+$dry || sudo boot-menu status

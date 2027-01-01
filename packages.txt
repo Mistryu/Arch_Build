@@ -229,7 +229,7 @@ iio-sensor-proxy        # which way up the laptop is held, for touch mode (modul
 squeekboard             # on-screen keyboard for touch mode (modules/touch)
 wev                     # [user] shows key names / codes, for writing keybindings
 libvips                 # vipsthumbnail: wallpaper picker thumbnails (modules/wallpaper)
-librsvg                 # rsvg-convert: draws the default wallpaper (modules/wallpaper)
+librsvg                 # rsvg-convert: draws the default wallpaper (modules/wallpaper) and the start menu's background (modules/boot)
 qt6-shadertools         # qsb: compiles the wallpaper transition's shader for Quickshell (modules/wallpaper)
 python-gobject          # Python D-Bus / GLib: the "Select picture..." file dialog asks the desktop portal (modules/wallpaper)
 libpulse                # pactl: list / switch audio outputs (modules/media-keys)

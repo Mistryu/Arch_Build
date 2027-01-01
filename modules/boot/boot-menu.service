@@ -1,0 +1,8 @@
+[Unit]
+Description=Write the start menu (Limine)
+RequiresMountsFor=/.snapshots /efi
+ConditionKernelCommandLine=!systemd.volatile=overlay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/boot-menu update
